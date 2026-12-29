@@ -2,62 +2,48 @@ import { describe, expect, it } from "vitest";
 
 import { computeVehicleSound, createVehicleSoundParams } from "../../src/audio/vehicleSound";
 import { getVehicleDefinition } from "../../src/data/vehicles";
-import { VehicleDefinition } from "../../src/data/vehicles/types";
-import {
-	STANDARD_GRAVITY,
-	VehicleTelemetry,
-	createVehicleTelemetry,
-	createWheelTelemetry,
-} from "../../src/vehicle/VehicleTelemetry";
+import { STANDARD_GRAVITY, createVehicleTelemetry, createWheelTelemetry } from "../../src/vehicle/VehicleTelemetry";
 
-function telemetryFor(definition: VehicleDefinition) {
-	const telemetry = createVehicleTelemetry();
-	const staticLoad = (definition.physics.mass * STANDARD_GRAVITY) / 4;
-	for (let i = 0; i < 4; i++) {
-		const wheel = createWheelTelemetry(definition.physics.suspensionRestLength);
-		wheel.inContact = true;
-		wheel.suspensionForce = staticLoad;
-		telemetry.wheels.push(wheel);
-	}
-	telemetry.engineRpm = definition.powertrain.idleRpm;
-	return telemetry;
-}
-
-describe("pneus, vento e rolamento", () => {
+describe("parâmetros dos sons de pneus, piso e vento", () => {
 	const bmw = getVehicleDefinition("bmw_f82")!;
-	const sound = (telemetry: VehicleTelemetry, definition = bmw) =>
-		computeVehicleSound(telemetry, definition, createVehicleSoundParams());
+	const { mass, wheelRadius, suspensionRestLength } = bmw.physics;
 
-	it("parado e rolando sem escorregar não há chiado; muito acima do pico em velocidade, satura", () => {
-		const telemetry = telemetryFor(bmw);
-		expect(sound(telemetry).tireGain).toBe(0);
+	function telemetryAt(speed: number) {
+		const telemetry = createVehicleTelemetry();
+		telemetry.speed = telemetry.forwardSpeed = speed;
+		for (let i = 0; i < 4; i++) {
+			const wheel = createWheelTelemetry(suspensionRestLength);
+			wheel.inContact = true;
+			wheel.suspensionForce = (mass * STANDARD_GRAVITY) / 4;
+			wheel.angularVelocity = speed / wheelRadius;
+			telemetry.wheels.push(wheel);
+		}
+		return telemetry;
+	}
+	const sound = (telemetry: ReturnType<typeof telemetryAt>) =>
+		computeVehicleSound(telemetry, bmw, createVehicleSoundParams());
 
-		telemetry.speed = 20;
-		for (const wheel of telemetry.wheels) wheel.normalizedSlip = 0.5;
-		expect(sound(telemetry).tireGain).toBe(0);
-
-		telemetry.wheels[2].normalizedSlip = 10;
-		expect(sound(telemetry).tireGain).toBeCloseTo(1, 6);
+	it("rolando dentro da aderência não há deslize", () => {
+		const params = sound(telemetryAt(20));
+		expect(params).toEqual({ frontSlide: 0, rearSlide: 0, frontLoad: 0, rearLoad: 0, speed: 20, rolling: 1 });
 	});
 
-	it("escorregamento acima do pico chia proporcional ao excesso e some sem contato", () => {
-		const telemetry = telemetryFor(bmw);
-		telemetry.speed = 15;
-		for (const wheel of telemetry.wheels) wheel.normalizedSlip = 1.3;
-		const partial = sound(telemetry).tireGain;
-		expect(partial).toBeGreaterThan(0.3);
-		expect(partial).toBeLessThan(0.6);
-		for (const wheel of telemetry.wheels) wheel.inContact = false;
-		const airborne = sound(telemetry);
-		expect(airborne.tireGain).toBe(0);
-		expect(airborne.roadGain).toBe(0);
+	it("separa os eixos e usa a roda que mais desliza, com a carga dela", () => {
+		const telemetry = telemetryAt(20);
+		Object.assign(telemetry.wheels[2], { angularVelocity: 0, normalizedSlip: 5 });
+		Object.assign(telemetry.wheels[3], { angularVelocity: 10 / wheelRadius, normalizedSlip: 5 });
+		telemetry.wheels[2].suspensionForce *= 1.5;
+		const params = sound(telemetry);
+		expect(params.frontSlide).toBe(0);
+		expect(params.rearSlide).toBeCloseTo(20);
+		expect(params.rearLoad).toBeCloseTo(1.5);
 	});
 
-	it("vento cresce com o quadrado da velocidade", () => {
-		const telemetry = telemetryFor(bmw);
-		telemetry.speed = 20;
-		const slow = sound(telemetry).windGain;
-		telemetry.speed = 40;
-		expect(sound(telemetry).windGain).toBeCloseTo(slow * 4, 9);
+	it("no ar não desliza nem rola", () => {
+		const telemetry = telemetryAt(20);
+		for (const wheel of telemetry.wheels) Object.assign(wheel, { inContact: false, normalizedSlip: 9 });
+		const params = sound(telemetry);
+		expect(params.rolling).toBe(0);
+		expect(params.frontSlide + params.rearSlide).toBe(0);
 	});
 });

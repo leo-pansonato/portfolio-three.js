@@ -90,6 +90,10 @@ export default class CameraController extends GameComponent {
 		}
 	}
 
+	get mode(): CameraMode {
+		return this.currentMode;
+	}
+
 	cycleCameraMode() {
 		const currentIndex = this.availableModes.indexOf(this.currentMode);
 		const nextIndex = (currentIndex + 1) % this.availableModes.length;
