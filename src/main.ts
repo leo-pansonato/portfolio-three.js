@@ -14,6 +14,8 @@ import PerformanceManager from "./managers/PerformanceManager";
 import { PhysicsWorld } from "./physics/PhysicsWorld";
 import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
+import AdaptiveResolution from "./render/AdaptiveResolution";
+import ModelWarmup from "./render/ModelWarmup";
 import PostProcessing, { readPostSettings } from "./render/PostProcessing";
 
 /** Configuração do pipeline de cor. A exposição pode ser sobrescrita com `?exposure=<n>` na URL. */
@@ -43,6 +45,8 @@ class Game {
 	public camera!: THREE.PerspectiveCamera;
 	public renderer!: THREE.WebGLRenderer;
 	public postProcessing: PostProcessing | null = null;
+	/** null com `?adaptive=0` */
+	private adaptiveResolution: AdaptiveResolution | null = null;
 
 	public ui!: UIManager;
 	public inputManager!: InputManager;
@@ -107,7 +111,18 @@ class Game {
 		if (postSettings.enabled) {
 			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, postSettings.quality);
 		}
-		this.player = new Player(this.scene, this.inputManager.frame, this.physicsManager);
+		if (new URLSearchParams(window.location.search).get("adaptive") !== "0") {
+			this.adaptiveResolution = new AdaptiveResolution();
+		}
+		const warmup = new ModelWarmup(
+			this.renderer,
+			this.scene,
+			this.camera,
+			this.environment.ready,
+			(object) => this.lightingManager.setupCSMMaterials(object),
+			() => this.postProcessing?.sceneTarget ?? null,
+		);
+		this.player = new Player(this.scene, this.inputManager.frame, this.physicsManager, warmup);
 		this.environment.setVehicle(this.player);
 		this.cameraController = new CameraController(
 			this.camera,
@@ -125,11 +140,12 @@ class Game {
 
 		// Adicionar componentes à lista de componentes para update automático
 		this.components = [
-			this.lightingManager,
 			this.player,
 			// depois do jogador: usa a pose do veículo deste quadro
 			this.environment,
 			this.cameraController,
+			// depois da câmera: as cascatas de sombra seguem a pose dela neste quadro
+			this.lightingManager,
 			this.performanceManager,
 		];
 
@@ -159,8 +175,13 @@ class Game {
 		this.camera.aspect = width / height;
 		this.camera.updateProjectionMatrix();
 
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER_CONFIG.maxPixelRatio));
+		this.applyPixelRatio();
 		this.renderer.setSize(width, height, true);
+	}
+
+	private applyPixelRatio(): void {
+		const native = Math.min(window.devicePixelRatio, RENDER_CONFIG.maxPixelRatio);
+		this.renderer.setPixelRatio(native * (this.adaptiveResolution?.scale ?? 1));
 	}
 
 	gameLoop(now: number): void {
@@ -169,6 +190,8 @@ class Game {
 		// deltaTime real (segundos)
 		let deltaTime = (now - this.lastTime) / 1000;
 		this.lastTime = now;
+
+		if (this.adaptiveResolution?.update(deltaTime)) this.applyPixelRatio();
 
 		// limitar deltaTime para evitar saltos grandes
 		if (deltaTime > 0.1) {

@@ -27,6 +27,8 @@ export default class Environment extends GameComponent {
 	private sky: Sky | null = null;
 	private environmentMap: THREE.WebGLRenderTarget | null = null;
 	private disposed = false;
+	/** Resolve com a iluminação e o piso definitivos na cena; não rejeita */
+	readonly ready: Promise<void>;
 
 	constructor(
 		scene: THREE.Scene,
@@ -38,13 +40,12 @@ export default class Environment extends GameComponent {
 		this.physicsWorld = physicsWorld;
 
 		this.createPlane();
-		void this.loadSky("textures/sky/dawn_4k");
 		this.createObstacles();
+		this.ready = this.load();
 	}
 
 	createPlane(): void {
 		this.scene.add(this.ground.mesh);
-		if (this.renderer) void this.loadGroundTextures(this.renderer);
 
 		// Plano físico: corpo estático com um cuboid fino (superfície em y = 0)
 		const groundBody = this.physicsWorld.createRigidBody({
@@ -53,16 +54,6 @@ export default class Environment extends GameComponent {
 		});
 		this.physicsWorld.createGroundCollider(groundBody, 0.8, 1000);
 		this.bodies.push(groundBody);
-	}
-
-	private async loadGroundTextures(renderer: THREE.WebGLRenderer): Promise<void> {
-		try {
-			const textures = await GroundTextures.load("textures/ground", renderer);
-			if (this.disposed) textures.dispose();
-			else this.ground.setTextures(textures);
-		} catch (error) {
-			console.error("Erro ao carregar as texturas do piso", error);
-		}
 	}
 
 	/** Veículo que escurece o piso embaixo dele */
@@ -81,25 +72,38 @@ export default class Environment extends GameComponent {
 		this.ground.update();
 	}
 
-	/** Fundo e iluminação de ambiente a partir do céu HDR compilado; sem renderer (testes), só o fundo */
-	private async loadSky(path: string): Promise<void> {
-		let sky: Sky;
-		try {
-			sky = await Sky.load(path);
-		} catch (error) {
-			console.error("Erro ao carregar o céu HDR", error);
-			return;
-		}
+	/**
+	 * Céu e texturas do piso, aplicados juntos: cada um muda os shaders, e aplicar aos poucos os recompilaria.
+	 * Sem renderer (testes), só o fundo. Falha em um não impede o outro.
+	 */
+	private async load(): Promise<void> {
+		const { renderer } = this;
+		const [sky, textures] = await Promise.all([
+			this.tryLoad("o céu HDR", Sky.load("textures/sky/dawn_4k")),
+			renderer && this.tryLoad("as texturas do piso", GroundTextures.load("textures/ground", renderer)),
+		]);
 		if (this.disposed) {
-			sky.dispose();
+			sky?.dispose();
+			textures?.dispose();
 			return;
 		}
+		if (textures) this.ground.setTextures(textures);
+		if (!sky) return;
 		this.sky = sky;
 		this.scene.add(sky.mesh);
-		if (this.renderer) {
-			this.environmentMap = sky.createEnvironment(this.renderer);
+		if (renderer) {
+			this.environmentMap = sky.createEnvironment(renderer);
 			this.scene.environment = this.environmentMap.texture;
-			this.ground.setHorizon(sky.createHorizon(this.renderer));
+			this.ground.setHorizon(sky.createHorizon(renderer));
+		}
+	}
+
+	private async tryLoad<T>(name: string, loading: Promise<T>): Promise<T | null> {
+		try {
+			return await loading;
+		} catch (error) {
+			console.error(`Erro ao carregar ${name}`, error);
+			return null;
 		}
 	}
 

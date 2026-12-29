@@ -83,6 +83,11 @@ export default class PostProcessing {
 		this.syncSize();
 	}
 
+	/** Alvo em que a cena é desenhada (parte da chave dos shaders) */
+	get sceneTarget(): THREE.WebGLRenderTarget {
+		return this.composer.renderTarget1;
+	}
+
 	private addPass(pass: Pass): void {
 		this.passes.push(pass);
 		this.composer.addPass(pass);
