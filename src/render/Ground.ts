@@ -4,6 +4,11 @@ import GroundTextures from "./GroundTextures";
 /** Medidas do piso (m) */
 const GROUND = {
 	size: 2000,
+	/**
+	 * Lado de cada quadrado da malha. A profundidade de triângulos quilométricos erra mais que os 6 mm entre o
+	 * asfalto e as marcas de pneu, que sumiam conforme o ângulo da câmera.
+	 */
+	cell: 50,
 	/** Lado do ladrilho de cada asfalto fotografado e do ruído de grande escala */
 	roadTile: 2,
 	yardTile: 2.1,
@@ -160,7 +165,8 @@ export default class Ground {
 		const material = new THREE.MeshStandardMaterial({ name: "ground", color: 0x2b2a29, roughness: 0.9 });
 		material.onBeforeCompile = (shader) => this.patchShader(shader);
 		material.customProgramCacheKey = () => "ground";
-		this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(GROUND.size, GROUND.size), material);
+		const cells = GROUND.size / GROUND.cell;
+		this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(GROUND.size, GROUND.size, cells, cells), material);
 		this.mesh.name = "ground";
 		this.mesh.rotation.x = -Math.PI / 2;
 		this.mesh.receiveShadow = true;
