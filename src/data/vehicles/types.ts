@@ -232,6 +232,23 @@ export interface VehicleSoundConfig {
 	engineBank: string;
 }
 
+/** Escala de um mostrador do modelo: o ponteiro foi modelado apontando para `restValue` */
+export interface GaugeScale {
+	restValue: number;
+	/** Fim da escala, na mesma unidade */
+	max: number;
+	/** Giro horário por unidade (rad) */
+	radiansPerUnit: number;
+}
+
+/** Mostradores do painel do modelo */
+export interface VehicleGaugesConfig {
+	/** km/h */
+	speedometer: GaugeScale;
+	/** rpm */
+	tachometer: GaugeScale;
+}
+
 export interface VehicleDefinition {
 	body: {
 		modelPath: string;
@@ -240,6 +257,7 @@ export interface VehicleDefinition {
 		position: Vec3;
 		/** Ajuste de rotação do modelo visual (rad) */
 		rotation: Vec3;
+		gauges: VehicleGaugesConfig;
 	};
 	physics: VehiclePhysicsConfig;
 	suspension: VehicleSuspensionConfig;

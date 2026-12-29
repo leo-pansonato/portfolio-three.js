@@ -6,6 +6,10 @@ export const mercedesG63: VehicleDefinition = {
 		scale: { x: 1, y: 1, z: 1 },
 		position: { x: 0, y: -0.66, z: 0 },
 		rotation: { x: 0, y: Math.PI / 2, z: 0 },
+		gauges: {
+			speedometer: { restValue: 0, max: 300, radiansPerUnit: 0.0147 },
+			tachometer: { restValue: 0, max: 8000, radiansPerUnit: 0.00055 },
+		},
 	},
 	physics: {
 		mass: 2500,

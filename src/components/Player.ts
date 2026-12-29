@@ -106,8 +106,8 @@ export default class Player extends Entity {
 	/**
 	 * Atualizar a visualização do veículo (por quadro; o controle roda em updateControl)
 	 */
-	update(_deltaTime: number): void {
-		this.view.update();
+	update(deltaTime: number): void {
+		this.view.update(deltaTime);
 	}
 
 	addGroundOccluders(occluders: GroundOccluders): void {

@@ -202,3 +202,14 @@ describe("VehicleControl — estado por instância", () => {
 		expect(b.step(createInputFrame(), 0, DT).steeringAngle).toBe(0);
 	});
 });
+
+describe("VehicleControl — pedal de freio", () => {
+	it("informa o pedal aplicado andando para a frente e 0 quando ele acelera a ré", () => {
+		const { input, run } = setup();
+		input.brake = 0.6;
+		expect(run(1, 20).brake).toBe(0.6);
+		expect(run(1, 0).brake).toBe(0);
+		input.brake = 0;
+		expect(run(1, 20).brake).toBe(0);
+	});
+});

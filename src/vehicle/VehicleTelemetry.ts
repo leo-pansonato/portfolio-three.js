@@ -47,6 +47,8 @@ export interface VehicleTelemetry {
 	lateralAccelerationG: number;
 	/** Esterço das rodas dianteiras (rad; positivo à esquerda) */
 	steeringAngle: number;
+	/** Pedal de freio aplicado (0–1), sem o freio de mão */
+	brake: number;
 	/** Rotação do motor (rpm) */
 	engineRpm: number;
 	/** Marcha engatada: 1…n à frente, 0 ponto morto, −1 ré */
@@ -73,6 +75,7 @@ export function createVehicleTelemetry(): VehicleTelemetry {
 		longitudinalAccelerationG: 0,
 		lateralAccelerationG: 0,
 		steeringAngle: 0,
+		brake: 0,
 		engineRpm: 0,
 		gear: 1,
 		clutchSlipRpm: 0,

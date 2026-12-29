@@ -1,0 +1,101 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { getVehicleDefinition } from "../../src/data/vehicles";
+import TireMarks from "../../src/render/TireMarks";
+import TireSmoke from "../../src/render/TireSmoke";
+import VehicleDetails, { needleAngle } from "../../src/render/VehicleDetails";
+import { createVehicleTelemetry } from "../../src/vehicle/VehicleTelemetry";
+
+const GAUGES = getVehicleDefinition("bmw_f82")!.body.gauges;
+
+describe("VehicleDetails", () => {
+	function setup() {
+		const model = new THREE.Group();
+		const shared = new THREE.MeshStandardMaterial({ name: "brake_light" });
+		const lamps = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(), shared));
+		const wheel = new THREE.Object3D();
+		wheel.name = "part_steering";
+		wheel.rotation.x = 0.4;
+		model.add(...lamps, wheel);
+		return {
+			shared,
+			lamps,
+			wheel,
+			details: new VehicleDetails(model, GAUGES),
+			telemetry: createVehicleTelemetry(),
+		};
+	}
+
+	it("acende o freio numa cópia do material, sem tocar no do cache", () => {
+		const { shared, lamps, details, telemetry } = setup();
+		const own = lamps[0].material;
+		expect(own).not.toBe(shared);
+		expect(lamps[1].material).toBe(own);
+
+		details.update(telemetry, 0, 1 / 60);
+		const tail = own.emissiveIntensity;
+		telemetry.brake = 0.5;
+		details.update(telemetry, 0, 1 / 60);
+		expect(own.emissiveIntensity).toBeGreaterThan(5 * tail);
+		expect(shared.emissive.getHex()).toBe(0);
+	});
+
+	it("gira o volante em torno do próprio eixo e volta à pose de repouso", () => {
+		const { wheel, details, telemetry } = setup();
+		const rest = wheel.quaternion.clone();
+		details.update(telemetry, 0.2, 1 / 60);
+		expect(wheel.quaternion.angleTo(rest)).toBeCloseTo(1.2);
+		details.update(telemetry, 0, 1 / 60);
+		expect(wheel.quaternion.angleTo(rest)).toBeCloseTo(0);
+	});
+
+	it("ponteiro fica na pose modelada em restValue e para no fim da escala", () => {
+		const { speedometer } = GAUGES;
+		expect(needleAngle(speedometer, speedometer.restValue)).toBe(0);
+		expect(needleAngle(speedometer, 0)).toBeLessThan(0);
+		expect(needleAngle(speedometer, 999)).toBe(needleAngle(speedometer, speedometer.max));
+	});
+});
+
+describe("TireMarks", () => {
+	it("traça trechos contínuos, com a largura da banda, e para sem deslize", () => {
+		const marks = new TireMarks(1);
+		const { geometry } = marks.mesh;
+		marks.update(0, 0, 0, 1, 0, 0);
+		expect(geometry.drawRange.count).toBe(0);
+		for (let x = 0.2; x <= 1.001; x += 0.2) marks.update(0, x, 0, 1, 0, 1);
+		const segments = geometry.drawRange.count / 6;
+		expect(segments).toBe(3);
+
+		const position = geometry.getAttribute("position");
+		expect(Math.abs(position.getZ(0) - position.getZ(1))).toBeCloseTo(0.25);
+		// fim do primeiro trecho = começo do segundo
+		expect(position.getX(2)).toBeCloseTo(position.getX(4));
+
+		marks.update(0, 1.2, 0, 1, 0, 0);
+		marks.update(0, 1.4, 0, 1, 0, 0);
+		expect(geometry.drawRange.count / 6).toBe(segments);
+	});
+
+	it("reposicionar o carro não risca o piso", () => {
+		const marks = new TireMarks(1);
+		marks.update(0, 0, 0, 1, 0, 1);
+		marks.update(0, 0.2, 0, 1, 0, 1);
+		const before = marks.mesh.geometry.drawRange.count;
+		marks.update(0, 80, 40, 1, 0, 1);
+		expect(marks.mesh.geometry.drawRange.count).toBe(before);
+	});
+});
+
+describe("TireSmoke", () => {
+	it("só é desenhada enquanto há baforada viva", () => {
+		const smoke = new TireSmoke();
+		smoke.update(0.1);
+		expect(smoke.mesh.visible).toBe(false);
+		smoke.emit(0, 0.1, 0, 0, 0, 0, 0.3);
+		smoke.update(0.1);
+		expect(smoke.mesh.visible).toBe(true);
+		smoke.update(5);
+		expect(smoke.mesh.visible).toBe(false);
+	});
+});
