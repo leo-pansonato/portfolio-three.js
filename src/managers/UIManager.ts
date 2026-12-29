@@ -9,6 +9,9 @@ import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 import { REVERSE_GEAR } from "../vehicle/VehicleState";
 import { devMode } from "./DevModeManager";
 
+/** Duração da ida e volta do ponteiro na partida (s) */
+const GAUGE_SWEEP_TIME = 1;
+
 const WHEEL_LABELS = ["DE", "DD", "TE", "TD"];
 const WHEEL_COLUMNS = [
 	"contact",
@@ -42,6 +45,8 @@ export default class UIManager extends GameComponent {
 	private replayStatus: HTMLElement | null;
 	private lastReplay: Replay | null = null;
 	private raceHud: MountedHud | null = null;
+	/** Tempo da varredura do ponteiro na partida (s) */
+	private gaugeSweep = GAUGE_SWEEP_TIME;
 	private hudVehicle: Readonly<VehicleDefinition> | null = null;
 
 	public ui: {
@@ -180,6 +185,11 @@ export default class UIManager extends GameComponent {
 		this.updateReplayStatus(player);
 	}
 
+	/** Partida: o ponteiro do conta-giros vai ao fim da escala e volta */
+	sweepGauges(): void {
+		this.gaugeSweep = 0;
+	}
+
 	/** Copia marcha, rotação e velocidade da telemetria para o snapshot do HUD */
 	private updateRaceHud(deltaTime: number, player: Player): void {
 		const hud = this.raceHud;
@@ -193,6 +203,11 @@ export default class UIManager extends GameComponent {
 		const frame = hud.store.frame;
 		frame.speedKmh = Math.abs(metersPerSecondToKmh(telemetry.forwardSpeed));
 		frame.engineRpm = telemetry.engineRpm;
+		if (this.gaugeSweep < GAUGE_SWEEP_TIME) {
+			this.gaugeSweep += deltaTime;
+			const rise = Math.sin(Math.PI * Math.min(this.gaugeSweep / GAUGE_SWEEP_TIME, 1));
+			frame.engineRpm = Math.max(frame.engineRpm, rise * 1.05 * definition.powertrain.revLimitRpm);
+		}
 		frame.gear = telemetry.gear;
 		hud.store.publish(deltaTime);
 	}

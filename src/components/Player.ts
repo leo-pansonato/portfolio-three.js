@@ -220,6 +220,11 @@ export default class Player extends Entity {
 		return this.mesh.position;
 	}
 
+	/** Chamado quando o modelo do veículo termina de aparecer (abertura e trocas) */
+	set onVehicleReveal(handler: () => void) {
+		this.view.onReveal = handler;
+	}
+
 	/** Pose do chassi no quadro (+X à frente) */
 	get chassisPose(): Pose {
 		return this.view.chassisPose;

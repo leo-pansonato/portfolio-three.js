@@ -24,6 +24,34 @@ const NIGHT_SKY = /* glsl */ `
 	}
 `;
 
+/** Raio da onda (m) `time` s depois do início: exponencial, para avançar na tela em ritmo constante até o horizonte */
+export function waveRadius(time: number): number {
+	return time <= 0 ? 0 : 2 * (Math.exp(4.4 * time) - 1);
+}
+
+const WAVE_DURATION = 1.5;
+/** Espera (s) antes da onda: os primeiros quadros do cenário, que enviam geometrias e sombras, ficam cobertos */
+const WAVE_DELAY = 0.2;
+
+/** Onda do amanhecer: dentro dela a madrugada é recortada e o cenário, desenhado por baixo, aparece */
+const WAVE = /* glsl */ `
+	uniform vec3 waveOrigin;
+	uniform float waveRadius;
+
+	vec3 waveGlow(vec3 world) {
+		vec3 d = world - waveOrigin;
+		float bearing = atan(d.z, d.x);
+		float ripple = 0.02 * sin(9.0 * bearing) + 0.012 * sin(23.0 * bearing + 2.0);
+		float beyond = length(d) - waveRadius * (1.0 + ripple);
+		if (beyond < 0.0) discard;
+		float width = 0.12 + 0.035 * waveRadius;
+		return waveRadius > 0.0 ? vec3(1.0, 0.5, 0.2) * (5.0 * exp(-beyond / width) + 0.5 * exp(-beyond / (6.0 * width))) : vec3(0.0);
+	}
+`;
+
+/** À frente da superfície real, que está no mesmo lugar */
+const IN_FRONT = "gl_Position.z -= 0.0001 * gl_Position.w;";
+
 /**
  * Madrugada: o que se vê e se dirige enquanto o cenário carrega. Céu que clareia com o progresso, pista escura
  * iluminada pelos faróis e contorno das caixas, numa camada própria e com poucos shaders curtos.
@@ -38,13 +66,19 @@ export default class NightStage {
 		reach: { value: 2.2 },
 	};
 	private readonly group = new THREE.Group();
-	private readonly outlines: THREE.LineSegments[] = [];
+	private readonly boxes: THREE.Mesh[] = [];
+	private readonly wave = {
+		waveOrigin: { value: new THREE.Vector3() },
+		waveRadius: { value: 0 },
+	};
+	private readonly skyOpacity = { value: 1 };
+	/** Tempo da onda (s); null antes de `reveal` */
+	private waveTime: number | null = null;
+	private readonly boxMaterial = this.createSolidMaterial("night_box", false);
+	private readonly edgeMaterial = this.createSolidMaterial("night_edges", true);
 	private readonly forward = new THREE.Vector3();
 
-	constructor(
-		scene: THREE.Scene,
-		private readonly outlineMaterial: THREE.Material,
-	) {
+	constructor(scene: THREE.Scene) {
 		this.group.name = "madrugada";
 		this.group.add(this.createSky(), this.createRoad());
 		this.group.traverse((object) => object.layers.set(NIGHT_LAYER));
@@ -52,33 +86,75 @@ export default class NightStage {
 	}
 
 	get materials(): THREE.Material[] {
-		return this.group.children.map((child) => (child as THREE.Mesh).material as THREE.Material);
+		const own = this.group.children.map((child) => (child as THREE.Mesh).material as THREE.Material);
+		return [...own, this.boxMaterial, this.edgeMaterial];
 	}
 
-	/** Desenha as arestas de `mesh` na madrugada; o contorno acompanha a mesh */
-	outline(mesh: THREE.Mesh): void {
-		const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), this.outlineMaterial);
-		lines.layers.set(NIGHT_LAYER);
-		mesh.add(lines);
-		this.outlines.push(lines);
+	/** Cobre `mesh` com um volume escuro de arestas acesas, que acompanha a mesh */
+	cover(mesh: THREE.Mesh): void {
+		const box = new THREE.Mesh(mesh.geometry, this.boxMaterial);
+		box.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), this.edgeMaterial));
+		box.traverse((object) => object.layers.set(NIGHT_LAYER));
+		mesh.add(box);
+		this.boxes.push(box);
+	}
+
+	/** O cenário está pronto por baixo: abre a onda a partir do veículo */
+	reveal(): void {
+		this.waveTime = -WAVE_DELAY;
+		this.wave.waveOrigin.value.copy(this.car.position.value);
+	}
+
+	/** A onda chegou ao horizonte: já se pode descartar a madrugada */
+	get finished(): boolean {
+		return this.waveTime !== null && this.waveTime >= WAVE_DURATION;
 	}
 
 	/**
 	 * @param progress carregamento já suavizado (0–1)
 	 * @param halfLength metade do comprimento do veículo (m)
 	 */
-	update(progress: number, vehicle: Pose, halfLength: number): void {
+	update(deltaTime: number, progress: number, vehicle: Pose, halfLength: number): void {
 		this.dawn.value = progress;
 		this.car.reach.value = halfLength;
 		this.car.position.value.copy(vehicle.position);
 		this.forward.set(1, 0, 0).applyQuaternion(vehicle.quaternion);
 		this.car.heading.value.set(this.forward.x, this.forward.z).normalize();
+		if (this.waveTime === null) return;
+		this.waveTime += deltaTime;
+		this.wave.waveRadius.value = waveRadius(this.waveTime);
+		this.skyOpacity.value = 1 - THREE.MathUtils.smoothstep(this.waveTime, 0.35 * WAVE_DURATION, WAVE_DURATION);
+	}
+
+	private createSolidMaterial(name: string, edges: boolean): THREE.ShaderMaterial {
+		return new THREE.ShaderMaterial({
+			name,
+			uniforms: this.wave,
+			vertexShader: /* glsl */ `
+				varying vec3 vWorld;
+				void main() {
+					vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+					gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+					${IN_FRONT}
+					${edges ? IN_FRONT : ""}
+				}
+			`,
+			fragmentShader: /* glsl */ `
+				${WAVE}
+				varying vec3 vWorld;
+				void main() {
+					gl_FragColor = vec4(${edges ? "vec3(0.5, 0.4, 0.29)" : "vec3(0.006, 0.008, 0.012)"} + waveGlow(vWorld), 1.0);
+					#include <tonemapping_fragment>
+					#include <colorspace_fragment>
+				}
+			`,
+		});
 	}
 
 	private createSky(): THREE.Mesh {
 		const material = new THREE.ShaderMaterial({
 			name: "night_sky",
-			uniforms: { dawn: this.dawn },
+			uniforms: { dawn: this.dawn, skyOpacity: this.skyOpacity },
 			vertexShader: /* glsl */ `
 				varying vec3 vDirection;
 				void main() {
@@ -91,18 +167,21 @@ export default class NightStage {
 				#include <common>
 				#include <dithering_pars_fragment>
 				${NIGHT_SKY}
+				uniform float skyOpacity;
 				varying vec3 vDirection;
 				void main() {
-					gl_FragColor = vec4(nightSky(normalize(vDirection)), 1.0);
+					gl_FragColor = vec4(nightSky(normalize(vDirection)), skyOpacity);
 					#include <tonemapping_fragment>
 					#include <colorspace_fragment>
 				}
 			`,
 			depthWrite: false,
+			transparent: true,
 		});
 		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
 		mesh.frustumCulled = false;
-		mesh.renderOrder = 1000;
+		// primeiro dos transparentes: só cobre o céu, que não escreve profundidade
+		mesh.renderOrder = -2;
 		return mesh;
 	}
 
@@ -114,16 +193,19 @@ export default class NightStage {
 				carPosition: this.car.position,
 				carHeading: this.car.heading,
 				carReach: this.car.reach,
+				...this.wave,
 			},
 			vertexShader: /* glsl */ `
 				varying vec3 vWorld;
 				void main() {
 					vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
 					gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+					${IN_FRONT}
 				}
 			`,
 			fragmentShader: /* glsl */ `
 				${NIGHT_SKY}
+				${WAVE}
 				uniform vec3 carPosition;
 				uniform vec2 carHeading;
 				uniform float carReach;
@@ -184,28 +266,36 @@ export default class NightStage {
 					// rasante, o asfalto reflete o céu
 					color += 0.35 * pow(1.0 + dir.y, 6.0) * nightSky(vec3(dir.x, 0.05 - dir.y, dir.z));
 					float haze = smoothstep(${float(Math.log(12))}, ${float(Math.log(260))}, log(length(toGround)));
-					gl_FragColor = vec4(mix(color, horizon, haze), 1.0);
+					gl_FragColor = vec4(mix(color, horizon, haze) + waveGlow(vWorld), 1.0);
 					#include <tonemapping_fragment>
 					#include <colorspace_fragment>
 				}
 			`,
 		});
-		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(GROUND.size, GROUND.size).rotateX(-Math.PI / 2), material);
+		const cells = GROUND.size / GROUND.cell;
+		const mesh = new THREE.Mesh(
+			new THREE.PlaneGeometry(GROUND.size, GROUND.size, cells, cells).rotateX(-Math.PI / 2),
+			material,
+		);
 		mesh.frustumCulled = false;
 		return mesh;
 	}
 
-	/** Remove a madrugada da cena e libera o que é dela (o material dos contornos não é) */
+	/** Tira a madrugada da cena sem liberar nada na GPU */
+	hide(): void {
+		this.group.visible = false;
+		for (const box of this.boxes) box.visible = false;
+	}
+
+	/** Remove a madrugada da cena e libera o que é dela */
 	dispose(): void {
 		this.group.removeFromParent();
-		for (const mesh of this.group.children as THREE.Mesh[]) {
-			mesh.geometry.dispose();
-			(mesh.material as THREE.Material).dispose();
+		for (const mesh of this.group.children as THREE.Mesh[]) mesh.geometry.dispose();
+		for (const box of this.boxes) {
+			box.removeFromParent();
+			(box.children[0] as THREE.LineSegments).geometry.dispose();
 		}
-		for (const lines of this.outlines) {
-			lines.removeFromParent();
-			lines.geometry.dispose();
-		}
-		this.outlines.length = 0;
+		for (const material of this.materials) material.dispose();
+		this.boxes.length = 0;
 	}
 }

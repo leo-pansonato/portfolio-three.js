@@ -33,6 +33,9 @@ export default class VehicleDetails {
 	private readonly tail: THREE.MeshStandardMaterial | null;
 	private readonly brakeCenter: THREE.MeshStandardMaterial | null;
 	private readonly reverse: THREE.MeshStandardMaterial | null;
+	private readonly daytime: THREE.MeshStandardMaterial | null;
+	/** Tempo desde a partida (s); null = apagado */
+	private ignitionTime: number | null = null;
 	private speedKmh = 0;
 	private rpm = 0;
 	private readonly spin = new THREE.Quaternion();
@@ -47,8 +50,12 @@ export default class VehicleDetails {
 		this.tail = ownLight(model, "brake_light", 0xff0010);
 		this.brakeCenter = ownLight(model, "brake_light_center", 0xff0010);
 		this.reverse = ownLight(model, "reverse_light", 0xfff2e0);
-		const daytime = ownLight(model, "daytime_light", 0xffffff);
-		if (daytime) daytime.emissiveIntensity = LIGHTS.daytime;
+		this.daytime = ownLight(model, "daytime_light", 0xffffff);
+	}
+
+	/** Partida: os faróis diurnos piscam e acendem */
+	ignite(): void {
+		this.ignitionTime = 0;
 	}
 
 	/** @param steeringAngle esterço interpolado das rodas dianteiras (rad; positivo à esquerda) */
@@ -64,6 +71,8 @@ export default class VehicleDetails {
 		const braking = telemetry.brake > 0;
 		if (this.tail) this.tail.emissiveIntensity = braking ? LIGHTS.brake : LIGHTS.tail;
 		if (this.brakeCenter) this.brakeCenter.emissiveIntensity = braking ? LIGHTS.brakeCenter : 0;
+		if (this.ignitionTime !== null) this.ignitionTime += deltaTime;
+		if (this.daytime) this.daytime.emissiveIntensity = LIGHTS.daytime * ignitionLevel(this.ignitionTime);
 		if (this.reverse) this.reverse.emissiveIntensity = telemetry.gear < 0 ? LIGHTS.reverse : 0;
 	}
 
@@ -73,6 +82,14 @@ export default class VehicleDetails {
 		this.spin.setFromAxisAngle(AXIS_Z, angle);
 		part.node.quaternion.copy(part.rest).multiply(this.spin);
 	}
+}
+
+/** Brilho relativo dos faróis diurnos `time` s depois da partida: dois lampejos, um pico e o nível normal */
+export function ignitionLevel(time: number | null): number {
+	if (time === null) return 0;
+	if (time < 0.07) return 1.5;
+	if (time < 0.16) return 0;
+	return 1 + 4 * Math.exp(-(time - 0.16) / 0.18);
 }
 
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
