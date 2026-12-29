@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { NIGHT_LAYER } from "./layers";
 
 /** Tempo máximo de envio de texturas à GPU por fatia (ms) */
 const UPLOAD_BUDGET = 4;
@@ -32,7 +33,10 @@ export async function compileMaterials(
 	geometry.dispose();
 }
 
-/** Compila cada malha de `object` (materiais repetidos uma vez só) com a iluminação de `scene` */
+/**
+ * Compila cada malha de `object` (materiais repetidos uma vez só) com a iluminação de `scene`. As da madrugada ficam
+ * de fora: já têm shader, e recompilá-lo com as luzes do cenário trocaria o que está em uso.
+ */
 export async function compileObject(
 	renderer: THREE.WebGLRenderer,
 	object: THREE.Object3D,
@@ -43,7 +47,7 @@ export async function compileObject(
 	const seen = new Set<THREE.Material>();
 	const jobs: Promise<unknown>[] = [];
 	object.traverse((child) => {
-		if (!(child instanceof THREE.Mesh)) return;
+		if (!(child instanceof THREE.Mesh) || child.layers.isEnabled(NIGHT_LAYER)) return;
 		const materials = [child.material].flat() as THREE.Material[];
 		if (materials.every((material) => seen.has(material))) return;
 		for (const material of materials) seen.add(material);
@@ -59,12 +63,19 @@ function compileMesh(
 	target: THREE.WebGLRenderTarget | null,
 	scene: THREE.Scene | null = null,
 ): Promise<unknown> {
+	// `compile` percorre os filhos: sem eles, cada shader ocupa a própria vaga
+	const alone = mesh.children.length > 0 ? mesh.clone(false) : mesh;
 	const slot = nextSlot++ % slots.length;
 	const compilation = slots[slot].then(() =>
-		withTarget(renderer, target, () => renderer.compileAsync(mesh, camera, scene)),
+		withTarget(renderer, target, () => renderer.compileAsync(alone, camera, scene)),
 	);
 	slots[slot] = compilation.catch(() => {});
 	return compilation;
+}
+
+/** Resolve com a fila de compilação vazia: enviar textura ou descartar shader antes disso trava à espera dela */
+export async function compilationIdle(): Promise<void> {
+	await Promise.all(slots);
 }
 
 /** Executa `action` com `target` como alvo corrente e restaura o anterior */
@@ -85,7 +96,7 @@ export function withTarget<T>(
 /** Envia texturas à GPU aos poucos, para não congelar o quadro */
 export async function uploadTextures(renderer: THREE.WebGLRenderer, textures: Iterable<THREE.Texture>): Promise<void> {
 	// com a fila da GPU cheia, o envio prenderia a thread até ela esvaziar
-	await Promise.all(slots);
+	await compilationIdle();
 	let start = performance.now();
 	for (const texture of textures) {
 		renderer.initTexture(texture);

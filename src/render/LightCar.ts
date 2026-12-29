@@ -10,26 +10,53 @@ export interface LightCarModels {
 
 const EDGE_MATERIAL = "light_edges";
 
+/** Varredura: o que está à frente do plano já foi revelado; perto dele, o carro de luz brilha */
+const SCAN = /* glsl */ `
+	uniform vec4 scanPlane;
+	varying vec3 vWorld;
+
+	vec3 scanGlow(float falloff) {
+		float ahead = dot(vWorld, scanPlane.xyz) + scanPlane.w;
+		if (ahead > 0.0) discard;
+		return vec3(1.0, 0.62, 0.3) * 9.0 * exp(falloff * ahead);
+	}
+`;
+/**
+ * Aproxima o ponto da câmera sobre o próprio raio: não muda onde ele aparece, só quem fica na frente. O casco,
+ * simplificado, cobre assim o modelo completo, e as linhas ficam à frente do casco.
+ */
+const TOWARDS_CAMERA = /* glsl */ `
+	vec4 towardsCamera(vec4 view, float meters) {
+		return vec4(view.xyz * max(0.2, 1.0 - meters / length(view.xyz)), 1.0);
+	}
+`;
+/** Sem varredura: todo o carro fica atrás do plano */
+const SCAN_OFF = -1e6;
+
 /**
  * Carro de luz: os vincos do modelo real como linhas, sobre um casco escuro que esconde as de trás.
  * Ocupa o lugar do veículo enquanto o modelo completo carrega. Os arquivos (`<modelo>.light.glb`, gerados por
  * tools/assets) e os dois materiais ficam em memória para as próximas trocas.
  */
 export default class LightCar {
+	private readonly scanPlane = { value: new THREE.Vector4(0, 0, 0, SCAN_OFF) };
+
 	readonly edgeMaterial = new THREE.ShaderMaterial({
 		name: EDGE_MATERIAL,
-		uniforms: { radiance: { value: new THREE.Color(1, 0.8, 0.58).multiplyScalar(1.3) } },
+		uniforms: { scanPlane: this.scanPlane, radiance: { value: new THREE.Color(1, 0.8, 0.58).multiplyScalar(1.3) } },
 		vertexShader: /* glsl */ `
+			${TOWARDS_CAMERA}
+			varying vec3 vWorld;
 			void main() {
-				gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-				// à frente do casco simplificado, que passa alguns milímetros por fora
-				gl_Position.z -= 0.0006 * gl_Position.w;
+				vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+				gl_Position = projectionMatrix * towardsCamera(modelViewMatrix * vec4(position, 1.0), 0.12);
 			}
 		`,
 		fragmentShader: /* glsl */ `
+			${SCAN}
 			uniform vec3 radiance;
 			void main() {
-				gl_FragColor = vec4(radiance, 1.0);
+				gl_FragColor = vec4(radiance + scanGlow(5.0), 1.0);
 				#include <tonemapping_fragment>
 				#include <colorspace_fragment>
 			}
@@ -38,24 +65,28 @@ export default class LightCar {
 
 	readonly shellMaterial = new THREE.ShaderMaterial({
 		name: "light_shell",
-		uniforms: { rim: { value: new THREE.Color(0.16, 0.2, 0.3) } },
+		uniforms: { scanPlane: this.scanPlane, rim: { value: new THREE.Color(0.16, 0.2, 0.3) } },
 		vertexShader: /* glsl */ `
 			varying vec3 vView;
 			varying vec3 vNormal;
+			${TOWARDS_CAMERA}
+			varying vec3 vWorld;
 			void main() {
+				vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
 				vec4 view = modelViewMatrix * vec4(position, 1.0);
 				vView = view.xyz;
 				vNormal = normalMatrix * normal;
-				gl_Position = projectionMatrix * view;
+				gl_Position = projectionMatrix * towardsCamera(view, 0.08);
 			}
 		`,
 		fragmentShader: /* glsl */ `
+			${SCAN}
 			uniform vec3 rim;
 			varying vec3 vView;
 			varying vec3 vNormal;
 			void main() {
 				float facing = abs(dot(normalize(vNormal), normalize(vView)));
-				gl_FragColor = vec4(vec3(0.004, 0.005, 0.008) + rim * pow(1.0 - facing, 4.0), 1.0);
+				gl_FragColor = vec4(vec3(0.004, 0.005, 0.008) + rim * pow(1.0 - facing, 4.0) + scanGlow(14.0), 1.0);
 				#include <tonemapping_fragment>
 				#include <colorspace_fragment>
 			}
@@ -78,9 +109,14 @@ export default class LightCar {
 		return cached;
 	}
 
-	/** Verdadeiro se o objeto é daqui: quem troca as meshes do veículo não deve liberar seus recursos */
-	static owns(object: THREE.Object3D): boolean {
-		return object.userData.lightCar === true;
+	/**
+	 * Revela o que está por baixo, da frente para a traseira.
+	 * @param front distância do centro do carro até a varredura, positiva à frente (m); null desliga
+	 */
+	setScan(front: number | null, forward: THREE.Vector3, position: Readonly<THREE.Vector3>): void {
+		const plane = this.scanPlane.value;
+		if (front === null) plane.set(0, 0, 0, SCAN_OFF);
+		else plane.set(forward.x, forward.y, forward.z, -forward.dot(position) - front);
 	}
 
 	private async create({ body, wheels }: VehicleDefinition): Promise<LightCarModels | null> {
@@ -98,7 +134,6 @@ export default class LightCar {
 
 	private async loadPart(modelPath: string, scale: { x: number; y: number; z: number }): Promise<THREE.Object3D> {
 		const model = (await this.loader.loadModel(modelPath.replace(/\.glb$/, ".light.glb"), scale))!;
-		model.userData.lightCar = true;
 		model.traverse((child) => {
 			// na madrugada e, se o cenário ficar pronto antes do modelo, também nele
 			child.layers.enable(NIGHT_LAYER);

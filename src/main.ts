@@ -17,7 +17,7 @@ import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
 import AdaptiveResolution from "./render/AdaptiveResolution";
 import LoadProgress from "./loaders/LoadProgress";
-import { compileMaterials } from "./render/gpuWarmup";
+import { compilationIdle, compileMaterials } from "./render/gpuWarmup";
 import { NIGHT_LAYER } from "./render/layers";
 import LightCar from "./render/LightCar";
 import ModelWarmup from "./render/ModelWarmup";
@@ -58,7 +58,7 @@ class Game {
 	 * O que `render` desenha. Cada etapa só começa com os shaders dela prontos: madrugada (abertura, já dirigível)
 	 * e, depois de carregado, o cenário.
 	 */
-	private stage: "nada" | "madrugada" | "cenario" = "nada";
+	private stage: "nada" | "madrugada" | "amanhecer" | "cenario" = "nada";
 	private night: NightStage | null = null;
 	private readonly progress = new LoadProgress();
 	private readonly loadingRing = new LoadingRing();
@@ -104,6 +104,8 @@ class Game {
 		// instanciando o renderizador e adicionando ao DOM; com pós-processamento o AA é feito na cadeia de passes
 		const postSettings = readPostSettings(window.location.search);
 		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled });
+		// a conferência de erros espera cada shader; em produção eles já foram validados
+		this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 		this.renderer.setClearColor(0x05070c, 1);
@@ -137,8 +139,8 @@ class Game {
 			() => this.postProcessing?.sceneTarget ?? null,
 		);
 		const lightCar = new LightCar();
-		this.night = new NightStage(this.scene, lightCar.edgeMaterial);
-		for (const box of this.environment.boxes) this.night.outline(box);
+		this.night = new NightStage(this.scene);
+		for (const box of this.environment.boxes) this.night.cover(box);
 		const worldReady = this.prepareNight(lightCar).then(() => this.prepareWorld(warmup));
 		const preparation = {
 			// o cenário tem prioridade na fila de compilação: o carro de luz continua nele até o modelo ficar pronto
@@ -156,6 +158,7 @@ class Game {
 			this.physicsManager,
 		);
 		this.audio = new VehicleAudio(this.player, this.physicsManager);
+		this.player.onVehicleReveal = () => this.onVehicleReveal();
 		this.bindInputActions();
 		this.ui.bindReplayControls(this.player);
 		this.ui.mountRaceHud();
@@ -195,11 +198,16 @@ class Game {
 	private async prepareWorld(warmup: ModelWarmup): Promise<void> {
 		await Promise.all([this.postProcessing?.compileEffects(), warmup.prepare([this.scene])]);
 		this.progress.complete();
-		this.camera.layers.set(0);
-		this.stage = "cenario";
-		this.night?.dispose();
-		this.night = null;
+		// o cenário entra por baixo da madrugada, que a onda vai recortando
+		this.camera.layers.enable(0);
+		this.stage = "amanhecer";
+		this.night?.reveal();
 		performance.mark("cenario-pronto");
+	}
+
+	/** O veículo apareceu por inteiro: parado, o conta-giros faz a varredura da partida */
+	private onVehicleReveal(): void {
+		if (Math.abs(this.player.getTelemetry().forwardSpeed) < 1) this.ui.sweepGauges();
 	}
 
 	/** Ações discretas do input tratadas por quem é dono de cada uma */
@@ -272,11 +280,20 @@ class Game {
 		});
 		this.progress.update(deltaTime);
 		this.loadingRing.update(this.progress.value);
-		this.night?.update(
-			this.progress.value,
-			this.player.chassisPose,
-			this.player.getDefinition().physics.size.x / 2,
-		);
+		this.updateNight(deltaTime);
+	}
+
+	private updateNight(deltaTime: number): void {
+		if (!this.night) return;
+		const halfLength = this.player.getDefinition().physics.size.x / 2;
+		this.night.update(deltaTime, this.progress.value, this.player.chassisPose, halfLength);
+		if (!this.night.finished) return;
+		this.camera.layers.set(0);
+		this.stage = "cenario";
+		const night = this.night;
+		this.night = null;
+		night.hide();
+		void compilationIdle().then(() => night.dispose());
 	}
 
 	render(): void {

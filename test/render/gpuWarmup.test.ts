@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { NIGHT_LAYER } from "../../src/render/layers";
 import { compileMaterials, compileObject, uploadTextures } from "../../src/render/gpuWarmup";
 
 /** Renderer que registra a ordem das chamadas; cada compilação leva 5 ms */
@@ -52,6 +53,19 @@ describe("gpuWarmup", () => {
 		const group = new THREE.Group().add(new THREE.Mesh(undefined, shared), new THREE.Mesh(undefined, shared));
 		await compileObject(renderer, group, new THREE.Camera(), null, new THREE.Scene());
 		expect(log).toEqual(["início pintura em tela", "fim pintura"]);
+	});
+
+	it("deixa de fora as malhas da madrugada, que já têm shader, e compila o pai sem os filhos", async () => {
+		const { log, renderer } = createRenderer();
+		const box = new THREE.Mesh(undefined, material("caixa"));
+		const cover = new THREE.Mesh(undefined, material("madrugada"));
+		cover.layers.set(NIGHT_LAYER);
+		box.add(cover);
+		const compile = vi.spyOn(renderer, "compileAsync");
+		await compileObject(renderer, box, new THREE.Camera(), null, new THREE.Scene());
+		expect(log).toEqual(["início caixa em tela", "fim caixa"]);
+		expect(compile.mock.calls[0][0].children).toHaveLength(0);
+		expect(box.children).toEqual([cover]);
 	});
 
 	it("uma falha rejeita quem pediu e não para a fila", async () => {
