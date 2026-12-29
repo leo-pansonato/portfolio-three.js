@@ -40,9 +40,13 @@ export interface Pose {
 	readonly quaternion: Readonly<THREE.Quaternion>;
 }
 
+/** O modelo completo toma o lugar do carro de luz por uma varredura ou, num corte de câmera, de uma vez */
+export type ModelEntrance = "varredura" | "direta";
+
 /** Deixa os modelos prontos para desenhar; o veículo só troca de aparência quando isto termina */
 export interface ModelPreparation {
-	prepare(objects: THREE.Object3D[]): Promise<void>;
+	/** Resolve quando o modelo pode aparecer, e diz como; lista vazia avisa que não haverá modelo */
+	prepare(objects: THREE.Object3D[]): Promise<ModelEntrance>;
 }
 
 /**
@@ -144,12 +148,13 @@ export default class VehicleView {
 			if (vehicleModels.isFallback && (await this.lightCar?.load(definition))) {
 				// o carro de luz é melhor que uma caixa: ele fica, dirigível, no lugar do modelo que não veio
 				this.releaseObjects([vehicleModels.body, ...vehicleModels.wheels]);
+				await this.preparation?.prepare([]);
 				return;
 			}
 			// as luzes trocam materiais: antes de compilar os shaders
 			const details = new VehicleDetails(vehicleModels.body, definition.body.gauges);
 			const brakes = new BrakeGlow(vehicleModels.wheels);
-			await this.preparation?.prepare([vehicleModels.body, ...vehicleModels.wheels]);
+			const entrance = await this.preparation?.prepare([vehicleModels.body, ...vehicleModels.wheels]);
 
 			if (requestId !== this.loadRequestId) {
 				this.releaseObjects([vehicleModels.body, ...vehicleModels.wheels]);
@@ -162,7 +167,7 @@ export default class VehicleView {
 			this.scene.add(this.mesh, ...this.wheelMeshes);
 			this.details = details;
 			this.brakes = brakes;
-			if (this.light && !this.reducedMotion) this.scanTime = 0;
+			if (this.light && entrance !== "direta" && !this.reducedMotion) this.scanTime = 0;
 			else this.finishReveal();
 		} catch (error) {
 			console.error(`Erro ao carregar veículo ${definition.body.modelPath}:`, error);
@@ -180,6 +185,22 @@ export default class VehicleView {
 	/** O modelo completo está na cena e a varredura acabou */
 	get isComplete(): boolean {
 		return this.details !== null && this.light === null;
+	}
+
+	/** Cobre o modelo completo com o carro de luz, o único que aparece na madrugada; desfaz com `revealModel` */
+	async turnToLight(): Promise<void> {
+		const requestId = this.loadRequestId;
+		const light = await this.lightCar?.load(this.definition);
+		if (!light || this.light || requestId !== this.loadRequestId) return;
+		this.light = light;
+		this.scene.add(light.body, ...light.wheels);
+	}
+
+	/** Varredura que devolve o modelo completo depois de `turnToLight` */
+	revealModel(): void {
+		if (!this.light || !this.details) return;
+		if (this.reducedMotion) this.finishReveal();
+		else this.scanTime = 0;
 	}
 
 	private hideLight(): void {

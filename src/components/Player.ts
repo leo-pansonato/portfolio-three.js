@@ -225,6 +225,16 @@ export default class Player extends Entity {
 		this.view.onReveal = handler;
 	}
 
+	/** Troca a aparência pela do carro de luz, para a madrugada (DawnTransition); o carro segue dirigível */
+	turnToLight(): Promise<void> {
+		return this.view.turnToLight();
+	}
+
+	/** Devolve o modelo completo pela varredura */
+	revealModel(): void {
+		this.view.revealModel();
+	}
+
 	/** Preferência do sistema por menos movimento: a troca de modelo é direta */
 	set reducedMotion(reduced: boolean) {
 		this.view.reducedMotion = reduced;

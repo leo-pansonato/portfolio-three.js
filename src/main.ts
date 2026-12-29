@@ -8,6 +8,7 @@ import CameraController from "./components/CameraController";
 import Environment from "./components/Environment";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
+import GarageOpening from "./opening/GarageOpening";
 import InputManager from "./input/InputManager";
 import { devMode } from "./managers/DevModeManager";
 import LightingManager from "./managers/LightingManager";
@@ -17,9 +18,9 @@ import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
 import AdaptiveResolution from "./render/AdaptiveResolution";
 import LoadProgress from "./loaders/LoadProgress";
-import { compiledFraction, compileMaterials, Priority, whenIdle } from "./render/gpuWarmup";
-import { NIGHT_LAYER } from "./render/layers";
+import { compiledFraction, compileMaterials, Priority } from "./render/gpuWarmup";
 import { createDiscMaterial } from "./render/BrakeGlow";
+import DawnTransition from "./render/DawnTransition";
 import LightCar from "./render/LightCar";
 import { createVehicleShaderSamples } from "./render/shaderVariants";
 import { vehicleOcclusion } from "./render/vertexOcclusion";
@@ -36,11 +37,6 @@ const RENDER_CONFIG = {
 	cameraNear: 0.1,
 	cameraFar: 1000,
 };
-
-/** Abertura: `?intro=garagem` põe a câmera de inspeção por cima da madrugada; o padrão já abre atrás do carro */
-function readIntro(search: string): "amanhecer" | "garagem" {
-	return new URLSearchParams(search).get("intro") === "garagem" ? "garagem" : "amanhecer";
-}
 
 function createVehicleSamples(): THREE.Group {
 	const geometry = new THREE.PlaneGeometry();
@@ -69,22 +65,17 @@ class Game {
 	public postProcessing: PostProcessing | null = null;
 	/** null com `?adaptive=0` */
 	private adaptiveResolution: AdaptiveResolution | null = null;
-	/**
-	 * O que `render` desenha. Cada etapa só começa com os shaders dela prontos: madrugada (abertura, já dirigível)
-	 * e, depois de carregado, o cenário.
-	 */
-	private stage: "nada" | "madrugada" | "amanhecer" | "cenario" = "nada";
-	private night: NightStage | null = null;
+	/** Os shaders da madrugada, a primeira imagem, estão prontos: antes disso, desenhar travaria */
+	private canRender = false;
+	private dawn!: DawnTransition;
+	private opening!: GarageOpening;
 	private readonly progress = new LoadProgress(compiledFraction);
 	private readonly loadingRing = new LoadingRing();
 	private readonly exposure = readExposure();
 	/** Uma malha por variante de shader dos veículos; fora da cena, mantém os programas vivos entre as trocas */
 	private readonly vehicleSamples = createVehicleSamples();
-	/** Preferência do sistema: sem onda, varredura, ponteiro de partida nem câmera de inspeção */
+	/** Preferência do sistema: sem passeio de câmera, onda, varredura nem ponteiro de partida */
 	private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-	/** Discos aquecendo na tomada da roda, e quanto (0–1) */
-	private brakesOnShow = false;
-	private showHeat = 0;
 
 	public ui!: UIManager;
 	public inputManager!: InputManager;
@@ -164,17 +155,24 @@ class Game {
 			() => this.postProcessing?.sceneTarget ?? null,
 		);
 		const lightCar = new LightCar();
-		this.night = new NightStage(this.scene);
-		for (const box of this.environment.boxes) this.night.cover(box);
-		const worldReady = this.prepareNight(lightCar).then(() => this.prepareWorld(warmup));
+		const night = new NightStage(this.scene);
+		for (const box of this.environment.boxes) night.cover(box);
+		this.dawn = new DawnTransition(night, this.camera);
+		this.dawn.cover(() => this.progress.value);
+
+		const worldReady = this.prepareFirstImage([...night.materials, ...lightCar.materials]).then(() =>
+			this.prepareWorld(warmup),
+		);
+		let carReady!: () => void;
+		const firstCar = new Promise<void>((resolve) => (carReady = resolve));
 		const preparation = {
-			// o carro completo só aparece no cenário definitivo; até lá, o de luz
 			prepare: async (objects: THREE.Object3D[]) => {
 				await worldReady;
 				await warmup.prepare(objects);
-				// na abertura, a varredura do carro entra depois de a onda passar por ele
-				await this.night?.wavePastCar;
+				carReady();
+				const entrance = await this.opening.modelEntrance();
 				performance.mark("carro-pronto");
+				return entrance;
 			},
 		};
 		this.player = new Player(this.scene, this.inputManager.frame, this.physicsManager, preparation, lightCar);
@@ -205,7 +203,11 @@ class Game {
 			this.performanceManager,
 		];
 
-		if (readIntro(window.location.search) === "garagem" && !this.reducedMotion) this.startInspection();
+		this.opening = new GarageOpening(this.cameraController, this.player, this.inputManager, this.dawn, (hint) =>
+			this.ui.setHint(hint),
+		);
+		if (!this.reducedMotion) this.opening.start();
+		this.opening.showWorld(worldReady, firstCar);
 
 		// redimensionamento de tela
 		window.addEventListener("resize", () => this.handleResize());
@@ -214,14 +216,12 @@ class Game {
 		this.gameLoopBound(performance.now());
 	}
 
-	private async prepareNight(lightCar: LightCar): Promise<void> {
-		const materials = [...this.night!.materials, ...lightCar.materials];
+	private async prepareFirstImage(materials: THREE.Material[]): Promise<void> {
 		await Promise.all([
 			compileMaterials(this.renderer, materials, this.postProcessing?.sceneTarget ?? null, Priority.FIRST),
 			this.postProcessing?.compileOutput(),
 		]);
-		this.camera.layers.set(NIGHT_LAYER);
-		this.stage = "madrugada";
+		this.canRender = true;
 		performance.mark("madrugada-pronta");
 	}
 
@@ -237,10 +237,6 @@ class Game {
 		const [asCompiled] = await Promise.all([this.environment.ready, early]);
 		if (!asCompiled) await warmup.prepare([this.scene]);
 		this.progress.complete();
-		// o cenário entra por baixo da madrugada, que a onda vai recortando
-		this.camera.layers.enable(0);
-		this.stage = "amanhecer";
-		this.night?.reveal(this.reducedMotion);
 		performance.mark("cenario-pronto");
 	}
 
@@ -251,28 +247,7 @@ class Game {
 
 	private selectVehicle(id: string): void {
 		void this.player.changeVehicle(id);
-		// as tomadas dependem das medidas do veículo
-		if (this.cameraController.isInspecting) this.startInspection();
-	}
-
-	/** Passeio pelos detalhes do carro; qualquer comando de direção, clique ou C devolve a câmera do jogo */
-	private startInspection(): void {
-		this.cameraController.startInspection((shot) => (this.brakesOnShow = shot === "roda"));
-		this.ui.setHint("Acelere para assumir o volante");
-	}
-
-	private updateInspection(deltaTime: number): void {
-		this.renderer.toneMappingExposure = this.exposure * this.cameraController.fade;
-		if (!this.cameraController.isInspecting) return;
-		if (this.brakesOnShow) {
-			this.showHeat = Math.min(1, this.showHeat + deltaTime / 3);
-			this.player.warmBrakes(this.showHeat);
-		} else this.showHeat = 0;
-		const { throttle, brake, steer, handbrake } = this.inputManager.frame;
-		if (throttle + brake + Math.abs(steer) > 0.05 || handbrake || this.inputManager.look.pointerLocked) {
-			this.cameraController.stopInspection();
-			this.ui.setHint(null);
-		}
+		this.opening.frameVehicle();
 	}
 
 	/** Ações discretas do input tratadas por quem é dono de cada uma */
@@ -345,25 +320,13 @@ class Game {
 		});
 		this.progress.update(deltaTime);
 		this.loadingRing.update(this.progress.value);
-		this.updateNight(deltaTime);
-		this.updateInspection(deltaTime);
-	}
-
-	private updateNight(deltaTime: number): void {
-		if (!this.night) return;
-		const halfLength = this.player.getDefinition().physics.size.x / 2;
-		this.night.update(deltaTime, this.progress.value, this.player.chassisPose, halfLength);
-		if (!this.night.finished) return;
-		this.camera.layers.set(0);
-		this.stage = "cenario";
-		const night = this.night;
-		this.night = null;
-		night.hide();
-		void whenIdle(() => night.dispose());
+		this.dawn.update(deltaTime, this.player.chassisPose, this.player.getDefinition().physics.size.x / 2);
+		this.opening.update(deltaTime);
+		this.renderer.toneMappingExposure = this.exposure * this.cameraController.fade;
 	}
 
 	render(): void {
-		if (this.stage === "nada") this.renderer.clear();
+		if (!this.canRender) this.renderer.clear();
 		else if (this.postProcessing) this.postProcessing.render();
 		else this.renderer.render(this.scene, this.camera);
 	}

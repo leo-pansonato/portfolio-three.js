@@ -55,8 +55,8 @@ const WAVE = /* glsl */ `
 const IN_FRONT = "gl_Position.z -= 0.0001 * gl_Position.w;";
 
 /**
- * Madrugada: o que se vê e se dirige enquanto o cenário carrega. Céu que clareia com o progresso, pista escura
- * iluminada pelos faróis e contorno das caixas, numa camada própria e com poucos shaders curtos.
+ * Madrugada: céu antes do sol, pista escura iluminada pelos faróis e contorno das caixas, numa camada própria e com
+ * poucos shaders curtos, mais a onda que a recorta. Só o visual; quem decide quando ela aparece é o DawnTransition.
  */
 export default class NightStage {
 	private readonly dawn = { value: 0 };
@@ -74,10 +74,7 @@ export default class NightStage {
 		waveRadius: { value: 0 },
 	};
 	private readonly skyOpacity = { value: 1 };
-	private resolvePastCar!: () => void;
-	/** Resolve quando a onda já se afastou do carro */
-	readonly wavePastCar = new Promise<void>((resolve) => (this.resolvePastCar = resolve));
-	/** Tempo da onda (s); null antes de `reveal` */
+	/** Tempo da onda (s); null antes de `startWave` */
 	private waveTime: number | null = null;
 	private readonly boxMaterial = this.createSolidMaterial("night_box", false);
 	private readonly edgeMaterial = this.createSolidMaterial("night_edges", true);
@@ -104,33 +101,46 @@ export default class NightStage {
 		this.boxes.push(box);
 	}
 
-	/**
-	 * O cenário está pronto por baixo: abre a onda a partir do veículo.
-	 * @param instant sem onda (movimento reduzido)
-	 */
-	reveal(instant = false): void {
-		this.waveTime = instant ? WAVE_DURATION : -WAVE_DELAY;
+	set visible(visible: boolean) {
+		this.group.visible = visible;
+		for (const box of this.boxes) box.visible = visible;
+	}
+
+	/** Volta ao começo, sem onda */
+	reset(): void {
+		this.waveTime = null;
+		this.wave.waveRadius.value = 0;
+		this.skyOpacity.value = 1;
+	}
+
+	/** Abre a onda a partir do veículo */
+	startWave(): void {
+		this.waveTime = -WAVE_DELAY;
 		this.wave.waveOrigin.value.copy(this.car.position.value);
 	}
 
-	/** A onda chegou ao horizonte: já se pode descartar a madrugada */
+	/** A onda já se afastou do veículo */
+	get isWavePastCar(): boolean {
+		return this.waveTime !== null && this.waveTime >= WAVE_PAST_CAR;
+	}
+
+	/** A onda chegou ao horizonte */
 	get finished(): boolean {
 		return this.waveTime !== null && this.waveTime >= WAVE_DURATION;
 	}
 
 	/**
-	 * @param progress carregamento já suavizado (0–1)
+	 * @param clarity claridade do céu (0 = noite, 1 = quase dia)
 	 * @param halfLength metade do comprimento do veículo (m)
 	 */
-	update(deltaTime: number, progress: number, vehicle: Pose, halfLength: number): void {
-		this.dawn.value = progress;
+	update(deltaTime: number, clarity: number, vehicle: Pose, halfLength: number): void {
+		this.dawn.value = clarity;
 		this.car.reach.value = halfLength;
 		this.car.position.value.copy(vehicle.position);
 		this.forward.set(1, 0, 0).applyQuaternion(vehicle.quaternion);
 		this.car.heading.value.set(this.forward.x, this.forward.z).normalize();
 		if (this.waveTime === null) return;
 		this.waveTime += deltaTime;
-		if (this.waveTime >= WAVE_PAST_CAR) this.resolvePastCar();
 		this.wave.waveRadius.value = waveRadius(this.waveTime);
 		this.skyOpacity.value = 1 - THREE.MathUtils.smoothstep(this.waveTime, 0.35 * WAVE_DURATION, WAVE_DURATION);
 	}
@@ -288,12 +298,6 @@ export default class NightStage {
 		);
 		mesh.frustumCulled = false;
 		return mesh;
-	}
-
-	/** Tira a madrugada da cena sem liberar nada na GPU */
-	hide(): void {
-		this.group.visible = false;
-		for (const box of this.boxes) box.visible = false;
 	}
 
 	/** Remove a madrugada da cena e libera o que é dela */

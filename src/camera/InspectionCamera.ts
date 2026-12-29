@@ -34,6 +34,8 @@ export interface InspectionSubject {
 /** Escurecimento de cada lado do corte entre tomadas e volta à câmera do jogo (s) */
 const CUT_TIME = 0.35;
 const EXIT_TIME = 1.1;
+/** Raio em que a câmera não encosta no carro ao contorná-lo (m) */
+const ORBIT_CLEARANCE = 3.2;
 
 /** Passeio pelos detalhes: roda e disco, suspensão, dianteira, pintura, painel e traseira */
 export function createInspectionShots({ halfLength, wheel, driver }: InspectionSubject): InspectionShot[] {
@@ -108,11 +110,14 @@ export default class InspectionCamera {
 	private index = 0;
 	private time = 0;
 	private exitTime: number | null = null;
+	/** Quem espera o corte pedido por `cut`: recebe se a imagem chegou ao preto */
+	private onCut: ((black: boolean) => void) | null = null;
 	private readonly position = new THREE.Vector3();
 	private readonly rotation = new THREE.Quaternion();
 	private readonly target = new THREE.Quaternion();
 	private fov = 40;
 	private readonly look = new THREE.Vector3();
+	private readonly aim = new THREE.Vector3();
 	private readonly matrix = new THREE.Matrix4();
 
 	constructor(
@@ -132,9 +137,27 @@ export default class InspectionCamera {
 		return this.exitTime !== null;
 	}
 
+	/**
+	 * Escurece já e passa à próxima tomada. Resolve `true` com a imagem preta, a hora de trocar o que está em cena
+	 * sem ninguém ver, ou `false` se o passeio acabou antes.
+	 */
+	cut(): Promise<boolean> {
+		if (this.leaving) return Promise.resolve(false);
+		// entra na descida do escurecimento, na altura em que a luz está agora
+		const { duration } = this.shots[this.index];
+		this.time = Math.max(this.time, duration - Math.min(this.time, CUT_TIME));
+		return new Promise((resolve) => (this.onCut = resolve));
+	}
+
 	/** Devolve a imagem à câmera do jogo */
 	leave(): void {
 		this.exitTime ??= 0;
+		this.finishCut(false);
+	}
+
+	private finishCut(black: boolean): void {
+		this.onCut?.(black);
+		this.onCut = null;
 	}
 
 	/**
@@ -151,9 +174,19 @@ export default class InspectionCamera {
 			return;
 		}
 		this.exitTime += deltaTime;
+		if (this.finished) {
+			this.fade = 1;
+			return;
+		}
 		const t = THREE.MathUtils.smootherstep(this.exitTime / EXIT_TIME, 0, 1);
-		camera.position.lerpVectors(this.position, camera.position, t);
-		camera.quaternion.slerpQuaternions(this.rotation, this.target.copy(camera.quaternion), t);
+		// a mira vai do detalhe ao ponto que a câmera do jogo enquadra, à distância do carro: ele não sai de vista
+		const reach = camera.position.distanceTo(vehicle.position);
+		this.aim.set(0, 0, -reach).applyQuaternion(camera.quaternion).add(camera.position);
+		this.aim.lerpVectors(this.look, this.aim, t);
+		orbit(camera.position, this.position, camera.position, vehicle.position, t);
+		this.rotation.setFromRotationMatrix(this.matrix.lookAt(camera.position, this.aim, UP));
+		// só no fim, para casar com câmeras inclinadas (capô e 1ª pessoa)
+		camera.quaternion.slerpQuaternions(this.rotation, this.target.copy(camera.quaternion), t * t * t);
 		camera.fov = THREE.MathUtils.lerp(this.fov, camera.fov, t);
 		this.fade += (1 - this.fade) * t;
 	}
@@ -164,6 +197,7 @@ export default class InspectionCamera {
 			do this.index = (this.index + 1) % this.shots.length;
 			while (this.shots[this.index].needsModel && !complete);
 			this.time = 0;
+			this.finishCut(true);
 			this.onShot(this.shots[this.index].name);
 		}
 		const { duration } = this.shots[this.index];
@@ -178,6 +212,25 @@ export default class InspectionCamera {
 		this.rotation.setFromRotationMatrix(this.matrix.lookAt(this.position, this.look, UP));
 		this.fov = shot.fov;
 	}
+}
+
+/** Vai de `from` a `to` contornando `center` no plano do piso: em linha reta, a câmera atravessaria o carro */
+function orbit(
+	out: THREE.Vector3,
+	from: Readonly<THREE.Vector3>,
+	to: Readonly<THREE.Vector3>,
+	center: Readonly<THREE.Vector3>,
+	t: number,
+): void {
+	const { lerp, euclideanModulo } = THREE.MathUtils;
+	const start = Math.atan2(from.z - center.z, from.x - center.x);
+	const end = Math.atan2(to.z - center.z, to.x - center.x);
+	const angle = start + (euclideanModulo(end - start + Math.PI, 2 * Math.PI) - Math.PI) * t;
+	const near = Math.hypot(from.x - center.x, from.z - center.z);
+	const far = Math.hypot(to.x - center.x, to.z - center.z);
+	// abre o arco quando uma das pontas está sobre ou sob o carro
+	const radius = lerp(near, far, t) + Math.max(0, ORBIT_CLEARANCE - Math.min(near, far)) * Math.sin(Math.PI * t);
+	out.set(center.x + radius * Math.cos(angle), lerp(from.y, to.y, t), center.z + radius * Math.sin(angle));
 }
 
 /** Ponto entre `a` e `b`, do chassi para o mundo */

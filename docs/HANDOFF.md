@@ -6,7 +6,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 
 PRs 9 a 15. Desenho em ARCHITECTURE §3.5.
 
-- **Abertura:** já se dirige na madrugada, com o carro de luz, enquanto o cenário carrega; uma onda revela o cenário e uma varredura, o carro (também nas trocas). O jogo abre na câmera externa. Alternativa pronta: `?intro=garagem` (câmera de inspeção). **O usuário ainda vai escolher entre as duas.**
+- **Abertura (decisão do usuário):** a cada F5, as cenas da garagem (`opening/GarageOpening`). O amanhecer (`render/DawnTransition`) fica guardado para criar outro carro ou reposicionar o atual no mapa, que são funcionalidades futuras; as receitas estão no comentário da classe e já foram exercitadas no jogo. Hoje ele só toca se o jogador assumir o volante antes de o cenário ficar pronto.
 - **Fila de shaders** (`render/gpuWarmup`): nada pode ser desenhado antes de passar por ela; um material novo na cena fora da fila volta a causar engasgos de 0,2 a 0,6 s. Para conferir, procure quadros acima de 45 ms depois da marca `madrugada-pronta` (as marcas `madrugada-pronta`, `cenario-pronto` e `carro-pronto` estão em `performance`).
 - **Shaders no loading** (PR 17): compilam durante o download e são comuns aos dois carros. Contra a versão anterior, intercalado, RTX 3050 sem cache: carro completo 7,2 → 5,0 s (rede local) e 11,6 → 9,2 s (4G simulado); shaders compilados na troca de carro, 10 → 0. O custo por quadro não mudou.
 - **Oclusão assada ligada** (`render/vertexOcclusion`; `?ao=0` compara): o `_AO` dos modelos era gerado e nenhum shader o lia.
