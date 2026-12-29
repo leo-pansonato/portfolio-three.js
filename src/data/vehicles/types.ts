@@ -240,7 +240,6 @@ export interface VehicleDefinition {
 		position: Vec3;
 		/** Ajuste de rotação do modelo visual (rad) */
 		rotation: Vec3;
-		materials: Record<string, { castShadow: boolean; receiveShadow: boolean }>;
 	};
 	physics: VehiclePhysicsConfig;
 	suspension: VehicleSuspensionConfig;

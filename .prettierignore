@@ -3,6 +3,7 @@ node_modules/
 .agents/
 .claude/
 public/
+assets-src/
 test/baselines/
 package-lock.json
 skills-lock.json

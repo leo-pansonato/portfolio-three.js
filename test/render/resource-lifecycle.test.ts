@@ -22,6 +22,7 @@ function createFakeModel(): THREE.Group {
 
 vi.mock("three/examples/jsm/loaders/GLTFLoader.js", () => ({
 	GLTFLoader: class {
+		setMeshoptDecoder(): void {}
 		load(path: string, onLoad: (gltf: { scene: THREE.Group }) => void): void {
 			gltfLoads.push(path);
 			const delay = Object.entries(loadDelayMs).find(([key]) => path.includes(key))?.[1] ?? 0;

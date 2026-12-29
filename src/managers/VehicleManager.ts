@@ -46,7 +46,7 @@ export default class VehicleManager {
 				return { body: this.createFallbackChassis(vehicleConfig), wheels: wheelMeshes };
 			}
 
-			this.setupBodyMesh(bodyMesh, vehicleConfig);
+			this.setupShadows(bodyMesh);
 
 			return {
 				body: bodyMesh,
@@ -67,22 +67,23 @@ export default class VehicleManager {
 		}
 	}
 
-	setupBodyMesh(bodyMesh: THREE.Object3D, _config: VehicleDefinition): void {
-		bodyMesh.castShadow = true;
-		bodyMesh.receiveShadow = true;
-
-		// Configurar materiais
-		bodyMesh.traverse((child: any) => {
-			if (child.isMesh) {
-				const childNameLower = child.name.toLowerCase();
-
-				// Aplicar sobra em todos os meshes, exceto glass
-				if (!childNameLower.includes("glass")) {
-					child.castShadow = true;
-					child.receiveShadow = true;
-				}
-			}
+	/**
+	 * Só a silhueta (`shadow_proxy`) projeta sombra e as demais malhas recebem;
+	 * num modelo sem silhueta, todas as malhas opacas projetam.
+	 */
+	private setupShadows(model: THREE.Object3D): void {
+		const meshes: THREE.Mesh[] = [];
+		model.traverse((object) => {
+			if (object instanceof THREE.Mesh) meshes.push(object);
 		});
+		const isProxy = (mesh: THREE.Mesh) => (mesh.material as THREE.Material).name === ModelLoader.SHADOW_PROXY;
+		const hasProxy = meshes.some(isProxy);
+		for (const mesh of meshes) {
+			const proxy = isProxy(mesh);
+			const transparent = [mesh.material].flat().some((material) => material.transparent);
+			mesh.castShadow = hasProxy ? proxy : !transparent;
+			mesh.receiveShadow = !proxy;
+		}
 	}
 
 	async loadWheelModels(
@@ -102,14 +103,7 @@ export default class VehicleManager {
 
 		const adjustments = vehicleConfig.wheels.adjustments;
 		wheelMeshes.forEach((wheelInstance, i) => {
-			wheelInstance.castShadow = true;
-			wheelInstance.receiveShadow = true;
-			wheelInstance.traverse((child: any) => {
-				if (child.isMesh) {
-					child.castShadow = true;
-					child.receiveShadow = true;
-				}
-			});
+			this.setupShadows(wheelInstance);
 
 			if (adjustments[i]) {
 				wheelInstance.position.set(

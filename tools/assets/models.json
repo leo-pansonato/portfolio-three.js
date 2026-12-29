@@ -1,0 +1,53 @@
+{
+	"bmw_m4_f82": {
+		"source": "assets-src/models/bmw_m4_f82/scene.gltf",
+		"output": "public/assets/models/bmw_m4_f82.glb",
+		"groundY": 0,
+		"skip": [
+			"_forged$",
+			"^ARm4_interior_(upper_)?trim_black$",
+			"^ARm4_interior_(console_trim|mirror)$",
+			"^ARm4_fender_trim_R$"
+		],
+		"shadowTriangles": 14000,
+		"parts": {
+			"steering": ["ARm4_steer_stick_msport", "ARm4_steer_carbon"],
+			"needle_speedo": ["ARm4_needle_speedo"],
+			"needle_tacho": ["ARm4_needle_tacho"]
+		},
+		"materials": {
+			"ARm4_main": "paint",
+			"ARm4_taillight_alt.001": "brake_light",
+			"ARm4_chmsl": "brake_light_center",
+			"ARm4_rev.001": "reverse_light",
+			"ARm4_runninglight": "daytime_light"
+		}
+	},
+	"mercedes_g63": {
+		"source": "assets-src/models/mercedes_g63/scene.gltf",
+		"output": "public/assets/models/mercedes_g63.glb",
+		"groundY": -0.15,
+		"skip": ["_doorpanel_rocket$", "_signal_[LR]$", "_fender_[LR]$", "_upfit$", "_heavy$"],
+		"shadowTriangles": 14000,
+		"parts": {
+			"steering": ["G-class_steeringwheel_AMG"],
+			"needle_speedo": ["G-class_needle_speedo"],
+			"needle_tacho": ["G-class_needle_tacho"]
+		},
+		"materials": {
+			"bodypaint": "paint",
+			"G-class_taillight_1": "brake_light",
+			"G-class_chmsl": "brake_light_center",
+			"G-class_lightled": "daytime_light"
+		}
+	},
+	"wheel": {
+		"source": "assets-src/models/wheel/scene.gltf",
+		"output": "public/assets/models/wheel.glb",
+		"shadowTriangles": 700,
+		"shadowError": 0.03,
+		"tireRadius": 0.3,
+		"parts": {},
+		"materials": {}
+	}
+}

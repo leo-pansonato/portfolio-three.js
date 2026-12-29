@@ -27,7 +27,7 @@ A estratégia técnica, as limitações conhecidas e o caminho de evolução est
 | TypeScript | ^5.9.3 | `strict`, `noUnusedLocals`, `noUnusedParameters` |
 | Vite | ^7.3.0 | Servidor de desenvolvimento e build |
 
-Modelos 3D em glTF (`public/assets/models`), skyboxes HDR e cúbicos (`public/textures`), servidos sem processamento pelo Vite.
+Modelos 3D em glTF binário (`public/assets/models`), compilados de `assets-src/` por `tools/assets`; skyboxes HDR e cúbicos em `public/textures`.
 
 ## Pré-requisitos
 
@@ -85,7 +85,7 @@ Os testes montam o veículo real sem navegador e comparam repouso, aceleração,
 ├── index.html               # Página e overlays (HUD de dev, ícones de controle)
 ├── vite.config.ts           # base relativa: dist/ funciona em qualquer caminho
 ├── public/                  # Copiado como está para dist/ (carregado em runtime por URL)
-│   ├── assets/models/       # glTF dos veículos e rodas
+│   ├── assets/models/       # .glb compilados dos veículos e rodas (gerados por tools/assets)
 │   └── textures/            # Skyboxes, logo, screenshot
 ├── src/
 │   ├── main.ts              # Classe Game: cria subsistemas e roda o loop

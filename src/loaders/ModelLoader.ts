@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader, GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { collectGpuResources, GpuResource } from "../render/disposeObjects";
 
 interface CacheEntry {
@@ -12,8 +13,14 @@ interface CacheEntry {
  * Carrega glTF com cache por caminho. Dono do modelo-base e de suas geometrias, materiais e texturas,
  * compartilhados pelas instâncias; libera a GPU quando a última instância é devolvida e mantém o
  * modelo em memória para reutilizar sem novo download.
+ *
+ * Modelos compilados por `tools/assets` trazem a malha `shadow_proxy`: a silhueta simplificada, que só existe
+ * nos mapas de sombra (na cena não escreve cor nem profundidade).
  */
 export default class ModelLoader {
+	/** Material da malha que só projeta sombra */
+	static readonly SHADOW_PROXY = "shadow_proxy";
+
 	private loader: GLTFLoader;
 	private entries = new Map<string, CacheEntry>();
 	private instances = new WeakMap<THREE.Object3D, CacheEntry>();
@@ -21,6 +28,7 @@ export default class ModelLoader {
 
 	constructor(loader: GLTFLoader = new GLTFLoader()) {
 		this.loader = loader;
+		this.loader.setMeshoptDecoder(MeshoptDecoder);
 	}
 
 	/**
@@ -89,11 +97,25 @@ export default class ModelLoader {
 		return entry;
 	}
 
+	private prepareShadowProxy(model: THREE.Object3D): void {
+		model.traverse((object) => {
+			if (!(object instanceof THREE.Mesh) || object.material.name !== ModelLoader.SHADOW_PROXY) return;
+			object.material = new THREE.MeshBasicMaterial({
+				name: ModelLoader.SHADOW_PROXY,
+				colorWrite: false,
+				depthWrite: false,
+			});
+		});
+	}
+
 	private load(path: string): Promise<THREE.Group> {
 		return new Promise((resolve, reject) => {
 			this.loader.load(
 				path,
-				(gltf: GLTF) => resolve(gltf.scene),
+				(gltf: GLTF) => {
+					this.prepareShadowProxy(gltf.scene);
+					resolve(gltf.scene);
+				},
 				(xhr: ProgressEvent) => {
 					if (xhr.lengthComputable) {
 						console.log(`Modelo ${path}: ${((xhr.loaded / xhr.total) * 100).toFixed(1)}% carregado`);
