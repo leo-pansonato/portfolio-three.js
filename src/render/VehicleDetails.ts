@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GaugeScale, VehicleGaugesConfig } from "../data/vehicles/types";
+import { cloneVehicleMaterial } from "./shaderVariants";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 
 /** Giro do volante por radiano de esterço das rodas; menor que o real (~15) para o teclado não girá-lo rápido demais */
@@ -112,7 +113,7 @@ function ownLight(model: THREE.Object3D, name: string, color: number): THREE.Mes
 		const material = object.material as THREE.Material;
 		if (material.name !== name || !(material instanceof THREE.MeshStandardMaterial)) return;
 		if (!own) {
-			own = material.clone();
+			own = cloneVehicleMaterial(material);
 			// lente escura: a cor vem da luz, não do reflexo difuso
 			own.color.multiplyScalar(0.35);
 			own.emissive.set(color);
