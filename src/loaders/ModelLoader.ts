@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader, GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { isNeutralTexture, unifyShaderVariant } from "../render/shaderVariants";
 import { collectGpuResources, GpuResource } from "../render/disposeObjects";
 
 interface CacheEntry {
@@ -69,7 +70,7 @@ export default class ModelLoader {
 
 	/** Recurso pertencente a um modelo do cache (não deve ser liberado por quem usa a instância) */
 	isCached(resource: GpuResource): boolean {
-		return this.cachedResources.has(resource);
+		return this.cachedResources.has(resource) || isNeutralTexture(resource);
 	}
 
 	/** Descarta do cache os modelos sem instâncias em uso */
@@ -89,6 +90,8 @@ export default class ModelLoader {
 		entry.template.then(
 			(template) => {
 				collectGpuResources([template], entry.resources);
+				for (const resource of entry.resources)
+					if (isNeutralTexture(resource)) entry.resources.delete(resource);
 				for (const resource of entry.resources) this.cachedResources.add(resource);
 			},
 			() => {},
@@ -114,6 +117,9 @@ export default class ModelLoader {
 				path,
 				(gltf: GLTF) => {
 					this.prepareShadowProxy(gltf.scene);
+					gltf.scene.traverse((object) => {
+						if (object instanceof THREE.Mesh) [object.material].flat().forEach(unifyShaderVariant);
+					});
 					resolve(gltf.scene);
 				},
 				(xhr: ProgressEvent) => {

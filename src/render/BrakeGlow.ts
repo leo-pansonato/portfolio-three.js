@@ -16,7 +16,7 @@ const GLOW = 1.1;
  * Aço escurecido com perfil radial: cubo frio, faixa de atrito mais quente para fora e riscos concêntricos.
  * O raio sai da posição na malha, plana e centrada no eixo.
  */
-function createDiscMaterial(
+export function createDiscMaterial(
 	source: THREE.MeshStandardMaterial,
 	geometry: THREE.BufferGeometry,
 ): THREE.MeshStandardMaterial {

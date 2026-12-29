@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { compileMaterials } from "./gpuWarmup";
+import { withTarget } from "./gpuWarmup";
 
 export interface ImageTextureOptions {
 	/** Cor em sRGB (padrão: dados lineares) */
@@ -31,14 +31,12 @@ export function disposeImageTexture(texture: THREE.Texture): void {
 	(texture.image as Partial<ImageBitmap> | null)?.close?.();
 }
 
-/** Desenha um fragment shader de tela cheia (`varying vec2 vUv`) uma vez num alvo, sem travar enquanto ele compila */
-export async function renderToTarget(
-	renderer: THREE.WebGLRenderer,
-	target: THREE.WebGLRenderTarget,
+/** Material de tela cheia (`varying vec2 vUv`) para `drawToTarget` */
+export function createFullscreenMaterial(
 	fragmentShader: string,
 	uniforms: Record<string, THREE.IUniform> = {},
-): Promise<void> {
-	const material = new THREE.ShaderMaterial({
+): THREE.ShaderMaterial {
+	return new THREE.ShaderMaterial({
 		uniforms,
 		vertexShader: /* glsl */ `
 			varying vec2 vUv;
@@ -52,13 +50,16 @@ export async function renderToTarget(
 		depthWrite: false,
 		toneMapped: false,
 	});
-	await compileMaterials(renderer, [material], target);
+}
+
+/** Desenha um material de `createFullscreenMaterial` num alvo; trava se o shader dele ainda não compilou */
+export function drawToTarget(
+	renderer: THREE.WebGLRenderer,
+	target: THREE.WebGLRenderTarget,
+	material: THREE.ShaderMaterial,
+): void {
 	const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
 	quad.frustumCulled = false;
-	const previousTarget = renderer.getRenderTarget();
-	renderer.setRenderTarget(target);
-	renderer.render(quad, new THREE.Camera());
-	renderer.setRenderTarget(previousTarget);
+	withTarget(renderer, target, () => renderer.render(quad, new THREE.Camera()));
 	quad.geometry.dispose();
-	material.dispose();
 }

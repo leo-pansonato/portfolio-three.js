@@ -3,8 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import Player from "../../src/components/Player";
 import ModelLoader from "../../src/loaders/ModelLoader";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
-import { collectGpuResources, GpuResource } from "../../src/render/disposeObjects";
+import { collectGpuResources as collectAll, GpuResource } from "../../src/render/disposeObjects";
+import { isNeutralTexture } from "../../src/render/shaderVariants";
 import { ScriptedInput } from "../support/sim";
+
+/** Recursos dos objetos, sem as texturas neutras que todos os materiais compartilham */
+function collectGpuResources(roots: Iterable<THREE.Object3D>): Set<GpuResource> {
+	return new Set([...collectAll(roots)].filter((resource) => !isNeutralTexture(resource)));
+}
 
 const gltfLoads: string[] = [];
 const loadDelayMs: Record<string, number> = {};

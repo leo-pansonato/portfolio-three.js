@@ -8,6 +8,8 @@ PRs 9 a 15. Desenho em ARCHITECTURE §3.5.
 
 - **Abertura:** já se dirige na madrugada, com o carro de luz, enquanto o cenário carrega; uma onda revela o cenário e uma varredura, o carro (também nas trocas). O jogo abre na câmera externa. Alternativa pronta: `?intro=garagem` (câmera de inspeção). **O usuário ainda vai escolher entre as duas.**
 - **Fila de shaders** (`render/gpuWarmup`): nada pode ser desenhado antes de passar por ela; um material novo na cena fora da fila volta a causar engasgos de 0,2 a 0,6 s. Para conferir, procure quadros acima de 45 ms depois da marca `madrugada-pronta` (as marcas `madrugada-pronta`, `cenario-pronto` e `carro-pronto` estão em `performance`).
+- **Shaders no loading** (PR 17): compilam durante o download e são comuns aos dois carros. Contra a versão anterior, intercalado, RTX 3050 sem cache: carro completo 7,2 → 5,0 s (rede local) e 11,6 → 9,2 s (4G simulado); shaders compilados na troca de carro, 10 → 0. O custo por quadro não mudou.
+- **Oclusão assada sem uso:** os modelos trazem `_AO` por vértice, mas nenhum shader do jogo o lê. Ligar muda o visual (depende do usuário); remover encolhe os arquivos.
 - **Correções pedidas:** pneu com o relevo original; fim da oclusão de contato por caixas (o usuário não quer sombra artificial sob o carro); marcas de pneu que sumiam conforme a câmera (piso em quadrados de 50 m).
 - **Discos de freio** incandescentes (`render/BrakeGlow`); os modelos não têm pinças.
 - **Aberto:** a página caiu uma vez em dezenas de aberturas automatizadas, com a máquina carregada, e não se repetiu; causa desconhecida.

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { compileObject, uploadTextures } from "./gpuWarmup";
+import { compileObject, Priority, uploadTextures } from "./gpuWarmup";
 
 /**
  * Deixa objetos prontos para desenhar antes de aparecerem: compila os shaders em paralelo
@@ -22,13 +22,21 @@ export default class ModelWarmup {
 		private readonly target: () => THREE.WebGLRenderTarget | null,
 	) {}
 
+	/** Só compila, sem esperar a iluminação: para objetos cuja forma final já é conhecida */
+	async compile(objects: THREE.Object3D[], priority = Priority.NORMAL): Promise<void> {
+		for (const object of objects) this.setupMaterials(object);
+		await Promise.all(
+			objects.map((object) =>
+				compileObject(this.renderer, object, this.camera, this.target(), this.scene, priority),
+			),
+		);
+	}
+
 	async prepare(objects: THREE.Object3D[]): Promise<void> {
 		await this.ready;
+		const compiling = this.compile(objects);
 		const textures = new Set<THREE.Texture>();
-		const compiling: Promise<unknown>[] = [];
 		for (const object of objects) {
-			this.setupMaterials(object);
-			compiling.push(compileObject(this.renderer, object, this.camera, this.target(), this.scene));
 			object.traverse((child) => {
 				if (!(child instanceof THREE.Mesh)) return;
 				for (const material of [child.material].flat() as THREE.Material[]) {
@@ -38,6 +46,6 @@ export default class ModelWarmup {
 			});
 		}
 		await uploadTextures(this.renderer, textures);
-		await Promise.all(compiling);
+		await compiling;
 	}
 }

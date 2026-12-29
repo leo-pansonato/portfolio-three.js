@@ -184,12 +184,25 @@ export default class Ground {
 		this.uniforms.yardColor.value = textures.yard.color;
 		this.uniforms.yardSurface.value = textures.yard.surface;
 		this.uniforms.macroMap.value = textures.macro.texture;
-		this.define("USE_ASPHALT");
+		this.define("USE_ASPHALT", true);
 	}
 
-	private define(name: string): void {
+	/** Compila já na forma final, antes de as texturas chegarem; `setTextures` e `setHorizon` só preenchem */
+	expectAll(): void {
+		this.define("USE_ASPHALT", true);
+		this.define("USE_SKY", true);
+	}
+
+	/** O arquivo não veio: volta ao shader sem essa parte */
+	giveUp(part: "asphalt" | "sky"): void {
+		this.define(part === "sky" ? "USE_SKY" : "USE_ASPHALT", false);
+	}
+
+	private define(name: string, enabled: boolean): void {
 		const { material } = this.mesh;
-		material.defines = { ...material.defines, [name]: "" };
+		if (enabled === name in (material.defines ?? {})) return;
+		const { [name]: _removed, ...others } = material.defines ?? {};
+		material.defines = enabled ? { ...others, [name]: "" } : others;
 		material.needsUpdate = true;
 	}
 
@@ -197,7 +210,7 @@ export default class Ground {
 	setHorizon(horizon: THREE.WebGLRenderTarget): void {
 		this.horizon = horizon;
 		this.uniforms.horizonMap.value = horizon.texture;
-		this.define("USE_SKY");
+		this.define("USE_SKY", true);
 	}
 
 	private patchShader(shader: THREE.WebGLProgramParametersWithUniforms): void {

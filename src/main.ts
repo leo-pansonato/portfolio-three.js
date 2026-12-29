@@ -17,9 +17,11 @@ import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
 import AdaptiveResolution from "./render/AdaptiveResolution";
 import LoadProgress from "./loaders/LoadProgress";
-import { compilationIdle, compileMaterials } from "./render/gpuWarmup";
+import { compiledFraction, compileMaterials, Priority, whenIdle } from "./render/gpuWarmup";
 import { NIGHT_LAYER } from "./render/layers";
+import { createDiscMaterial } from "./render/BrakeGlow";
 import LightCar from "./render/LightCar";
+import { createVehicleShaderSamples } from "./render/shaderVariants";
 import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
@@ -37,6 +39,13 @@ const RENDER_CONFIG = {
 /** Abertura: `?intro=garagem` põe a câmera de inspeção por cima da madrugada; o padrão já abre atrás do carro */
 function readIntro(search: string): "amanhecer" | "garagem" {
 	return new URLSearchParams(search).get("intro") === "garagem" ? "garagem" : "amanhecer";
+}
+
+function createVehicleSamples(): THREE.Group {
+	const geometry = new THREE.PlaneGeometry();
+	const materials = createVehicleShaderSamples();
+	materials.push(createDiscMaterial(materials[materials.length - 1], geometry));
+	return new THREE.Group().add(...materials.map((material) => new THREE.Mesh(geometry, material)));
 }
 
 function readExposure(): number {
@@ -65,9 +74,11 @@ class Game {
 	 */
 	private stage: "nada" | "madrugada" | "amanhecer" | "cenario" = "nada";
 	private night: NightStage | null = null;
-	private readonly progress = new LoadProgress();
+	private readonly progress = new LoadProgress(compiledFraction);
 	private readonly loadingRing = new LoadingRing();
 	private readonly exposure = readExposure();
+	/** Uma malha por variante de shader dos veículos; fora da cena, mantém os programas vivos entre as trocas */
+	private readonly vehicleSamples = createVehicleSamples();
 	/** Preferência do sistema: sem onda, varredura, ponteiro de partida nem câmera de inspeção */
 	private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	/** Discos aquecendo na tomada da roda, e quanto (0–1) */
@@ -154,10 +165,12 @@ class Game {
 		for (const box of this.environment.boxes) this.night.cover(box);
 		const worldReady = this.prepareNight(lightCar).then(() => this.prepareWorld(warmup));
 		const preparation = {
-			// o cenário tem prioridade na fila de compilação: o carro de luz continua nele até o modelo ficar pronto
+			// o carro completo só aparece no cenário definitivo; até lá, o de luz
 			prepare: async (objects: THREE.Object3D[]) => {
 				await worldReady;
 				await warmup.prepare(objects);
+				// na abertura, a varredura do carro entra depois de a onda passar por ele
+				await this.night?.wavePastCar;
 				performance.mark("carro-pronto");
 			},
 		};
@@ -201,7 +214,7 @@ class Game {
 	private async prepareNight(lightCar: LightCar): Promise<void> {
 		const materials = [...this.night!.materials, ...lightCar.materials];
 		await Promise.all([
-			compileMaterials(this.renderer, materials, this.postProcessing?.sceneTarget ?? null),
+			compileMaterials(this.renderer, materials, this.postProcessing?.sceneTarget ?? null, Priority.FIRST),
 			this.postProcessing?.compileOutput(),
 		]);
 		this.camera.layers.set(NIGHT_LAYER);
@@ -210,7 +223,16 @@ class Game {
 	}
 
 	private async prepareWorld(warmup: ModelWarmup): Promise<void> {
-		await Promise.all([this.postProcessing?.compileEffects(), warmup.prepare([this.scene])]);
+		// durante o download: nada aqui espera os arquivos
+		const early = Promise.all([
+			this.postProcessing?.compileEffects(),
+			this.environment.compileLighting(),
+			warmup.compile([this.scene]),
+		]);
+		// os dos veículos também, mas no fim da fila: o cenário não espera por eles
+		void warmup.compile([this.vehicleSamples], Priority.BACKGROUND);
+		const [asCompiled] = await Promise.all([this.environment.ready, early]);
+		if (!asCompiled) await warmup.prepare([this.scene]);
 		this.progress.complete();
 		// o cenário entra por baixo da madrugada, que a onda vai recortando
 		this.camera.layers.enable(0);
@@ -334,7 +356,7 @@ class Game {
 		const night = this.night;
 		this.night = null;
 		night.hide();
-		void compilationIdle().then(() => night.dispose());
+		void whenIdle(() => night.dispose());
 	}
 
 	render(): void {

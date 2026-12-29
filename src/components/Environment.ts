@@ -3,7 +3,8 @@ import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
 import Ground from "../render/Ground";
 import GroundTextures from "../render/GroundTextures";
-import Sky from "../render/Sky";
+import EnvironmentFilter from "../render/EnvironmentFilter";
+import Sky, { ENVIRONMENT_WIDTH } from "../render/Sky";
 import GameComponent from "./GameComponent";
 
 /** Lado das caixas (m) */
@@ -18,12 +19,13 @@ export default class Environment extends GameComponent {
 	private bodies: PhysicsBody[] = [];
 	private readonly ground = new Ground();
 	private obstacles: THREE.Mesh[] = [];
-	private sky: Sky | null = null;
+	private sky: Sky | null = new Sky();
 	private fallbackLight: THREE.HemisphereLight | null = null;
-	private environmentMap: THREE.WebGLRenderTarget | null = null;
+	/** Dono do mapa de iluminação da cena */
+	private filter: EnvironmentFilter | null = null;
 	private disposed = false;
-	/** Resolve com a iluminação e o piso definitivos na cena; não rejeita */
-	readonly ready: Promise<void>;
+	/** Resolve com a iluminação e o piso definitivos na cena: false se faltou arquivo e os shaders mudaram; não rejeita */
+	readonly ready: Promise<boolean>;
 
 	constructor(
 		scene: THREE.Scene,
@@ -36,7 +38,19 @@ export default class Environment extends GameComponent {
 
 		this.createPlane();
 		this.createObstacles();
+		this.scene.add(this.sky!.mesh);
+		if (renderer) {
+			// tudo o que entra na chave dos shaders já na forma final: eles compilam enquanto os arquivos baixam
+			this.filter = new EnvironmentFilter(renderer, ENVIRONMENT_WIDTH);
+			this.scene.environment = this.filter.target.texture;
+			this.ground.expectAll();
+		}
 		this.ready = this.load();
+	}
+
+	/** Compila os shaders que preparam a iluminação */
+	async compileLighting(): Promise<void> {
+		if (this.renderer) await Promise.all([this.filter?.compile(), this.sky?.compile(this.renderer)]);
 	}
 
 	/** Caixas do cenário */
@@ -60,34 +74,45 @@ export default class Environment extends GameComponent {
 	 * Céu e texturas do piso, aplicados juntos: cada um muda os shaders, e aplicar aos poucos os recompilaria.
 	 * Sem renderer (testes), só o fundo. Falha em um não impede o outro.
 	 */
-	private async load(): Promise<void> {
-		const { renderer } = this;
-		const [sky, textures] = await Promise.all([
-			this.tryLoad("o céu HDR", Sky.load("textures/sky/dawn_4k")),
+	private async load(): Promise<boolean> {
+		const { renderer, filter } = this;
+		const sky = this.sky!;
+		const [skyLoaded, textures] = await Promise.all([
+			this.tryLoad("o céu HDR", this.loadSky(sky)),
 			renderer && this.tryLoad("as texturas do piso", GroundTextures.load("textures/ground", renderer)),
 		]);
-		const [environmentMap, horizon] =
-			sky && renderer
-				? await Promise.all([sky.createEnvironment(renderer), sky.createHorizon(renderer)])
-				: [null, null];
 		if (this.disposed) {
-			for (const resource of [sky, textures, environmentMap, horizon]) resource?.dispose();
-			return;
+			textures?.dispose();
+			return true;
 		}
 		if (textures) this.ground.setTextures(textures);
-		if (!sky) {
-			// sem céu não há luz ambiente, e as sombras ficariam pretas
-			this.fallbackLight = new THREE.HemisphereLight(0xb9c6e2, 0x6e5c50, 2.2);
-			this.scene.add(this.fallbackLight);
-			return;
+		else this.ground.giveUp("asphalt");
+		if (!skyLoaded) {
+			this.useFallbackLight();
+			return false;
 		}
-		this.sky = sky;
-		this.scene.add(sky.mesh);
-		if (environmentMap && horizon) {
-			this.environmentMap = environmentMap;
-			this.scene.environment = environmentMap.texture;
-			this.ground.setHorizon(horizon);
-		}
+		if (!renderer || !filter) return true;
+		this.ground.setHorizon(sky.createHorizon(renderer));
+		await sky.lightEnvironment(renderer, filter);
+		return textures !== null;
+	}
+
+	/** Baixa o céu e o deixa pronto para iluminar a cena */
+	private async loadSky(sky: Sky): Promise<boolean> {
+		await sky.load("textures/sky/dawn_4k");
+		// já, e não junto com o piso: o envio espera a fila de shaders, que cresce logo depois
+		if (this.renderer && !this.disposed) await Promise.all([sky.upload(this.renderer), sky.compile(this.renderer)]);
+		return true;
+	}
+
+	/** Sem céu não há luz ambiente, e as sombras ficariam pretas */
+	private useFallbackLight(): void {
+		this.ground.giveUp("sky");
+		this.sky?.dispose();
+		this.sky = null;
+		this.scene.environment = null;
+		this.fallbackLight = new THREE.HemisphereLight(0xb9c6e2, 0x6e5c50, 2.2);
+		this.scene.add(this.fallbackLight);
 	}
 
 	private async tryLoad<T>(name: string, loading: Promise<T>): Promise<T | null> {
@@ -157,10 +182,8 @@ export default class Environment extends GameComponent {
 		this.sky = null;
 		this.fallbackLight?.removeFromParent();
 		this.fallbackLight = null;
-		if (this.environmentMap) {
-			this.scene.environment = null;
-			this.environmentMap.dispose();
-			this.environmentMap = null;
-		}
+		this.scene.environment = null;
+		this.filter?.dispose();
+		this.filter = null;
 	}
 }
