@@ -22,7 +22,7 @@ A estratégia técnica, as limitações conhecidas e o caminho de evolução est
 
 | Item | Versão (package.json) | Uso |
 |---|---|---|
-| [Three.js](https://threejs.org/) | ^0.182.0 | Renderização WebGL, GLTFLoader, HDRLoader, CSM (sombras em cascata), Stats |
+| [Three.js](https://threejs.org/) | ^0.182.0 | Renderização WebGL, GLTFLoader, CSM (sombras em cascata), Stats |
 | [@dimforge/rapier3d-compat](https://rapier.rs/) | ^0.19.3 | Física (WASM), `DynamicRayCastVehicleController` |
 | TypeScript | ^5.9.3 | `strict`, `noUnusedLocals`, `noUnusedParameters` |
 | Vite | ^7.3.0 | Servidor de desenvolvimento e build |
@@ -86,7 +86,7 @@ Os testes montam o veículo real sem navegador e comparam repouso, aceleração,
 ├── vite.config.ts           # base relativa: dist/ funciona em qualquer caminho
 ├── public/                  # Copiado como está para dist/ (carregado em runtime por URL)
 │   ├── assets/models/       # .glb compilados dos veículos e rodas (gerados por tools/assets)
-│   └── textures/            # Skyboxes, logo, screenshot
+│   └── textures/            # Céu compilado (sky/), logo, screenshot
 ├── src/
 │   ├── main.ts              # Classe Game: cria subsistemas e roda o loop
 │   ├── styles/              # CSS e imagens importados (entram no bundle com hash)

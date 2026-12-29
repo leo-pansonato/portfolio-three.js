@@ -143,12 +143,20 @@ export default class LightingManager extends GameComponent {
 	}
 
 	/**
-	 * Configura um material para usar CSM
-	 * Deve ser chamado para cada material que deve receber sombras CSM
+	 * Configura um material iluminado para usar CSM, mantendo o `onBeforeCompile` próprio dele (quem o usa
+	 * também precisa de um `customProgramCacheKey` próprio); materiais sem luz ficam como estão
 	 */
 	setupMaterial(material: THREE.Material): void {
-		if (!this.csm || this.csm.shaders.has(material)) return;
+		if (!this.csm || this.csm.shaders.has(material) || !(material instanceof THREE.MeshStandardMaterial)) return;
+		const own = Object.hasOwn(material, "onBeforeCompile") ? material.onBeforeCompile : null;
 		this.csm.setupMaterial(material);
+		if (own) {
+			const csmHook = material.onBeforeCompile;
+			material.onBeforeCompile = (shader, renderer) => {
+				csmHook.call(material, shader, renderer);
+				own.call(material, shader, renderer);
+			};
+		}
 		material.needsUpdate = true;
 	}
 

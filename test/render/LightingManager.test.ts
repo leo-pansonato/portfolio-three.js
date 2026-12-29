@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { devMode } from "../../src/managers/DevModeManager";
 import LightingManager from "../../src/managers/LightingManager";
 
@@ -53,5 +53,22 @@ describe("LightingManager", () => {
 
 		devMode.toggle();
 		expect(scene.children).toHaveLength(1);
+	});
+
+	it("mantém o onBeforeCompile próprio do material junto com o do CSM e ignora materiais sem luz", () => {
+		const { scene, lighting } = createLighting();
+		const own = vi.fn();
+		const lit = new THREE.MeshStandardMaterial();
+		lit.onBeforeCompile = own;
+		const unlit = new THREE.MeshBasicMaterial();
+		scene.add(new THREE.Mesh(new THREE.BoxGeometry(), [lit, unlit]));
+
+		const shader = { uniforms: {} } as THREE.WebGLProgramParametersWithUniforms;
+		lit.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+
+		expect(own).toHaveBeenCalledOnce();
+		expect(shader.uniforms).toHaveProperty("CSM_cascades");
+		expect(unlit.defines?.USE_CSM).toBeUndefined();
+		lighting.dispose();
 	});
 });

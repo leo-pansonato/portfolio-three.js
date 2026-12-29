@@ -1,20 +1,18 @@
 import * as THREE from "three";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import Environment from "../../src/components/Environment";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { collectGpuResources, GpuResource } from "../../src/render/disposeObjects";
 
-const hdr = { delayMs: 0, textures: [] as THREE.Texture[] };
+const sky = { delayMs: 0, closed: 0 };
 
-vi.mock("three/addons/loaders/HDRLoader.js", () => ({
-	HDRLoader: class {
-		load(_url: string, onLoad: (texture: THREE.Texture) => void): void {
-			const texture = new THREE.DataTexture();
-			hdr.textures.push(texture);
-			setTimeout(() => onLoad(texture), hdr.delayMs);
-		}
-	},
-}));
+function mockSkyFiles(): void {
+	vi.spyOn(THREE.ImageBitmapLoader.prototype, "loadAsync").mockImplementation(async () => {
+		await wait(sky.delayMs);
+		return { width: 4, height: 2, close: () => sky.closed++ } as unknown as ImageBitmap;
+	});
+	vi.spyOn(THREE.FileLoader.prototype, "loadAsync").mockResolvedValue({ minStops: -5, maxStops: 7 } as never);
+}
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -25,43 +23,46 @@ function trackDisposal(resources: Iterable<GpuResource>): Set<GpuResource> {
 }
 
 describe("Environment", () => {
-	it("dispose remove plano, caixas e corpos e libera geometrias, materiais e a textura do céu", async () => {
-		hdr.delayMs = 0;
+	beforeEach(() => {
+		sky.delayMs = 0;
+		sky.closed = 0;
+		mockSkyFiles();
+	});
+
+	it("dispose remove plano, caixas, céu e corpos e libera geometrias, materiais e texturas", async () => {
 		const scene = new THREE.Scene();
 		const physics = await RapierPhysicsWorld.create(scene);
 		const before = physics.countObjects();
 		const environment = new Environment(scene, physics);
-		await wait(5);
+		await wait(10);
 
 		const resources = collectGpuResources(scene.children);
-		const texture = hdr.textures.at(-1)!;
-		const disposed = trackDisposal([...resources, texture]);
-		expect(scene.environment).toBe(texture);
-		expect(scene.children).toHaveLength(4);
+		const disposed = trackDisposal(resources);
+		expect(scene.getObjectByName("sky")).toBeDefined();
+		expect([...resources].filter((resource) => resource instanceof THREE.Texture)).toHaveLength(2);
+		expect(scene.children).toHaveLength(5);
 
 		environment.dispose();
 
 		expect(scene.children).toHaveLength(0);
 		expect(physics.countObjects()).toEqual(before);
-		expect(disposed).toEqual(new Set([...resources, texture]));
-		expect(scene.background).toBeNull();
+		expect(disposed).toEqual(resources);
+		expect(sky.closed).toBe(2);
 		expect(scene.environment).toBeNull();
 		physics.dispose();
 	});
 
-	it("textura do céu que chega depois do dispose é liberada e não entra na cena", async () => {
-		hdr.delayMs = 10;
+	it("céu que chega depois do dispose é liberado e não entra na cena", async () => {
+		sky.delayMs = 10;
 		const scene = new THREE.Scene();
 		const physics = await RapierPhysicsWorld.create(scene);
 		const environment = new Environment(scene, physics);
-		const texture = hdr.textures.at(-1)!;
-		const disposed = trackDisposal([texture]);
 
 		environment.dispose();
-		await wait(20);
+		await wait(30);
 
-		expect(disposed.has(texture)).toBe(true);
-		expect(scene.background).toBeNull();
+		expect(sky.closed).toBe(2);
+		expect(scene.children).toHaveLength(0);
 		expect(scene.environment).toBeNull();
 		physics.dispose();
 	});
