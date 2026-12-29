@@ -15,6 +15,8 @@ export interface HudState {
 	readonly visible: boolean;
 	readonly reducedMotion: boolean;
 	readonly spec: HudVehicleSpec | null;
+	/** Dica curta no rodapé; null = nenhuma */
+	readonly hint: string | null;
 	readonly gear: number;
 	/** Marcha anterior à última troca (direção da animação) */
 	readonly previousGear: number;
@@ -33,7 +35,7 @@ export default class HudStore {
 	private frameListeners: HudFrameListener[] = [];
 
 	constructor(reducedMotion = false) {
-		this.state = { visible: true, reducedMotion, spec: null, gear: 1, previousGear: 1 };
+		this.state = { visible: true, reducedMotion, spec: null, hint: null, gear: 1, previousGear: 1 };
 	}
 
 	readonly getState = (): HudState => this.state;
@@ -60,6 +62,11 @@ export default class HudStore {
 	setVisible(visible: boolean): void {
 		if (this.state.visible === visible) return;
 		this.update({ ...this.state, visible });
+	}
+
+	setHint(hint: string | null): void {
+		if (this.state.hint === hint) return;
+		this.update({ ...this.state, hint });
 	}
 
 	setReducedMotion(reducedMotion: boolean): void {

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import InspectionCamera, { createInspectionShots } from "../camera/InspectionCamera";
 import ChaseCamera, { CameraRaycast, ChaseFraming } from "../camera/ChaseCamera";
 import { wrapAngle } from "../camera/criticalSpring";
 import { CameraConfig, CameraMode } from "../data/vehicles";
@@ -48,6 +49,7 @@ export default class CameraController extends GameComponent {
 	};
 	private zoom = 1;
 
+	private inspection: InspectionCamera | null = null;
 	private readonly chase = new ChaseCamera();
 	private readonly chaseTarget = {
 		position: new THREE.Vector3(),
@@ -94,7 +96,43 @@ export default class CameraController extends GameComponent {
 		return this.currentMode;
 	}
 
+	/** Luz da imagem (0–1): só a câmera de inspeção escurece, nos cortes entre tomadas */
+	get fade(): number {
+		return this.inspection?.fade ?? 1;
+	}
+
+	get isInspecting(): boolean {
+		return this.inspection !== null && !this.inspection.leaving;
+	}
+
+	/** Passeia pelos detalhes do veículo até `stopInspection`; `onShot` recebe o nome de cada tomada */
+	startInspection(onShot?: (name: string) => void): void {
+		const { physics, wheels, cameraSettings } = this.target.getDefinition();
+		const wheel = wheels.adjustments[1].position;
+		const { offset } = cameraSettings[CameraMode.FIRST_PERSON];
+		const shots = createInspectionShots({
+			halfLength: physics.size.x / 2,
+			wheel: [wheel.x, wheel.y - physics.suspensionRestLength, wheel.z],
+			// os olhos são dados nos eixos do modelo (frente em +Z, esquerda em +X)
+			driver: [
+				offset!.z + this.target.getDefinition().body.position.x,
+				offset!.y + this.target.getDefinition().body.position.y,
+				-offset!.x,
+			],
+		});
+		this.inspection = new InspectionCamera(shots, onShot);
+	}
+
+	/** Volta à câmera do jogo com uma transição */
+	stopInspection(): void {
+		this.inspection?.leave();
+	}
+
 	cycleCameraMode() {
+		if (this.isInspecting) {
+			this.stopInspection();
+			return;
+		}
 		const currentIndex = this.availableModes.indexOf(this.currentMode);
 		const nextIndex = (currentIndex + 1) % this.availableModes.length;
 		this.currentMode = this.availableModes[nextIndex];
@@ -129,6 +167,10 @@ export default class CameraController extends GameComponent {
 			this.camera.fov = (config.fov || 75) * this.zoom;
 		} else {
 			this.updateChaseCamera(deltaTime, config);
+		}
+		if (this.inspection) {
+			this.inspection.update(deltaTime, this.camera, this.target.chassisPose, this.target.isModelComplete);
+			if (this.inspection.finished) this.inspection = null;
 		}
 
 		this.camera.updateProjectionMatrix();

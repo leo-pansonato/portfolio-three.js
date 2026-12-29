@@ -185,6 +185,11 @@ export default class UIManager extends GameComponent {
 		this.updateReplayStatus(player);
 	}
 
+	/** Dica curta no rodapé; null apaga */
+	setHint(hint: string | null): void {
+		this.raceHud?.store.setHint(hint);
+	}
+
 	/** Partida: o ponteiro do conta-giros vai ao fim da escala e volta */
 	sweepGauges(): void {
 		this.gaugeSweep = 0;

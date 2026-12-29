@@ -34,6 +34,11 @@ const RENDER_CONFIG = {
 	cameraFar: 1000,
 };
 
+/** Abertura: `?intro=garagem` põe a câmera de inspeção por cima da madrugada; o padrão já abre atrás do carro */
+function readIntro(search: string): "amanhecer" | "garagem" {
+	return new URLSearchParams(search).get("intro") === "garagem" ? "garagem" : "amanhecer";
+}
+
 function readExposure(): number {
 	const value = Number(new URLSearchParams(window.location.search).get("exposure"));
 	return Number.isFinite(value) && value > 0 ? value : RENDER_CONFIG.exposure;
@@ -62,6 +67,10 @@ class Game {
 	private night: NightStage | null = null;
 	private readonly progress = new LoadProgress();
 	private readonly loadingRing = new LoadingRing();
+	private readonly exposure = readExposure();
+	/** Discos aquecendo na tomada da roda, e quanto (0–1) */
+	private brakesOnShow = false;
+	private showHeat = 0;
 
 	public ui!: UIManager;
 	public inputManager!: InputManager;
@@ -111,7 +120,7 @@ class Game {
 		this.renderer.setClearColor(0x05070c, 1);
 		this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 		this.renderer.toneMapping = RENDER_CONFIG.toneMapping;
-		this.renderer.toneMappingExposure = readExposure();
+		this.renderer.toneMappingExposure = this.exposure;
 
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER_CONFIG.maxPixelRatio));
 		this.renderer.setSize(window.innerWidth, window.innerHeight, true);
@@ -177,6 +186,8 @@ class Game {
 			this.performanceManager,
 		];
 
+		if (readIntro(window.location.search) === "garagem") this.startInspection();
+
 		// redimensionamento de tela
 		window.addEventListener("resize", () => this.handleResize());
 
@@ -210,14 +221,40 @@ class Game {
 		if (Math.abs(this.player.getTelemetry().forwardSpeed) < 1) this.ui.sweepGauges();
 	}
 
+	private selectVehicle(id: string): void {
+		void this.player.changeVehicle(id);
+		// as tomadas dependem das medidas do veículo
+		if (this.cameraController.isInspecting) this.startInspection();
+	}
+
+	/** Passeio pelos detalhes do carro; qualquer comando de direção, clique ou C devolve a câmera do jogo */
+	private startInspection(): void {
+		this.cameraController.startInspection((shot) => (this.brakesOnShow = shot === "roda"));
+		this.ui.setHint("Acelere para assumir o volante");
+	}
+
+	private updateInspection(deltaTime: number): void {
+		this.renderer.toneMappingExposure = this.exposure * this.cameraController.fade;
+		if (!this.cameraController.isInspecting) return;
+		if (this.brakesOnShow) {
+			this.showHeat = Math.min(1, this.showHeat + deltaTime / 3);
+			this.player.warmBrakes(this.showHeat);
+		} else this.showHeat = 0;
+		const { throttle, brake, steer, handbrake } = this.inputManager.frame;
+		if (throttle + brake + Math.abs(steer) > 0.05 || handbrake || this.inputManager.look.pointerLocked) {
+			this.cameraController.stopInspection();
+			this.ui.setHint(null);
+		}
+	}
+
 	/** Ações discretas do input tratadas por quem é dono de cada uma */
 	private bindInputActions(): void {
 		const input = this.inputManager;
 		input.on("toggleDevMode", () => devMode.toggle());
 		input.on("cycleCamera", () => this.cameraController.cycleCameraMode());
 		input.on("resetCamera", () => this.cameraController.resetCamera());
-		input.on("selectVehicle1", () => void this.player.changeVehicle("bmw_f82"));
-		input.on("selectVehicle2", () => void this.player.changeVehicle("mercedes_g63"));
+		input.on("selectVehicle1", () => this.selectVehicle("bmw_f82"));
+		input.on("selectVehicle2", () => this.selectVehicle("mercedes_g63"));
 		input.on("resetVehicle", () => this.player.resetCar());
 		input.on("toggleAudio", () => this.audio.toggleMute());
 	}
@@ -281,6 +318,7 @@ class Game {
 		this.progress.update(deltaTime);
 		this.loadingRing.update(this.progress.value);
 		this.updateNight(deltaTime);
+		this.updateInspection(deltaTime);
 	}
 
 	private updateNight(deltaTime: number): void {

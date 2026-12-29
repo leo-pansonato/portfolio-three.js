@@ -225,6 +225,16 @@ export default class Player extends Entity {
 		this.view.onReveal = handler;
 	}
 
+	/** O modelo completo já apareceu por inteiro */
+	get isModelComplete(): boolean {
+		return this.view.isComplete;
+	}
+
+	/** Leva os discos de freio pelo menos a este calor (0–1), só no visual */
+	warmBrakes(heat: number): void {
+		this.view.brakes?.warmTo(heat);
+	}
+
 	/** Pose do chassi no quadro (+X à frente) */
 	get chassisPose(): Pose {
 		return this.view.chassisPose;

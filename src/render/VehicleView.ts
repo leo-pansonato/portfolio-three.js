@@ -4,6 +4,7 @@ import { PhysicsWorld } from "../physics/PhysicsWorld";
 import VehicleManager from "../managers/VehicleManager";
 import { tireSlideSpeed } from "../vehicle/tireSlide";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
+import BrakeGlow from "./BrakeGlow";
 import LightCar, { LightCarModels } from "./LightCar";
 import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
@@ -64,6 +65,8 @@ export default class VehicleView {
 	private readonly smokeDebt = new Float32Array(VehicleView.WHEEL_COUNT);
 	private definition!: VehicleDefinition;
 	private physics!: VehiclePhysics;
+	/** Discos do modelo completo; null até ele aparecer */
+	brakes: BrakeGlow | null = null;
 	/** Carro de luz na cena: antes do modelo completo e, por cima dele, durante a varredura */
 	private light: LightCarModels | null = null;
 	/** Tempo de varredura (s); null fora dela */
@@ -104,6 +107,7 @@ export default class VehicleView {
 		this.definition = definition;
 		this.physics = physics;
 		this.details = null;
+		this.brakes = null;
 		this.wheelPoses = definition.wheels.adjustments.map((wheel) => ({
 			connectionPoint: new THREE.Vector3(wheel.position.x, wheel.position.y, wheel.position.z),
 			worldPosition: new THREE.Vector3(),
@@ -137,6 +141,7 @@ export default class VehicleView {
 			const vehicleModels = await loading;
 			// as luzes trocam materiais: antes de compilar os shaders
 			const details = new VehicleDetails(vehicleModels.body, definition.body.gauges);
+			const brakes = new BrakeGlow(vehicleModels.wheels);
 			await this.preparation?.prepare([vehicleModels.body, ...vehicleModels.wheels]);
 
 			if (requestId !== this.loadRequestId) {
@@ -149,6 +154,7 @@ export default class VehicleView {
 			this.wheelMeshes = vehicleModels.wheels;
 			this.scene.add(this.mesh, ...this.wheelMeshes);
 			this.details = details;
+			this.brakes = brakes;
 			if (this.light) this.scanTime = 0;
 			else this.finishReveal();
 		} catch (error) {
@@ -162,6 +168,11 @@ export default class VehicleView {
 		if (!light || requestId !== this.loadRequestId || this.details) return;
 		this.light = light;
 		this.scene.add(light.body, ...light.wheels);
+	}
+
+	/** O modelo completo está na cena e a varredura acabou */
+	get isComplete(): boolean {
+		return this.details !== null && this.light === null;
 	}
 
 	private hideLight(): void {
@@ -204,6 +215,7 @@ export default class VehicleView {
 		this.updateWheelMeshes();
 		this.updateScan(deltaTime);
 		this.details?.update(this.physics.telemetry, this.wheelPoses[0].steering, deltaTime);
+		this.brakes?.update(this.physics.telemetry, this.definition.physics.wheelRadius, deltaTime);
 		this.updateTireEffects(deltaTime);
 	}
 

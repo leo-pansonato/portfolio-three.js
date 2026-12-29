@@ -12,6 +12,7 @@ export default function Hud({ store }: { store: HudStore }) {
 
 	return (
 		<div className="hud" data-visible={state.visible} data-reduced-motion={state.reducedMotion}>
+			{state.hint && <p className="hud-hint">{state.hint}</p>}
 			<div className="hud-cluster">
 				<Tachometer store={store} spec={state.spec} reducedMotion={state.reducedMotion}>
 					<GearIndicator gear={state.gear} previousGear={state.previousGear} />
