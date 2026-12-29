@@ -2,6 +2,16 @@
 
 Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar ao fim de cada bloco de trabalho.
 
+## Bloco de 2026-12-29 (2): abertura "Antes do amanhecer"
+
+PRs 9 a 15. Desenho em ARCHITECTURE §3.5.
+
+- **Abertura:** já se dirige na madrugada, com o carro de luz, enquanto o cenário carrega; uma onda revela o cenário e uma varredura, o carro (também nas trocas). O jogo abre na câmera externa. Alternativa pronta: `?intro=garagem` (câmera de inspeção). **O usuário ainda vai escolher entre as duas.**
+- **Fila de shaders** (`render/gpuWarmup`): nada pode ser desenhado antes de passar por ela; um material novo na cena fora da fila volta a causar engasgos de 0,2 a 0,6 s. Para conferir, procure quadros acima de 45 ms depois da marca `madrugada-pronta` (as marcas `madrugada-pronta`, `cenario-pronto` e `carro-pronto` estão em `performance`).
+- **Correções pedidas:** pneu com o relevo original; fim da oclusão de contato por caixas (o usuário não quer sombra artificial sob o carro); marcas de pneu que sumiam conforme a câmera (piso em quadrados de 50 m).
+- **Discos de freio** incandescentes (`render/BrakeGlow`); os modelos não têm pinças.
+- **Aberto:** a página caiu uma vez em dezenas de aberturas automatizadas, com a máquina carregada, e não se repetiu; causa desconhecida.
+
 ## Bloco de 2026-12-29: desempenho, gráficos e áudio
 
 Integrado por PR (1 a 7), uma branch por escopo. Detalhes em ARCHITECTURE §3.5 e §3.6.1.
@@ -12,7 +22,7 @@ Integrado por PR (1 a 7), uma branch por escopo. Detalhes em ARCHITECTURE §3.5 
 - **Áudio:** motor síncrono ao virabrequim em AudioWorklet, com o mesmo banco; pneus, vento, rolamento e batidas sintéticos em barramento próprio. O usuário ainda não ouviu: níveis em `EVENT_MIX` (`EngineSynth`), `LEVEL` (`SurfaceSynth`), `SURFACE_BUS_GAIN` e `CABIN` (`VehicleAudio`).
 - **Regras novas do usuário:** uma branch, PR e merge por escopo; nenhuma atribuição ao Claude em commit, PR ou texto; preferir material fotografado ou gravado a gerado, que só entra se ficar bom.
 - **Não verificado:** GPU integrada, celular, Firefox e Safari; luz de ré em captura; ponteiros do G63 em movimento.
-- **Aberto:** gravações reais de pneu e batida (OpenGameArt e Kenney pedem login no proxy da rede do usuário); abertura ainda com quadros longos antes de o carro aparecer; remoção de assets sem uso (`textures/realisticSkybox/golden_gate_hills_4k.hdr`, `cartoonSkybox/`, `cartoonSKY.jpg`, `print.png`, `logo.png`, `assets/models/wheel2/`) e de `components/Material.ts` (P3-5), que depende do usuário.
+- **Aberto:** gravações reais de pneu e batida (OpenGameArt e Kenney pedem login no proxy da rede do usuário); abertura ainda com quadros longos antes de o carro aparecer; remoção de assets sem uso (`textures/realisticSkybox/golden_gate_hills_4k.hdr`, `cartoonSkybox/`, `cartoonSKY.jpg`, `logo.png`, `assets/models/wheel2/`) e de `components/Material.ts` (P3-5), que depende do usuário.
 
 ## Estado (2026-11-04)
 

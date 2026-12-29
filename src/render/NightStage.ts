@@ -99,9 +99,12 @@ export default class NightStage {
 		this.boxes.push(box);
 	}
 
-	/** O cenário está pronto por baixo: abre a onda a partir do veículo */
-	reveal(): void {
-		this.waveTime = -WAVE_DELAY;
+	/**
+	 * O cenário está pronto por baixo: abre a onda a partir do veículo.
+	 * @param instant sem onda (movimento reduzido)
+	 */
+	reveal(instant = false): void {
+		this.waveTime = instant ? WAVE_DURATION : -WAVE_DELAY;
 		this.wave.waveOrigin.value.copy(this.car.position.value);
 	}
 

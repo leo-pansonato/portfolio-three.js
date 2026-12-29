@@ -44,7 +44,7 @@ npm ci
 npm run dev
 ```
 
-O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (pointer lock).
+O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (pointer lock). O jogo abre já dirigível enquanto o cenário carrega; `?intro=garagem` abre com um passeio de câmera pelos detalhes do carro, até você acelerar.
 
 > Ao trocar para uma branch anterior à migração para Rapier, rode `npm ci` de novo: as dependências diferem.
 
@@ -56,7 +56,7 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 | Direção | A, ← / D, → | Analógico esquerdo |
 | Freio de mão | Espaço | A / X |
 | Boost | Shift | RB / R1 |
-| Trocar câmera (1ª pessoa → 3ª pessoa → capô) | C, V | Y / Triângulo |
+| Trocar câmera (3ª pessoa → capô → 1ª pessoa) | C, V | Y / Triângulo |
 | Olhar em volta (clique trava o mouse) | Mouse | Analógico direito |
 | Zoom / voltar a câmera ao padrão | Roda / clique da roda | — / R3 |
 | BMW M4 / Mercedes G63 | 1 / 2 | D-pad ← / → |

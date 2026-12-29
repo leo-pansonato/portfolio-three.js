@@ -6,6 +6,8 @@ import { disposeObjects } from "../render/disposeObjects";
 export interface LoadedVehicle {
 	body: THREE.Object3D | THREE.Mesh;
 	wheels: THREE.Object3D[];
+	/** O chassi é uma caixa no lugar do modelo, que não carregou */
+	isFallback?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ export default class VehicleManager {
 			]);
 
 			if (!bodyMesh) {
-				return { body: this.createFallbackChassis(vehicleConfig), wheels: wheelMeshes };
+				return { body: this.createFallbackChassis(vehicleConfig), wheels: wheelMeshes, isFallback: true };
 			}
 
 			this.setupShadows(bodyMesh);
@@ -121,6 +123,7 @@ export default class VehicleManager {
 		return {
 			body: this.createFallbackChassis(vehicleConfig),
 			wheels: this.createFallbackWheels(wheelCount, vehicleConfig),
+			isFallback: true,
 		};
 	}
 

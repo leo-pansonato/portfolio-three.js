@@ -27,14 +27,15 @@ function createLightCar(fail = false): LightCar {
 }
 
 /** Veículo cujo modelo completo só chega quando `finish` é chamado */
-async function createView(lightCar: LightCar) {
+async function createView(lightCar: LightCar, options: { broken?: boolean } = {}) {
 	const scene = new THREE.Scene();
 	const physics = await RapierPhysicsWorld.create(scene);
 	const finish: (() => void)[] = [];
 	const manager = new VehicleManager();
 	vi.spyOn(manager, "loadVehicle").mockImplementation(async () => {
 		await new Promise<void>((resolve) => finish.push(resolve));
-		return { body: new THREE.Group(), wheels: Array.from({ length: 4 }, () => new THREE.Group()) };
+		const wheels = Array.from({ length: 4 }, () => new THREE.Group());
+		return { body: new THREE.Group(), wheels, isFallback: options.broken };
 	});
 	const view = new VehicleView(scene, physics, manager, null, lightCar);
 	const lights = () => scene.children.filter((child) => child.getObjectByName("luz")).length;
@@ -97,6 +98,28 @@ describe("LightCar", () => {
 		run(1.5);
 		expect(lights()).toBe(0);
 		expect(disposed).not.toHaveBeenCalled();
+	});
+
+	it("se o modelo completo não vier, o carro de luz fica no lugar da caixa", async () => {
+		const { view, show, finish, lights, run } = await createView(createLightCar(), { broken: true });
+		const loading = show(bmw);
+		await settle();
+		finish[0]();
+		await loading;
+		run(2);
+		expect(lights()).toBe(5);
+		expect(view.isComplete).toBe(false);
+	});
+
+	it("com movimento reduzido, a troca é direta", async () => {
+		const { view, show, finish, lights } = await createView(createLightCar());
+		view.reducedMotion = true;
+		const loading = show(bmw);
+		await settle();
+		finish[0]();
+		await loading;
+		expect(lights()).toBe(0);
+		expect(view.isComplete).toBe(true);
 	});
 
 	it("sem o arquivo, o veículo carrega normalmente", async () => {

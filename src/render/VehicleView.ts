@@ -73,6 +73,8 @@ export default class VehicleView {
 	private scanTime: number | null = null;
 	/** Chamado quando o modelo completo termina de aparecer */
 	onReveal: (() => void) | null = null;
+	/** Troca o carro de luz pelo modelo sem varredura */
+	reducedMotion = false;
 	private loadRequestId = 0;
 	private retiredObjects: THREE.Object3D[] = [];
 
@@ -139,6 +141,11 @@ export default class VehicleView {
 			this.releaseObjects(this.retiredObjects);
 			this.retiredObjects = [];
 			const vehicleModels = await loading;
+			if (vehicleModels.isFallback && (await this.lightCar?.load(definition))) {
+				// o carro de luz é melhor que uma caixa: ele fica, dirigível, no lugar do modelo que não veio
+				this.releaseObjects([vehicleModels.body, ...vehicleModels.wheels]);
+				return;
+			}
 			// as luzes trocam materiais: antes de compilar os shaders
 			const details = new VehicleDetails(vehicleModels.body, definition.body.gauges);
 			const brakes = new BrakeGlow(vehicleModels.wheels);
@@ -155,7 +162,7 @@ export default class VehicleView {
 			this.scene.add(this.mesh, ...this.wheelMeshes);
 			this.details = details;
 			this.brakes = brakes;
-			if (this.light) this.scanTime = 0;
+			if (this.light && !this.reducedMotion) this.scanTime = 0;
 			else this.finishReveal();
 		} catch (error) {
 			console.error(`Erro ao carregar veículo ${definition.body.modelPath}:`, error);

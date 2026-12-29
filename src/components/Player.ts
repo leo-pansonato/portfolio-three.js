@@ -225,6 +225,11 @@ export default class Player extends Entity {
 		this.view.onReveal = handler;
 	}
 
+	/** Preferência do sistema por menos movimento: a troca de modelo é direta */
+	set reducedMotion(reduced: boolean) {
+		this.view.reducedMotion = reduced;
+	}
+
 	/** O modelo completo já apareceu por inteiro */
 	get isModelComplete(): boolean {
 		return this.view.isComplete;

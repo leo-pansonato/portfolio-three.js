@@ -19,6 +19,7 @@ export default class Environment extends GameComponent {
 	private readonly ground = new Ground();
 	private obstacles: THREE.Mesh[] = [];
 	private sky: Sky | null = null;
+	private fallbackLight: THREE.HemisphereLight | null = null;
 	private environmentMap: THREE.WebGLRenderTarget | null = null;
 	private disposed = false;
 	/** Resolve com a iluminação e o piso definitivos na cena; não rejeita */
@@ -74,7 +75,12 @@ export default class Environment extends GameComponent {
 			return;
 		}
 		if (textures) this.ground.setTextures(textures);
-		if (!sky) return;
+		if (!sky) {
+			// sem céu não há luz ambiente, e as sombras ficariam pretas
+			this.fallbackLight = new THREE.HemisphereLight(0xb9c6e2, 0x6e5c50, 2.2);
+			this.scene.add(this.fallbackLight);
+			return;
+		}
 		this.sky = sky;
 		this.scene.add(sky.mesh);
 		if (environmentMap && horizon) {
@@ -149,6 +155,8 @@ export default class Environment extends GameComponent {
 
 		this.sky?.dispose();
 		this.sky = null;
+		this.fallbackLight?.removeFromParent();
+		this.fallbackLight = null;
 		if (this.environmentMap) {
 			this.scene.environment = null;
 			this.environmentMap.dispose();

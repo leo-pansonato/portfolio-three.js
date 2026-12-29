@@ -68,6 +68,8 @@ class Game {
 	private readonly progress = new LoadProgress();
 	private readonly loadingRing = new LoadingRing();
 	private readonly exposure = readExposure();
+	/** Preferência do sistema: sem onda, varredura, ponteiro de partida nem câmera de inspeção */
+	private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	/** Discos aquecendo na tomada da roda, e quanto (0–1) */
 	private brakesOnShow = false;
 	private showHeat = 0;
@@ -167,6 +169,7 @@ class Game {
 			this.physicsManager,
 		);
 		this.audio = new VehicleAudio(this.player, this.physicsManager);
+		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
 		this.bindInputActions();
 		this.ui.bindReplayControls(this.player);
@@ -186,7 +189,7 @@ class Game {
 			this.performanceManager,
 		];
 
-		if (readIntro(window.location.search) === "garagem") this.startInspection();
+		if (readIntro(window.location.search) === "garagem" && !this.reducedMotion) this.startInspection();
 
 		// redimensionamento de tela
 		window.addEventListener("resize", () => this.handleResize());
@@ -212,13 +215,13 @@ class Game {
 		// o cenário entra por baixo da madrugada, que a onda vai recortando
 		this.camera.layers.enable(0);
 		this.stage = "amanhecer";
-		this.night?.reveal();
+		this.night?.reveal(this.reducedMotion);
 		performance.mark("cenario-pronto");
 	}
 
 	/** O veículo apareceu por inteiro: parado, o conta-giros faz a varredura da partida */
 	private onVehicleReveal(): void {
-		if (Math.abs(this.player.getTelemetry().forwardSpeed) < 1) this.ui.sweepGauges();
+		if (!this.reducedMotion && Math.abs(this.player.getTelemetry().forwardSpeed) < 1) this.ui.sweepGauges();
 	}
 
 	private selectVehicle(id: string): void {
