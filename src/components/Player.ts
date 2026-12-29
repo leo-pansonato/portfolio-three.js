@@ -6,6 +6,7 @@ import { Replay, ReplayInitialState } from "../replay/Replay";
 import ReplayPlayback from "../replay/ReplayPlayback";
 import ReplayRecorder from "../replay/ReplayRecorder";
 import GroundOccluders from "../render/GroundOccluders";
+import ModelWarmup from "../render/ModelWarmup";
 import VehicleView from "../render/VehicleView";
 import VehicleControl from "../vehicle/VehicleControl";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
@@ -36,11 +37,16 @@ export default class Player extends Entity {
 	// Callback para atualização do veículo no step da física
 	private physicsPreStepCallback: ((dt: number) => void) | null = null;
 
-	constructor(scene: THREE.Scene, input: Readonly<InputFrame>, physicsManager: PhysicsWorld) {
+	constructor(
+		scene: THREE.Scene,
+		input: Readonly<InputFrame>,
+		physicsManager: PhysicsWorld,
+		warmup: ModelWarmup | null = null,
+	) {
 		super(scene);
 		this.input = input;
 		this.physicsManager = physicsManager;
-		this.view = new VehicleView(scene, physicsManager);
+		this.view = new VehicleView(scene, physicsManager, undefined, warmup);
 
 		this.currentVehicleId = "bmw_f82"; // bmw_f82 / mercedes_g63
 		this.initVehicle();

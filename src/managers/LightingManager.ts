@@ -22,6 +22,11 @@ export default class LightingManager extends GameComponent {
 	private camera: THREE.PerspectiveCamera;
 	private csm: CSM | null = null;
 	private csmHelper: CSMHelper | null = null;
+	/** `onBeforeCompile` próprio de cada material já configurado: o do CSM ocupa o lugar dele e sobrevive ao cache de modelos */
+	private readonly ownHooks = new WeakMap<THREE.Material, THREE.Material["onBeforeCompile"] | null>();
+	/** Campo de visão e proporção para os quais as cascatas foram calculadas */
+	private frustumFov = 0;
+	private frustumAspect = 0;
 
 	/**
 	 * Escala SI (ADR-0002). Direção e cor seguem o brilho do amanhecer no `dawn_4k.hdr`
@@ -105,13 +110,13 @@ export default class LightingManager extends GameComponent {
 	 * Configura todos os materiais da cena para usar CSM
 	 * Deve ser chamado após criar objetos ou ao carregar novos modelos
 	 */
-	setupCSMMaterials(): void {
-		this.forEachMaterial(this.scene, (material) => this.setupMaterial(material));
+	setupCSMMaterials(root: THREE.Object3D = this.scene): void {
+		this.forEachMaterial(root, (material) => this.setupMaterial(material));
 	}
 
 	/** Objetos adicionados à cena depois da inicialização (ex.: veículos carregados) também recebem o CSM. */
 	private onChildAdded = (event: { child: THREE.Object3D }): void => {
-		this.forEachMaterial(event.child, (material) => this.setupMaterial(material));
+		this.setupCSMMaterials(event.child);
 	};
 
 	private onChildRemoved = (event: { child: THREE.Object3D }): void => {
@@ -130,10 +135,15 @@ export default class LightingManager extends GameComponent {
 	}
 
 	/**
-	 * Atualiza o CSM
+	 * Atualiza as cascatas; chamar depois da câmera, com a pose e o campo de visão deste quadro
 	 */
 	update(_deltaTime: number): void {
 		if (this.csm) {
+			this.camera.updateMatrixWorld();
+			// zoom e troca de câmera: tolerância de 2% para as cascatas não oscilarem durante a transição
+			const fovChange = Math.abs(this.camera.fov / this.frustumFov - 1);
+			const aspectChange = Math.abs(this.camera.aspect / this.frustumAspect - 1);
+			if (fovChange > 0.02 || aspectChange > 0.02) this.updateFrustums();
 			this.csm.update();
 		}
 
@@ -148,13 +158,17 @@ export default class LightingManager extends GameComponent {
 	 */
 	setupMaterial(material: THREE.Material): void {
 		if (!this.csm || this.csm.shaders.has(material) || !(material instanceof THREE.MeshStandardMaterial)) return;
-		const own = Object.hasOwn(material, "onBeforeCompile") ? material.onBeforeCompile : null;
+		let own = this.ownHooks.get(material);
+		if (own === undefined) {
+			own = Object.hasOwn(material, "onBeforeCompile") ? material.onBeforeCompile : null;
+			this.ownHooks.set(material, own);
+		}
 		this.csm.setupMaterial(material);
 		if (own) {
 			const csmHook = material.onBeforeCompile;
 			material.onBeforeCompile = (shader, renderer) => {
 				csmHook.call(material, shader, renderer);
-				own.call(material, shader, renderer);
+				own?.call(material, shader, renderer);
 			};
 		}
 		material.needsUpdate = true;
@@ -177,10 +191,12 @@ export default class LightingManager extends GameComponent {
 	}
 
 	/**
-	 * Atualiza os frustums das cascatas (chamar se mudar parâmetros da câmera)
+	 * Recalcula as cascatas para o campo de visão e a proporção atuais da câmera
 	 */
 	updateFrustums(): void {
 		if (!this.csm) return;
+		this.frustumFov = this.camera.fov;
+		this.frustumAspect = this.camera.aspect;
 		this.csm.updateFrustums();
 
 		const { shadowMapSize = 2048, shadowNormalBiasTexels } = this.config;

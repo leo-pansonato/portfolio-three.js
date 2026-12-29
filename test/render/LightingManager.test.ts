@@ -6,7 +6,7 @@ import LightingManager from "../../src/managers/LightingManager";
 function createLighting() {
 	const scene = new THREE.Scene();
 	const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 1000);
-	return { scene, lighting: new LightingManager(scene, camera) };
+	return { scene, camera, lighting: new LightingManager(scene, camera) };
 }
 
 afterEach(() => devMode.setEnabled(false));
@@ -69,6 +69,38 @@ describe("LightingManager", () => {
 		expect(own).toHaveBeenCalledOnce();
 		expect(shader.uniforms).toHaveProperty("CSM_cascades");
 		expect(unlit.defines?.USE_CSM).toBeUndefined();
+		lighting.dispose();
+	});
+
+	it("material que sai e volta à cena (cache de modelos) não acumula ganchos", () => {
+		const { scene, lighting } = createLighting();
+		const own = vi.fn();
+		const material = new THREE.MeshStandardMaterial();
+		material.onBeforeCompile = own;
+		const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
+		for (let i = 0; i < 3; i++) {
+			scene.add(mesh);
+			scene.remove(mesh);
+		}
+		scene.add(mesh);
+
+		const shader = { uniforms: {} } as THREE.WebGLProgramParametersWithUniforms;
+		material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+		expect(own).toHaveBeenCalledOnce();
+		lighting.dispose();
+	});
+
+	it("recalcula as cascatas quando o campo de visão muda", () => {
+		const { scene, camera, lighting } = createLighting();
+		const light = scene.children.find((child) => child instanceof THREE.DirectionalLight)!;
+		const width = () => light.shadow.camera.right - light.shadow.camera.left;
+		lighting.update(1 / 60);
+		const wide = width();
+
+		camera.fov = 30;
+		camera.updateProjectionMatrix();
+		lighting.update(1 / 60);
+		expect(width()).toBeLessThan(wide);
 		lighting.dispose();
 	});
 });

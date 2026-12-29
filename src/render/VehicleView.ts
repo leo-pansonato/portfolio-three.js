@@ -5,6 +5,7 @@ import GroundOccluders from "./GroundOccluders";
 import VehicleManager from "../managers/VehicleManager";
 import { tireSlideSpeed } from "../vehicle/tireSlide";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
+import ModelWarmup from "./ModelWarmup";
 import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
 import VehicleDetails from "./VehicleDetails";
@@ -70,6 +71,7 @@ export default class VehicleView {
 		private readonly scene: THREE.Scene,
 		private readonly physicsWorld: PhysicsWorld,
 		private readonly vehicleManager: VehicleManager = new VehicleManager(),
+		private readonly warmup: ModelWarmup | null = null,
 	) {
 		scene.add(this.marks.mesh, this.smoke.mesh);
 	}
@@ -130,6 +132,9 @@ export default class VehicleView {
 			this.releaseObjects(this.retiredObjects);
 			this.retiredObjects = [];
 			const vehicleModels = await loading;
+			// as luzes trocam materiais: antes de compilar os shaders
+			const details = new VehicleDetails(vehicleModels.body, definition.body.gauges);
+			await this.warmup?.prepare([vehicleModels.body, ...vehicleModels.wheels]);
 
 			if (requestId !== this.loadRequestId) {
 				this.releaseObjects([vehicleModels.body, ...vehicleModels.wheels]);
@@ -141,7 +146,7 @@ export default class VehicleView {
 			if (vehicleModels.body) {
 				this.mesh = vehicleModels.body;
 				this.scene.add(this.mesh);
-				this.details = new VehicleDetails(this.mesh, definition.body.gauges);
+				this.details = details;
 			}
 
 			if (vehicleModels.wheels) {

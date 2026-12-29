@@ -73,7 +73,7 @@ flowchart TD
 4. `update(dt)` em `[environment, lightingManager, player, cameraController, performanceManager]`:
    - `Player.update` → `VehicleView.update`: só visual — chassi e rodas (suspensão, esterço, giro) interpolados pelo mesmo `alpha`.
    - `CameraController.update`: posiciona a câmera conforme o modo, a partir da pose interpolada do mesh do chassi.
-   - `LightingManager.update`: `csm.update()`.
+   - `LightingManager.update` (depois da câmera): `csm.update()`.
 5. `audio.update(dt)` (`VehicleAudio`) e `ui.updatePlayerInfo` (só no modo dev).
 6. `renderer.render(scene, camera)`.
 
@@ -166,6 +166,9 @@ Modelo físico do veículo: todo próprio sobre o corpo rígido (ADR-0003): trem
 - Luz direcional: cor `0xf6ad8f` e intensidade 5 mantidas. A cor coincide com o brilho do amanhecer no `dawn_4k.hdr` (linear ≈ 1 : 0,48 : 0,27, azimute ≈45°, junto ao horizonte); a elevação de 35° é artística. Medido no HDR: irradiância horizontal do céu ≈3,2 (luminância) contra ≈1,5 do sol — sombras naturalmente suaves; com o plano quase preto (`0x0f0f0f`, albedo ≈0,5%) elas quase não aparecem. Faces iluminadas já chegam ao ombro do AgX, então aumentar o sol sem reduzir exposição ou `environmentIntensity` estoura as cores.
 - Materiais: `setupCSMMaterials()` cobre o que existe na inicialização; objetos adicionados à cena depois (veículos, rodas) são configurados pelo evento `childadded` da cena e removidos do mapa do CSM em `childremoved`. Antes disso os materiais dos veículos recebiam as N luzes das cascatas sem a seleção do CSM (N× a luz direta).
 - `Environment`: plano 200×200, skybox HDR, 3 caixas dinâmicas. `dispose()` remove meshes e corpos, libera geometrias, materiais e a textura do céu (também a que chegar depois). Não é chamado pelo `main.ts`.
+- `LightingManager.update` roda depois da câmera (as cascatas usam a pose do quadro atual) e as recalcula quando o campo de visão ou a proporção mudam mais de 2%.
+- `render/ModelWarmup`: antes de um veículo entrar na cena, espera a iluminação definitiva (`Environment.ready`), configura o CSM, compila os shaders em paralelo (`compileAsync`, com o alvo do pós-processamento, que faz parte da chave) e envia as texturas em fatias de 4 ms. Maior quadro na primeira troca: 2761 → 59 ms.
+- `render/AdaptiveResolution`: reduz o `pixelRatio` (1; 0,85; 0,72; 0,6) quando a mediana do quadro passa de 1/52 s, com histerese, e desfaz a redução que não acelerou (limite de CPU ou monitor). `?adaptive=0` desliga.
 - `LightingManager.dispose()`: tira luzes e helper da cena, libera os shadow maps e desfaz o CSM dos materiais. O helper do CSM é liberado por `disposeObjects` (o `CSMHelper.dispose` do Three falha antes do primeiro `update`).
 - Sem pós-processamento, sem reflexos além do mapa de ambiente, sem LOD, sem instancing, sem compressão de texturas (glTF com PNG; `assets` ~49 MB, `textures` ~52 MB).
 
