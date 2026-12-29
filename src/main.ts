@@ -102,7 +102,7 @@ class Game {
 		// criando componentes do jogo
 		this.ui = new UIManager();
 		this.inputManager = new InputManager();
-		this.environment = new Environment(this.scene, this.physicsManager);
+		this.environment = new Environment(this.scene, this.physicsManager, this.renderer);
 		this.lightingManager = new LightingManager(this.scene, this.camera);
 		if (postSettings.enabled) {
 			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, postSettings.quality);

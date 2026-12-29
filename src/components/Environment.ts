@@ -1,28 +1,32 @@
 import * as THREE from "three";
-import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
+import Sky from "../render/Sky";
 import GameComponent from "./GameComponent";
 
 /**
- * Ambiente de jogo: dono do plano, das caixas (meshes e corpos) e da textura do céu
+ * Ambiente de jogo: dono do plano, das caixas (meshes e corpos) e do céu
  */
 export default class Environment extends GameComponent {
 	private scene: THREE.Scene;
 	private physicsWorld: PhysicsWorld;
 	private objects: THREE.Object3D[] = [];
 	private bodies: PhysicsBody[] = [];
-	private skyTextures: THREE.Texture[] = [];
+	private sky: Sky | null = null;
+	private environmentMap: THREE.WebGLRenderTarget | null = null;
 	private disposed = false;
 
-	constructor(scene: THREE.Scene, physicsWorld: PhysicsWorld) {
+	constructor(
+		scene: THREE.Scene,
+		physicsWorld: PhysicsWorld,
+		private readonly renderer: THREE.WebGLRenderer | null = null,
+	) {
 		super();
 		this.scene = scene;
 		this.physicsWorld = physicsWorld;
 
 		this.createPlane();
-		// this.createCubeSkybox("textures/cartoonSkybox/");
-		this.createHDRSkybox("textures/realisticSkybox/", "dawn_4k.hdr");
+		void this.loadSky("textures/sky/dawn_4k");
 		this.createObstacles();
 	}
 
@@ -48,44 +52,25 @@ export default class Environment extends GameComponent {
 		this.bodies.push(groundBody);
 	}
 
-	createCubeSkybox(path: string): void {
-		const loader = new THREE.CubeTextureLoader();
-
-		loader.load(
-			[path + "px.jpg", path + "nx.jpg", path + "py.jpg", path + "ny.jpg", path + "pz.jpg", path + "nz.jpg"],
-			(texture) => {
-				if (this.disposed) {
-					texture.dispose();
-					return;
-				}
-				this.skyTextures.push(texture);
-				this.scene.background = texture;
-				this.scene.environment = texture;
-				console.log("Skybox loaded successfully");
-			},
-		);
-	}
-
-	/** Céu e iluminação de ambiente a partir de um HDR equiretangular (o renderer gera o PMREM de `scene.environment`). */
-	createHDRSkybox(path: string, file: string): void {
-		const loader = new HDRLoader();
-		loader.load(
-			path + file,
-			(texture) => {
-				if (this.disposed) {
-					texture.dispose();
-					return;
-				}
-				this.skyTextures.push(texture);
-				texture.mapping = THREE.EquirectangularReflectionMapping;
-				this.scene.background = texture;
-				this.scene.environment = texture;
-			},
-			undefined,
-			(error) => {
-				console.error("Erro ao carregar o skybox HDR", error);
-			},
-		);
+	/** Fundo e iluminação de ambiente a partir do céu HDR compilado; sem renderer (testes), só o fundo */
+	private async loadSky(path: string): Promise<void> {
+		let sky: Sky;
+		try {
+			sky = await Sky.load(path);
+		} catch (error) {
+			console.error("Erro ao carregar o céu HDR", error);
+			return;
+		}
+		if (this.disposed) {
+			sky.dispose();
+			return;
+		}
+		this.sky = sky;
+		this.scene.add(sky.mesh);
+		if (this.renderer) {
+			this.environmentMap = sky.createEnvironment(this.renderer);
+			this.scene.environment = this.environmentMap.texture;
+		}
 	}
 
 	createObstacles(): void {
@@ -131,7 +116,7 @@ export default class Environment extends GameComponent {
 		});
 	}
 
-	/** Remove da cena e do mundo físico o que o ambiente criou e libera geometrias, materiais e a textura do céu */
+	/** Remove da cena e do mundo físico o que o ambiente criou e libera geometrias, materiais e o céu */
 	dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
@@ -141,11 +126,12 @@ export default class Environment extends GameComponent {
 		for (const body of this.bodies) this.physicsWorld.removeRigidBody(body);
 		this.bodies = [];
 
-		for (const texture of this.skyTextures) {
-			if (this.scene.background === texture) this.scene.background = null;
-			if (this.scene.environment === texture) this.scene.environment = null;
-			texture.dispose();
+		this.sky?.dispose();
+		this.sky = null;
+		if (this.environmentMap) {
+			this.scene.environment = null;
+			this.environmentMap.dispose();
+			this.environmentMap = null;
 		}
-		this.skyTextures = [];
 	}
 }
