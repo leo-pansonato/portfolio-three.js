@@ -51,6 +51,6 @@
 		"shadowError": 0.03,
 		"tireRadius": 0.3,
 		"parts": {},
-		"materials": {}
+		"materials": { "iron.003": "brake_disc" }
 	}
 }
