@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { applyVertexOcclusion } from "./vertexOcclusion";
 
 /** Textura de 1×1 que não altera nada; compartilhada por todos os materiais e nunca liberada */
 function neutralTexture(r: number, g: number, b: number): THREE.DataTexture {
@@ -13,6 +14,13 @@ const FLAT_NORMAL = neutralTexture(128, 128, 255);
 /** Textura neutra daqui: não pertence a quem usa o material e não deve ser liberada */
 export function isNeutralTexture(resource: unknown): boolean {
 	return resource === WHITE || resource === FLAT_NORMAL;
+}
+
+/** Cópia de um material de veículo: `clone` não leva o gancho do shader */
+export function cloneVehicleMaterial<T extends THREE.MeshStandardMaterial>(source: T): T {
+	const copy = source.clone();
+	unifyShaderVariant(copy);
+	return copy;
 }
 
 /**
@@ -31,6 +39,11 @@ export function unifyShaderVariant(material: THREE.Material): void {
 	if (!material.transparent) material.side = THREE.DoubleSide;
 	// em duas passadas, o three alterna entre dois programas a cada quadro
 	material.forceSinglePass = true;
+	// vidro fica de fora: a oclusão apagaria o reflexo dele
+	if (!material.transparent) {
+		material.onBeforeCompile = applyVertexOcclusion;
+		material.customProgramCacheKey = () => "vehicle";
+	}
 	material.needsUpdate = true;
 }
 

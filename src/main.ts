@@ -22,6 +22,7 @@ import { NIGHT_LAYER } from "./render/layers";
 import { createDiscMaterial } from "./render/BrakeGlow";
 import LightCar from "./render/LightCar";
 import { createVehicleShaderSamples } from "./render/shaderVariants";
+import { vehicleOcclusion } from "./render/vertexOcclusion";
 import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
@@ -108,6 +109,8 @@ class Game {
 	async initialize(): Promise<void> {
 		// gerenciador de desempenho
 		this.performanceManager = new PerformanceManager();
+
+		if (new URLSearchParams(window.location.search).get("ao") === "0") vehicleOcclusion.value = 0;
 
 		// instanciando a cena
 		this.scene = new THREE.Scene();

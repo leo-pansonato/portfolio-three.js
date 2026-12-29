@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { getVehicleDefinition } from "../../src/data/vehicles";
+import { cloneVehicleMaterial, unifyShaderVariant } from "../../src/render/shaderVariants";
 import TireMarks from "../../src/render/TireMarks";
 import TireSmoke from "../../src/render/TireSmoke";
 import VehicleDetails, { needleAngle } from "../../src/render/VehicleDetails";
@@ -9,6 +10,16 @@ import { createVehicleTelemetry } from "../../src/vehicle/VehicleTelemetry";
 const GAUGES = getVehicleDefinition("bmw_f82")!.body.gauges;
 
 describe("VehicleDetails", () => {
+	it("a cópia emissiva mantém o shader dos veículos, que `clone` perde", () => {
+		const { lamps, shared } = setup();
+		unifyShaderVariant(shared);
+		const own = cloneVehicleMaterial(shared);
+		expect(own.onBeforeCompile).toBe(shared.onBeforeCompile);
+		expect(own.customProgramCacheKey()).toBe(shared.customProgramCacheKey());
+		expect(own.map).toBe(shared.map);
+		expect((lamps[0].material as THREE.Material).customProgramCacheKey()).toBe(own.customProgramCacheKey());
+	});
+
 	function setup() {
 		const model = new THREE.Group();
 		const shared = new THREE.MeshStandardMaterial({ name: "brake_light" });

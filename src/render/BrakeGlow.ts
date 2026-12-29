@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
+import { applyVertexOcclusion } from "./vertexOcclusion";
 
 /** Nome que tools/assets dá ao material do disco de freio */
 const DISC = "brake_disc";
@@ -28,7 +29,8 @@ export function createDiscMaterial(
 	disc.emissiveIntensity = 0;
 	geometry.computeBoundingSphere();
 	const { center, radius } = geometry.boundingSphere!;
-	disc.onBeforeCompile = (shader) => {
+	disc.onBeforeCompile = (shader, renderer) => {
+		applyVertexOcclusion(shader, renderer);
 		shader.uniforms.discCenter = { value: center.clone() };
 		shader.uniforms.discRadius = { value: radius };
 		shader.vertexShader = shader.vertexShader
