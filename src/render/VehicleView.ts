@@ -1,8 +1,12 @@
 import * as THREE from "three";
 import { Vec3, VehicleDefinition } from "../data/vehicles/types";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
+import GroundOccluders from "./GroundOccluders";
 import VehicleManager from "../managers/VehicleManager";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
+
+/** Meia-largura da pegada do pneu no piso (m) */
+const WHEEL_HALF_WIDTH = 0.13;
 
 /** Pose visual de uma roda, interpolada entre os dois últimos passos */
 interface WheelPose {
@@ -136,6 +140,15 @@ export default class VehicleView {
 		this.updateWheelPoses(this.physicsWorld.getInterpolationAlpha());
 		this.updateChassisMesh();
 		this.updateWheelMeshes();
+	}
+
+	/** Volumes da carroceria e das rodas, na pose do último `update`, que tapam a luz do céu no piso */
+	addGroundOccluders(occluders: GroundOccluders): void {
+		const { size, wheelRadius } = this.definition.physics;
+		occluders.add(this.renderPosition, this.renderQuaternion, size.x / 2, size.y / 2, size.z / 2);
+		for (const { worldPosition } of this.wheelPoses) {
+			occluders.add(worldPosition, this.renderQuaternion, 0.6 * wheelRadius, wheelRadius, WHEEL_HALF_WIDTH);
+		}
 	}
 
 	/** Suspensão, esterço e giro de cada roda interpolados por alpha (0–1) */

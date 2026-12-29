@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { disposeImageTexture, loadImageTexture, renderToTarget } from "./imageTexture";
 
 /** Limites do mapa de ganho, em stops (log2 da radiância), gravados por tools/assets/build_sky.mjs */
 interface GainRange {
@@ -8,6 +9,9 @@ interface GainRange {
 
 /** Largura do equiretangular usado na iluminação: reflexos com 512 texels a cada 90° */
 const ENVIRONMENT_WIDTH = 2048;
+
+/** Largura do equiretangular desfocado para onde o piso distante se funde */
+const HORIZON_WIDTH = 512;
 
 /** Radiância linear do céu na coordenada equiretangular `uv` */
 const SKY_RADIANCE = /* glsl */ `
@@ -73,83 +77,64 @@ export default class Sky {
 		this.mesh.renderOrder = 1000;
 	}
 
-	/** Baixa e decodifica `<path>_base.webp`, `<path>_gain.webp` e `<path>.json` */
+	/** Baixa `<path>_base.webp`, `<path>_gain.webp` e `<path>.json` */
 	static async load(path: string): Promise<Sky> {
-		const images = new THREE.ImageBitmapLoader();
-		images.setOptions({ imageOrientation: "flipY", colorSpaceConversion: "none", premultiplyAlpha: "none" });
 		const [base, gain, range] = await Promise.all([
-			images.loadAsync(`${path}_base.webp`),
-			images.loadAsync(`${path}_gain.webp`),
+			loadImageTexture(`${path}_base.webp`, { srgb: true, mipmaps: true }),
+			loadImageTexture(`${path}_gain.webp`),
 			new THREE.FileLoader().setResponseType("json").loadAsync(`${path}.json`),
 		]);
-
-		const baseTexture = Sky.createTexture(base);
-		baseTexture.colorSpace = THREE.SRGBColorSpace;
-		baseTexture.minFilter = THREE.LinearMipmapLinearFilter;
-		baseTexture.generateMipmaps = true;
-		return new Sky(baseTexture, Sky.createTexture(gain), range as unknown as GainRange);
-	}
-
-	private static createTexture(image: ImageBitmap): THREE.Texture {
-		const texture = new THREE.Texture(image);
-		texture.flipY = false;
-		texture.wrapS = THREE.RepeatWrapping;
-		texture.minFilter = THREE.LinearFilter;
-		texture.generateMipmaps = false;
-		texture.needsUpdate = true;
-		return texture;
+		return new Sky(base, gain, range as unknown as GainRange);
 	}
 
 	/** Gera o mapa de iluminação da cena (PMREM); quem chama é dono do alvo devolvido */
 	createEnvironment(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
-		const target = new THREE.WebGLRenderTarget(ENVIRONMENT_WIDTH, ENVIRONMENT_WIDTH / 2, {
-			type: THREE.HalfFloatType,
-			depthBuffer: false,
-		});
-		target.texture.mapping = THREE.EquirectangularReflectionMapping;
-		target.texture.wrapS = THREE.RepeatWrapping;
-		const material = new THREE.ShaderMaterial({
-			uniforms: this.mesh.material.uniforms,
-			vertexShader: /* glsl */ `
-				varying vec2 vUv;
-				void main() {
-					vUv = uv;
-					gl_Position = vec4(position.xy, 0.0, 1.0);
-				}
-			`,
-			// média de 2×2 na radiância já decodificada: preserva a energia do sol
-			fragmentShader: /* glsl */ `
-				${SKY_RADIANCE}
-				varying vec2 vUv;
-				vec3 radiance(vec2 uv) {
-					return textureLod(baseMap, uv, 0.0).rgb * skyGain(uv);
-				}
-				void main() {
-					vec2 o = 0.5 / vec2(textureSize(baseMap, 0));
-					gl_FragColor = vec4(0.25 * (
-						radiance(vUv + o) + radiance(vUv - o) +
-						radiance(vUv + vec2(o.x, -o.y)) + radiance(vUv + vec2(-o.x, o.y))
-					), 1.0);
-				}
-			`,
-			depthTest: false,
-			depthWrite: false,
-			toneMapped: false,
-		});
-		const quad = new THREE.Mesh(this.mesh.geometry, material);
-		quad.frustumCulled = false;
-
-		const previousTarget = renderer.getRenderTarget();
-		renderer.setRenderTarget(target);
-		renderer.render(quad, new THREE.Camera());
-		renderer.setRenderTarget(previousTarget);
+		// média de 2×2 na radiância já decodificada: preserva a energia do sol
+		const target = this.decode(
+			renderer,
+			ENVIRONMENT_WIDTH,
+			/* glsl */ `
+			vec3 radiance(vec2 uv) {
+				return textureLod(baseMap, uv, 0.0).rgb * skyGain(uv);
+			}
+			void main() {
+				vec2 o = 0.5 / vec2(textureSize(baseMap, 0));
+				gl_FragColor = vec4(0.25 * (
+					radiance(vUv + o) + radiance(vUv - o) +
+					radiance(vUv + vec2(o.x, -o.y)) + radiance(vUv + vec2(-o.x, o.y))
+				), 1.0);
+			}
+		`,
+		);
 
 		const generator = new THREE.PMREMGenerator(renderer);
 		const environment = generator.fromEquirectangular(target.texture);
 		generator.dispose();
-		material.dispose();
 		target.dispose();
 		return environment;
+	}
+
+	/** Céu desfocado numa textura única e pequena; quem chama é dono do alvo devolvido */
+	createHorizon(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+		return this.decode(
+			renderer,
+			HORIZON_WIDTH,
+			/* glsl */ `
+			void main() {
+				float lod = log2(float(textureSize(baseMap, 0).x) / ${HORIZON_WIDTH.toFixed(1)});
+				gl_FragColor = vec4(textureLod(baseMap, vUv, lod).rgb * skyGain(vUv), 1.0);
+			}
+		`,
+		);
+	}
+
+	/** Decodifica o céu uma vez num equiretangular linear em ponto flutuante */
+	private decode(renderer: THREE.WebGLRenderer, width: number, main: string): THREE.WebGLRenderTarget {
+		const target = new THREE.WebGLRenderTarget(width, width / 2, { type: THREE.HalfFloatType, depthBuffer: false });
+		target.texture.mapping = THREE.EquirectangularReflectionMapping;
+		target.texture.wrapS = THREE.RepeatWrapping;
+		renderToTarget(renderer, target, `${SKY_RADIANCE}\nvarying vec2 vUv;\n${main}`, this.mesh.material.uniforms);
+		return target;
 	}
 
 	/** Remove o fundo da cena e libera texturas, geometria e material */
@@ -157,9 +142,7 @@ export default class Sky {
 		this.mesh.removeFromParent();
 		this.mesh.geometry.dispose();
 		this.mesh.material.dispose();
-		this.base.dispose();
-		this.gain.dispose();
-		// ImageBitmap guarda memória própria até ser fechado
-		for (const { image } of [this.base, this.gain]) (image as Partial<ImageBitmap> | null)?.close?.();
+		disposeImageTexture(this.base);
+		disposeImageTexture(this.gain);
 	}
 }

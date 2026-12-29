@@ -310,6 +310,7 @@ flowchart LR
 - [ ] **P3-2 Assets:** compressão de texturas e geometria; limites por veículo; carregamento progressivo.
   - [x] Modelos compilados (`tools/assets/build_models.mjs`): BMW 244 → 56 primitivas e 3,2 MB; G63 460 → 81 e 6,3 MB; limite de 110 primitivas e 8 MB por veículo em `test/render/compiled-models.test.ts`.
   - [x] Céu HDR em base + ganho (`tools/assets/build_sky.mjs`, `render/Sky`): 25,4 → 2,0 MB; download total 51 → 12,8 MB no servidor de desenvolvimento.
+  - [x] Asfalto fotografado (`tools/assets/build_ground.mjs`, `render/Ground`): 20,6 → 2,3 MB; cerca de 0,6 ms de GPU a mais na câmera de perseguição em 1080p.
   - Medição (RTX 3050 Laptop, 1080p, sem vsync, mediana por quadro): perseguição 13,2 → 3,1 ms e 3825 → 142 draw calls; G63 14,6 → 3,3 ms e 4908 → 173.
 - [ ] **P3-3 Bundle:** Rapier com `.wasm` separado; *code splitting*.
 - [ ] **P3-4 Qualidade visual em movimento:** AA temporal, *ghosting*, estabilidade de sombras.

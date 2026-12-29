@@ -1,8 +1,18 @@
 import * as THREE from "three";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
+import Ground from "../render/Ground";
+import GroundOccluders from "../render/GroundOccluders";
+import GroundTextures from "../render/GroundTextures";
 import Sky from "../render/Sky";
 import GameComponent from "./GameComponent";
+
+/** Lado das caixas (m) */
+const OBSTACLE_SIZE = 3;
+
+interface OccludingVehicle {
+	addGroundOccluders(occluders: GroundOccluders): void;
+}
 
 /**
  * Ambiente de jogo: dono do plano, das caixas (meshes e corpos) e do céu
@@ -10,8 +20,10 @@ import GameComponent from "./GameComponent";
 export default class Environment extends GameComponent {
 	private scene: THREE.Scene;
 	private physicsWorld: PhysicsWorld;
-	private objects: THREE.Object3D[] = [];
 	private bodies: PhysicsBody[] = [];
+	private readonly ground = new Ground();
+	private obstacles: THREE.Object3D[] = [];
+	private vehicle: OccludingVehicle | null = null;
 	private sky: Sky | null = null;
 	private environmentMap: THREE.WebGLRenderTarget | null = null;
 	private disposed = false;
@@ -31,17 +43,8 @@ export default class Environment extends GameComponent {
 	}
 
 	createPlane(): void {
-		// Plano visual
-		const planeGeometry = new THREE.PlaneGeometry(2000, 2000);
-		const planeMaterial = new THREE.MeshStandardMaterial({
-			color: 0x3a3a3a,
-			roughness: 0.7,
-		});
-		const plane = new THREE.Mesh(planeGeometry, planeMaterial);
-		plane.rotation.x = -Math.PI / 2;
-		plane.receiveShadow = true;
-		this.scene.add(plane);
-		this.objects.push(plane);
+		this.scene.add(this.ground.mesh);
+		if (this.renderer) void this.loadGroundTextures(this.renderer);
 
 		// Plano físico: corpo estático com um cuboid fino (superfície em y = 0)
 		const groundBody = this.physicsWorld.createRigidBody({
@@ -50,6 +53,32 @@ export default class Environment extends GameComponent {
 		});
 		this.physicsWorld.createGroundCollider(groundBody, 0.8, 1000);
 		this.bodies.push(groundBody);
+	}
+
+	private async loadGroundTextures(renderer: THREE.WebGLRenderer): Promise<void> {
+		try {
+			const textures = await GroundTextures.load("textures/ground", renderer);
+			if (this.disposed) textures.dispose();
+			else this.ground.setTextures(textures);
+		} catch (error) {
+			console.error("Erro ao carregar as texturas do piso", error);
+		}
+	}
+
+	/** Veículo que escurece o piso embaixo dele */
+	setVehicle(vehicle: OccludingVehicle): void {
+		this.vehicle = vehicle;
+	}
+
+	/** Atualiza a oclusão de contato no piso com a pose interpolada do quadro */
+	update(_deltaTime: number): void {
+		const { occluders } = this.ground;
+		occluders.begin();
+		if (this.vehicle) this.vehicle.addGroundOccluders(occluders);
+		for (const { position, quaternion } of this.obstacles) {
+			occluders.add(position, quaternion, OBSTACLE_SIZE / 2, OBSTACLE_SIZE / 2, OBSTACLE_SIZE / 2);
+		}
+		this.ground.update();
 	}
 
 	/** Fundo e iluminação de ambiente a partir do céu HDR compilado; sem renderer (testes), só o fundo */
@@ -70,6 +99,7 @@ export default class Environment extends GameComponent {
 		if (this.renderer) {
 			this.environmentMap = sky.createEnvironment(this.renderer);
 			this.scene.environment = this.environmentMap.texture;
+			this.ground.setHorizon(sky.createHorizon(this.renderer));
 		}
 	}
 
@@ -83,7 +113,7 @@ export default class Environment extends GameComponent {
 
 		obstaclePositions.forEach((pos) => {
 			// Criar caixa visual
-			const boxSize = { x: 3, y: 3, z: 3 };
+			const boxSize = { x: OBSTACLE_SIZE, y: OBSTACLE_SIZE, z: OBSTACLE_SIZE };
 			const boxGeometry = new THREE.BoxGeometry(boxSize.x, boxSize.y, boxSize.z);
 			const boxMaterial = new THREE.MeshStandardMaterial({
 				roughness: 0.4,
@@ -94,7 +124,7 @@ export default class Environment extends GameComponent {
 			boxMesh.castShadow = true;
 			boxMesh.receiveShadow = true;
 			this.scene.add(boxMesh);
-			this.objects.push(boxMesh);
+			this.obstacles.push(boxMesh);
 
 			// Criar corpo físico (massa de 5, como na versão cannon-es)
 			const boxBody = this.physicsWorld.createRigidBody({
@@ -121,8 +151,9 @@ export default class Environment extends GameComponent {
 		if (this.disposed) return;
 		this.disposed = true;
 
-		disposeObjects(this.objects);
-		this.objects = [];
+		this.ground.dispose();
+		disposeObjects(this.obstacles);
+		this.obstacles = [];
 		for (const body of this.bodies) this.physicsWorld.removeRigidBody(body);
 		this.bodies = [];
 
