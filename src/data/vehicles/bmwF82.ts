@@ -6,6 +6,10 @@ export const bmwF82: VehicleDefinition = {
 		scale: { x: 1, y: 1, z: 1 },
 		position: { x: 0.2, y: -0.66, z: 0 },
 		rotation: { x: 0, y: Math.PI / 2, z: 0 },
+		gauges: {
+			speedometer: { restValue: 165, max: 330, radiansPerUnit: 0.0126 },
+			tachometer: { restValue: 4000, max: 8000, radiansPerUnit: 0.00044 },
+		},
 	},
 	physics: {
 		mass: 1550,

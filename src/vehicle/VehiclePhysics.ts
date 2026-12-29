@@ -203,6 +203,7 @@ export default class VehiclePhysics {
 			this.steering[i] = front ? commands.steeringAngle : 0;
 			this.brakeTorques[i] = front ? commands.frontBrakeTorque : rearBrake;
 		}
+		this.telemetry.brake = commands.brake;
 		const driveline = this.drivelineCommands;
 		driveline.throttle = commands.throttle;
 		driveline.torqueMultiplier = commands.torqueMultiplier;

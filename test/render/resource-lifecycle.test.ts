@@ -130,7 +130,8 @@ describe("recursos de GPU ao trocar de veículo", () => {
 
 		expect(initial.textures).toBeGreaterThan(0);
 		expect(gpu.counts()).toEqual(initial);
-		expect(scene.children.length).toBe(5);
+		// chassi, 4 rodas, marcas de pneu e fumaça
+		expect(scene.children.length).toBe(7);
 		expect(loadsAfterFirstVehicle).toBe(2);
 		expect(new Set(gltfLoads).size).toBe(3);
 		expect(gltfLoads).toHaveLength(3);
@@ -169,7 +170,8 @@ describe("recursos de GPU ao trocar de veículo", () => {
 		await wait(30);
 		gpu.render(scene);
 
-		expect(scene.children.length).toBe(5);
+		// chassi, 4 rodas, marcas de pneu e fumaça
+		expect(scene.children.length).toBe(7);
 		expect(gpu.counts()).toEqual(initial);
 	});
 });

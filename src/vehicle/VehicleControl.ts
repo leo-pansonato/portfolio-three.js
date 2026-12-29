@@ -8,6 +8,8 @@ import { VehicleState } from "./VehicleState";
 export interface VehicleCommands extends DrivelineCommands {
 	/** Esterço das rodas dianteiras (rad; positivo vira à esquerda) */
 	steeringAngle: number;
+	/** Pedal de freio aplicado (0–1); 0 quando ele está sendo usado como acelerador da ré */
+	brake: number;
 	/** Torque de freio por roda dianteira (N·m) */
 	frontBrakeTorque: number;
 	/** Torque de freio por roda traseira (N·m) */
@@ -24,6 +26,7 @@ export interface VehicleCommands extends DrivelineCommands {
 export default class VehicleControl {
 	readonly commands: VehicleCommands = {
 		steeringAngle: 0,
+		brake: 0,
 		frontBrakeTorque: 0,
 		rearBrakeTorque: 0,
 		handbrakeTorque: 0,
@@ -144,6 +147,7 @@ export default class VehicleControl {
 
 		this.powertrain.step(request, this.state.forwardSpeed, dt, drivelineSpeed, this.commands);
 
+		this.commands.brake = reversing ? 0 : brakeValue;
 		this.commands.frontBrakeTorque = frontBrakeTorque;
 		this.commands.rearBrakeTorque = rearBrakeTorque;
 		this.commands.handbrakeTorque = handbrakeTorque;

@@ -3,10 +3,20 @@ import { Vec3, VehicleDefinition } from "../data/vehicles/types";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
 import GroundOccluders from "./GroundOccluders";
 import VehicleManager from "../managers/VehicleManager";
+import { tireSlideSpeed } from "../vehicle/tireSlide";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
+import TireMarks from "./TireMarks";
+import TireSmoke from "./TireSmoke";
+import VehicleDetails from "./VehicleDetails";
 
 /** Meia-largura da pegada do pneu no piso (m) */
 const WHEEL_HALF_WIDTH = 0.13;
+
+/** Deslize da borracha em que a marca começa e fica plena, e em que a fumaça começa e fica plena (m/s) */
+const MARK_SLIDE = [0.6, 4] as const;
+const SMOKE_SLIDE = [3, 12] as const;
+/** Baforadas por segundo e por roda no deslize pleno */
+const SMOKE_RATE = 42;
 
 /** Pose visual de uma roda, interpolada entre os dois últimos passos */
 interface WheelPose {
@@ -37,6 +47,11 @@ export default class VehicleView {
 	private placeholderMesh!: THREE.Object3D;
 	private wheelMeshes: THREE.Object3D[] = [];
 	private wheelPoses: WheelPose[] = [];
+	private details: VehicleDetails | null = null;
+	private readonly marks = new TireMarks(VehicleView.WHEEL_COUNT);
+	private readonly smoke = new TireSmoke();
+	/** Fração de baforada acumulada por roda */
+	private readonly smokeDebt = new Float32Array(VehicleView.WHEEL_COUNT);
 	private definition!: VehicleDefinition;
 	private physics!: VehiclePhysics;
 	private loadRequestId = 0;
@@ -55,7 +70,9 @@ export default class VehicleView {
 		private readonly scene: THREE.Scene,
 		private readonly physicsWorld: PhysicsWorld,
 		private readonly vehicleManager: VehicleManager = new VehicleManager(),
-	) {}
+	) {
+		scene.add(this.marks.mesh, this.smoke.mesh);
+	}
 
 	/**
 	 * Tira as meshes atuais da cena (liberadas no próximo `load`) e cria placeholders (chassi fora da cena, rodas na cena) para o veículo
@@ -65,6 +82,7 @@ export default class VehicleView {
 
 		this.definition = definition;
 		this.physics = physics;
+		this.details = null;
 		this.wheelPoses = definition.wheels.adjustments.map((wheel) => ({
 			connectionPoint: new THREE.Vector3(wheel.position.x, wheel.position.y, wheel.position.z),
 			worldPosition: new THREE.Vector3(),
@@ -123,6 +141,7 @@ export default class VehicleView {
 			if (vehicleModels.body) {
 				this.mesh = vehicleModels.body;
 				this.scene.add(this.mesh);
+				this.details = new VehicleDetails(this.mesh, definition.body.gauges);
 			}
 
 			if (vehicleModels.wheels) {
@@ -134,12 +153,51 @@ export default class VehicleView {
 		}
 	}
 
-	/** Aplica a pose interpolada da física às meshes (por quadro) */
-	update(): void {
+	/** Aplica a pose interpolada e a telemetria da física às meshes (por quadro; `deltaTime` em s) */
+	update(deltaTime: number): void {
 		this.physicsWorld.getInterpolatedPose(this.physics.chassisBody, this.renderPosition, this.renderQuaternion);
 		this.updateWheelPoses(this.physicsWorld.getInterpolationAlpha());
 		this.updateChassisMesh();
 		this.updateWheelMeshes();
+		this.details?.update(this.physics.telemetry, this.wheelPoses[0].steering, deltaTime);
+		this.updateTireEffects(deltaTime);
+	}
+
+	/** Marca o piso e solta fumaça onde a borracha desliza */
+	private updateTireEffects(deltaTime: number): void {
+		const { telemetry } = this.physics;
+		const { wheelRadius } = this.definition.physics;
+		const { smoothstep } = THREE.MathUtils;
+		this.smoke.update(deltaTime);
+		for (let i = 0; i < this.wheelPoses.length; i++) {
+			const { worldPosition, steering } = this.wheelPoses[i];
+			const slide = tireSlideSpeed(telemetry, i, wheelRadius);
+			const forward = this.tempVector3
+				.set(Math.cos(steering), 0, -Math.sin(steering))
+				.applyQuaternion(this.renderQuaternion);
+			const length = Math.hypot(forward.x, forward.z) || 1;
+			forward.multiplyScalar(1 / length);
+			const mark = 0.85 * smoothstep(slide, MARK_SLIDE[0], MARK_SLIDE[1]);
+			this.marks.update(i, worldPosition.x, worldPosition.z, forward.x, forward.z, mark);
+
+			const smoke = smoothstep(slide, SMOKE_SLIDE[0], SMOKE_SLIDE[1]);
+			this.smokeDebt[i] = smoke > 0 ? this.smokeDebt[i] + smoke * SMOKE_RATE * deltaTime : 0;
+			for (; this.smokeDebt[i] >= 1; this.smokeDebt[i]--) {
+				// a banda de rodagem arremessa a fumaça para trás da roda; o carro arrasta um pouco dela
+				const throwSpeed = -0.12 * telemetry.wheels[i].angularVelocity * wheelRadius;
+				const drag = 0.25 * telemetry.forwardSpeed;
+				const along = throwSpeed + drag;
+				this.smoke.emit(
+					worldPosition.x - 0.15 * forward.x,
+					Math.max(0.12, worldPosition.y - 0.7 * wheelRadius),
+					worldPosition.z - 0.15 * forward.z,
+					along * forward.x + (Math.random() - 0.5) * 1.2,
+					0.3 + Math.random() * 0.6,
+					along * forward.z + (Math.random() - 0.5) * 1.2,
+					0.1 + 0.2 * smoke,
+				);
+			}
+		}
 	}
 
 	/** Volumes da carroceria e das rodas, na pose do último `update`, que tapam a luz do céu no piso */
