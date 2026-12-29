@@ -124,7 +124,6 @@ class Game {
 			() => this.postProcessing?.sceneTarget ?? null,
 		);
 		this.player = new Player(this.scene, this.inputManager.frame, this.physicsManager, warmup);
-		this.environment.setVehicle(this.player);
 		this.cameraController = new CameraController(
 			this.camera,
 			this.player,

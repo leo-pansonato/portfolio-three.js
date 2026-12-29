@@ -7,8 +7,8 @@ import VehicleManager from "../../src/managers/VehicleManager";
 
 interface GltfJson {
 	nodes: { name?: string }[];
-	materials: { name: string; extensions?: Record<string, unknown> }[];
-	meshes: { primitives: { attributes: Record<string, number> }[] }[];
+	materials: { name: string; normalTexture?: object; extensions?: Record<string, unknown> }[];
+	meshes: { primitives: { material: number; attributes: Record<string, number> }[] }[];
 }
 
 /** Cabeçalho JSON de um `.glb` compilado por tools/assets */
@@ -53,6 +53,16 @@ describe("modelos compilados", () => {
 			expect(statSync(`public/${modelPath}`).size).toBeLessThan(8e6);
 		});
 	}
+
+	it("o pneu mantém o relevo da banda e do flanco", () => {
+		const gltf = readGlb("assets/models/wheel.glb");
+		const tire = gltf.materials.findIndex((material) => material.name === "tire");
+		const primitives = gltf.meshes.flatMap((m) => m.primitives).filter(({ material }) => material === tire);
+
+		expect(gltf.materials[tire].normalTexture).toBeDefined();
+		expect(primitives.length).toBeGreaterThan(0);
+		for (const { attributes } of primitives) expect(attributes).toHaveProperty("TEXCOORD_0");
+	});
 });
 
 describe("sombras dos modelos", () => {

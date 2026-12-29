@@ -5,7 +5,6 @@ import { InputFrame } from "../input/InputFrame";
 import { Replay, ReplayInitialState } from "../replay/Replay";
 import ReplayPlayback from "../replay/ReplayPlayback";
 import ReplayRecorder from "../replay/ReplayRecorder";
-import GroundOccluders from "../render/GroundOccluders";
 import ModelWarmup from "../render/ModelWarmup";
 import VehicleView from "../render/VehicleView";
 import VehicleControl from "../vehicle/VehicleControl";
@@ -114,10 +113,6 @@ export default class Player extends Entity {
 	 */
 	update(deltaTime: number): void {
 		this.view.update(deltaTime);
-	}
-
-	addGroundOccluders(occluders: GroundOccluders): void {
-		this.view.addGroundOccluders(occluders);
 	}
 
 	/**

@@ -2,17 +2,12 @@ import * as THREE from "three";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
 import Ground from "../render/Ground";
-import GroundOccluders from "../render/GroundOccluders";
 import GroundTextures from "../render/GroundTextures";
 import Sky from "../render/Sky";
 import GameComponent from "./GameComponent";
 
 /** Lado das caixas (m) */
 const OBSTACLE_SIZE = 3;
-
-interface OccludingVehicle {
-	addGroundOccluders(occluders: GroundOccluders): void;
-}
 
 /**
  * Ambiente de jogo: dono do plano, das caixas (meshes e corpos) e do céu
@@ -23,7 +18,6 @@ export default class Environment extends GameComponent {
 	private bodies: PhysicsBody[] = [];
 	private readonly ground = new Ground();
 	private obstacles: THREE.Object3D[] = [];
-	private vehicle: OccludingVehicle | null = null;
 	private sky: Sky | null = null;
 	private environmentMap: THREE.WebGLRenderTarget | null = null;
 	private disposed = false;
@@ -54,22 +48,6 @@ export default class Environment extends GameComponent {
 		});
 		this.physicsWorld.createGroundCollider(groundBody, 0.8, 1000);
 		this.bodies.push(groundBody);
-	}
-
-	/** Veículo que escurece o piso embaixo dele */
-	setVehicle(vehicle: OccludingVehicle): void {
-		this.vehicle = vehicle;
-	}
-
-	/** Atualiza a oclusão de contato no piso com a pose interpolada do quadro */
-	update(_deltaTime: number): void {
-		const { occluders } = this.ground;
-		occluders.begin();
-		if (this.vehicle) this.vehicle.addGroundOccluders(occluders);
-		for (const { position, quaternion } of this.obstacles) {
-			occluders.add(position, quaternion, OBSTACLE_SIZE / 2, OBSTACLE_SIZE / 2, OBSTACLE_SIZE / 2);
-		}
-		this.ground.update();
 	}
 
 	/**
