@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { compileMaterials, uploadTextures, withTarget } from "./gpuWarmup";
-import { disposeImageTexture, loadImageTexture, renderToTarget } from "./imageTexture";
+import EnvironmentFilter from "./EnvironmentFilter";
+import { compileMaterials, uploadTextures } from "./gpuWarmup";
+import { createFullscreenMaterial, disposeImageTexture, drawToTarget, loadImageTexture } from "./imageTexture";
 
 /** Limites do mapa de ganho, em stops (log2 da radiância), gravados por tools/assets/build_sky.mjs */
 interface GainRange {
@@ -9,7 +10,7 @@ interface GainRange {
 }
 
 /** Largura do equiretangular usado na iluminação: reflexos com 512 texels a cada 90° */
-const ENVIRONMENT_WIDTH = 2048;
+export const ENVIRONMENT_WIDTH = 2048;
 
 /** Largura do equiretangular desfocado para onde o piso distante se funde */
 const HORIZON_WIDTH = 512;
@@ -25,12 +26,41 @@ const SKY_RADIANCE = /* glsl */ `
 	}
 `;
 
-/** Partes internas do PMREMGenerator que permitem compilar os shaders dele antes do uso (three 0.182) */
-interface PmremInternals {
-	_setSize(cubeSize: number): void;
-	_allocateTargets(): THREE.WebGLRenderTarget;
-	_equirectMaterial: THREE.Material;
-	_ggxMaterial: THREE.Material;
+/** Céu na resolução da iluminação: média de 2×2 na radiância já decodificada, que preserva a energia do sol */
+const RADIANCE_SHADER = /* glsl */ `
+	${SKY_RADIANCE}
+	varying vec2 vUv;
+	vec3 radiance(vec2 uv) {
+		return textureLod(baseMap, uv, 0.0).rgb * skyGain(uv);
+	}
+	void main() {
+		vec2 o = 0.5 / vec2(textureSize(baseMap, 0));
+		gl_FragColor = vec4(0.25 * (
+			radiance(vUv + o) + radiance(vUv - o) +
+			radiance(vUv + vec2(o.x, -o.y)) + radiance(vUv + vec2(-o.x, o.y))
+		), 1.0);
+	}
+`;
+
+/** Céu desfocado do horizonte */
+const HORIZON_SHADER = /* glsl */ `
+	${SKY_RADIANCE}
+	varying vec2 vUv;
+	void main() {
+		float lod = log2(float(textureSize(baseMap, 0).x) / ${HORIZON_WIDTH.toFixed(1)});
+		gl_FragColor = vec4(textureLod(baseMap, vUv, lod).rgb * skyGain(vUv), 1.0);
+	}
+`;
+
+/** Equiretangular linear em ponto flutuante */
+function createDecodeTarget(width: number): THREE.WebGLRenderTarget {
+	const target = new THREE.WebGLRenderTarget(width, Math.max(1, width / 2), {
+		type: THREE.HalfFloatType,
+		depthBuffer: false,
+	});
+	target.texture.mapping = THREE.EquirectangularReflectionMapping;
+	target.texture.wrapS = THREE.RepeatWrapping;
+	return target;
 }
 
 /**
@@ -41,17 +71,20 @@ interface PmremInternals {
 export default class Sky {
 	readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
-	private constructor(
-		private readonly base: THREE.Texture,
-		private readonly gain: THREE.Texture,
-		range: GainRange,
-	) {
+	private readonly radiance: THREE.ShaderMaterial;
+	private readonly horizon: THREE.ShaderMaterial;
+	private base: THREE.Texture | null = null;
+	private gain: THREE.Texture | null = null;
+	private disposed = false;
+
+	/** Já com o shader definitivo, para ele compilar enquanto as imagens baixam (`load`) */
+	constructor() {
 		const material = new THREE.ShaderMaterial({
 			name: "Sky",
 			uniforms: {
-				baseMap: { value: base },
-				gainMap: { value: gain },
-				gainStops: { value: new THREE.Vector2(range.minStops, range.maxStops) },
+				baseMap: { value: null as THREE.Texture | null },
+				gainMap: { value: null as THREE.Texture | null },
+				gainStops: { value: new THREE.Vector2() },
 			},
 			vertexShader: /* glsl */ `
 				varying vec3 vDirection;
@@ -79,6 +112,8 @@ export default class Sky {
 			`,
 			depthWrite: false,
 		});
+		this.radiance = createFullscreenMaterial(RADIANCE_SHADER, material.uniforms);
+		this.horizon = createFullscreenMaterial(HORIZON_SHADER, material.uniforms);
 		this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
 		this.mesh.name = "sky";
 		this.mesh.frustumCulled = false;
@@ -87,75 +122,48 @@ export default class Sky {
 	}
 
 	/** Baixa `<path>_base.webp`, `<path>_gain.webp` e `<path>.json` */
-	static async load(path: string): Promise<Sky> {
-		const [base, gain, range] = await Promise.all([
+	async load(path: string): Promise<void> {
+		const [base, gain, json] = await Promise.all([
 			loadImageTexture(`${path}_base.webp`, { srgb: true, mipmaps: true }),
 			loadImageTexture(`${path}_gain.webp`),
 			new THREE.FileLoader().setResponseType("json").loadAsync(`${path}.json`),
 		]);
-		return new Sky(base, gain, range as unknown as GainRange);
+		if (this.disposed) {
+			disposeImageTexture(base);
+			disposeImageTexture(gain);
+			return;
+		}
+		const range = json as unknown as GainRange;
+		const { uniforms } = this.mesh.material;
+		this.base = uniforms.baseMap.value = base;
+		this.gain = uniforms.gainMap.value = gain;
+		uniforms.gainStops.value.set(range.minStops, range.maxStops);
 	}
 
-	/** Gera o mapa de iluminação da cena (PMREM); quem chama é dono do alvo devolvido */
-	async createEnvironment(renderer: THREE.WebGLRenderer): Promise<THREE.WebGLRenderTarget> {
-		// média de 2×2 na radiância já decodificada: preserva a energia do sol
-		const decoding = this.decode(
-			renderer,
-			ENVIRONMENT_WIDTH,
-			/* glsl */ `
-			vec3 radiance(vec2 uv) {
-				return textureLod(baseMap, uv, 0.0).rgb * skyGain(uv);
-			}
-			void main() {
-				vec2 o = 0.5 / vec2(textureSize(baseMap, 0));
-				gl_FragColor = vec4(0.25 * (
-					radiance(vUv + o) + radiance(vUv - o) +
-					radiance(vUv + vec2(o.x, -o.y)) + radiance(vUv + vec2(-o.x, o.y))
-				), 1.0);
-			}
-		`,
-		);
-
-		const generator = new THREE.PMREMGenerator(renderer);
-		const internals = generator as unknown as PmremInternals;
-		internals._setSize(ENVIRONMENT_WIDTH / 4);
-		const output = internals._allocateTargets();
-		withTarget(renderer, output, () => generator.compileEquirectangularShader());
-		await compileMaterials(renderer, [internals._equirectMaterial, internals._ggxMaterial], output);
-
-		const target = await decoding;
-		const environment = generator.fromEquirectangular(target.texture, output);
-		generator.dispose();
+	/** Compila os shaders que decodificam o céu; não depende das imagens */
+	async compile(renderer: THREE.WebGLRenderer): Promise<void> {
+		const target = createDecodeTarget(1);
+		await compileMaterials(renderer, [this.radiance, this.horizon], target);
 		target.dispose();
-		return environment;
+	}
+
+	/** Envia as imagens à GPU, sem travar; antes de `lightEnvironment` e `createHorizon` */
+	upload(renderer: THREE.WebGLRenderer): Promise<void> {
+		return uploadTextures(renderer, [this.base!, this.gain!]);
+	}
+
+	/** Preenche o mapa de iluminação da cena */
+	async lightEnvironment(renderer: THREE.WebGLRenderer, filter: EnvironmentFilter): Promise<void> {
+		const target = createDecodeTarget(ENVIRONMENT_WIDTH);
+		drawToTarget(renderer, target, this.radiance);
+		await filter.filter(target.texture);
+		target.dispose();
 	}
 
 	/** Céu desfocado numa textura única e pequena; quem chama é dono do alvo devolvido */
-	createHorizon(renderer: THREE.WebGLRenderer): Promise<THREE.WebGLRenderTarget> {
-		return this.decode(
-			renderer,
-			HORIZON_WIDTH,
-			/* glsl */ `
-			void main() {
-				float lod = log2(float(textureSize(baseMap, 0).x) / ${HORIZON_WIDTH.toFixed(1)});
-				gl_FragColor = vec4(textureLod(baseMap, vUv, lod).rgb * skyGain(vUv), 1.0);
-			}
-		`,
-		);
-	}
-
-	/** Decodifica o céu uma vez num equiretangular linear em ponto flutuante */
-	private async decode(renderer: THREE.WebGLRenderer, width: number, main: string): Promise<THREE.WebGLRenderTarget> {
-		const target = new THREE.WebGLRenderTarget(width, width / 2, { type: THREE.HalfFloatType, depthBuffer: false });
-		target.texture.mapping = THREE.EquirectangularReflectionMapping;
-		target.texture.wrapS = THREE.RepeatWrapping;
-		await uploadTextures(renderer, [this.base, this.gain]);
-		await renderToTarget(
-			renderer,
-			target,
-			`${SKY_RADIANCE}\nvarying vec2 vUv;\n${main}`,
-			this.mesh.material.uniforms,
-		);
+	createHorizon(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+		const target = createDecodeTarget(HORIZON_WIDTH);
+		drawToTarget(renderer, target, this.horizon);
 		return target;
 	}
 
@@ -163,8 +171,9 @@ export default class Sky {
 	dispose(): void {
 		this.mesh.removeFromParent();
 		this.mesh.geometry.dispose();
-		this.mesh.material.dispose();
-		disposeImageTexture(this.base);
-		disposeImageTexture(this.gain);
+		for (const material of [this.mesh.material, this.radiance, this.horizon]) material.dispose();
+		this.disposed = true;
+		if (this.base) disposeImageTexture(this.base);
+		if (this.gain) disposeImageTexture(this.gain);
 	}
 }

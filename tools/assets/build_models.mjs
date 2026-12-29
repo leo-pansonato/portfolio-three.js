@@ -4,7 +4,7 @@
  * 1. Junta as primitivas por material (materiais iguais com nomes diferentes contam como um), já no espaço do modelo.
  *    Partes móveis (volante, ponteiros) ficam em nós próprios `part_*`, com o eixo de giro em +Z local, para o motorista.
  *    Variantes de equipamento sobrepostas à visível (`skip` em models.json) ficam de fora.
- * 2. Descarta atributos sem uso (UVs extras, tangentes sem normal map, cores todas brancas) e primitivas invisíveis.
+ * 2. Descarta atributos sem uso (UVs extras, tangentes, que o shader deriva da UV, cores todas brancas) e primitivas invisíveis.
  * 3. Assa oclusão ambiente por vértice (`_AO`, 0–1) por raios contra a geometria opaca; vidros não ocluem.
  * 4. Gera `shadow_proxy`: a silhueta opaca simplificada, só posição, única malha a projetar sombra.
  * 5. Gera `<modelo>.light.glb`, o carro de luz da abertura: vincos e bordas reais como linhas e um casco opaco simples.
@@ -111,7 +111,6 @@ function readPrimitive(primitive, matrix, config, materialName) {
 	if (infos.some((info) => info.getTexCoord() !== uvSet))
 		throw new Error(`${materialName}: UVs diferentes por textura`);
 	const uv = uvSet >= 0 ? primitive.getAttribute(`TEXCOORD_${uvSet}`) : null;
-	const tangent = material.getNormalTexture() ? primitive.getAttribute("TANGENT") : null;
 	const normal = primitive.getAttribute("NORMAL");
 	const color = primitive.getAttribute("COLOR_0");
 
@@ -120,7 +119,6 @@ function readPrimitive(primitive, matrix, config, materialName) {
 		position: new Float32Array(count * 3),
 		normal: new Float32Array(count * 3),
 		uv: uv ? new Float32Array(count * 2) : null,
-		tangent: tangent ? new Float32Array(count * 4) : null,
 		color: null,
 		index: null,
 	};
@@ -140,14 +138,6 @@ function readPrimitive(primitive, matrix, config, materialName) {
 			uv.getElement(i, e);
 			out.uv[i * 2] = e[0];
 			out.uv[i * 2 + 1] = e[1];
-		}
-		if (tangent) {
-			tangent.getElement(i, e);
-			const w = e[3];
-			v.fromArray(e)
-				.transformDirection(matrix)
-				.toArray(out.tangent, i * 4);
-			out.tangent[i * 4 + 3] = w;
 		}
 		if (colors) {
 			color.getElement(i, e);
@@ -191,7 +181,6 @@ function mergeChunks(chunks) {
 		position: pick("position", 3, 0),
 		normal: pick("normal", 3, 0),
 		uv: pick("uv", 2, 0),
-		tangent: pick("tangent", 4, 1),
 		color: pick("color", 3, 1),
 	};
 }
@@ -496,7 +485,6 @@ async function build(name, config) {
 			.setAttribute("NORMAL", accessor(data.normal, "VEC3"));
 		for (const info of textureInfos(material)) info.setTexCoord(0);
 		if (data.uv) primitive.setAttribute("TEXCOORD_0", accessor(data.uv, "VEC2"));
-		if (data.tangent) primitive.setAttribute("TANGENT", accessor(data.tangent, "VEC4"));
 		if (data.color) primitive.setAttribute("COLOR_0", accessor(data.color, "VEC3"));
 		const ao = new Uint8Array(data.count);
 		for (let i = 0; i < data.count; i++) ao[i] = Math.round(group.ao[i] * 255);
@@ -581,7 +569,6 @@ function compact(chunk, index) {
 		position: take(chunk.position, 3),
 		normal: take(chunk.normal, 3),
 		uv: take(chunk.uv, 2),
-		tangent: take(chunk.tangent, 4),
 		color: take(chunk.color, 3),
 	};
 }

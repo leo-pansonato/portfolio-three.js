@@ -30,6 +30,8 @@ export function waveRadius(time: number): number {
 }
 
 const WAVE_DURATION = 1.5;
+/** Momento da onda (s) em que ela já passou do carro e a varredura dele pode começar */
+const WAVE_PAST_CAR = 0.55;
 /** Espera (s) antes da onda: os primeiros quadros do cenário, que enviam geometrias e sombras, ficam cobertos */
 const WAVE_DELAY = 0.2;
 
@@ -72,6 +74,9 @@ export default class NightStage {
 		waveRadius: { value: 0 },
 	};
 	private readonly skyOpacity = { value: 1 };
+	private resolvePastCar!: () => void;
+	/** Resolve quando a onda já se afastou do carro */
+	readonly wavePastCar = new Promise<void>((resolve) => (this.resolvePastCar = resolve));
 	/** Tempo da onda (s); null antes de `reveal` */
 	private waveTime: number | null = null;
 	private readonly boxMaterial = this.createSolidMaterial("night_box", false);
@@ -125,6 +130,7 @@ export default class NightStage {
 		this.car.heading.value.set(this.forward.x, this.forward.z).normalize();
 		if (this.waveTime === null) return;
 		this.waveTime += deltaTime;
+		if (this.waveTime >= WAVE_PAST_CAR) this.resolvePastCar();
 		this.wave.waveRadius.value = waveRadius(this.waveTime);
 		this.skyOpacity.value = 1 - THREE.MathUtils.smoothstep(this.waveTime, 0.35 * WAVE_DURATION, WAVE_DURATION);
 	}

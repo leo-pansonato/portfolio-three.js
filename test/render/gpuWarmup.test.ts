@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { NIGHT_LAYER } from "../../src/render/layers";
-import { compileMaterials, compileObject, uploadTextures } from "../../src/render/gpuWarmup";
+import { compileMaterials, compileObject, Priority, uploadTextures, whenIdle } from "../../src/render/gpuWarmup";
 
 /** Renderer que registra a ordem das chamadas; cada compilação leva 5 ms */
 function createRenderer(failOn?: THREE.Material) {
@@ -66,6 +66,25 @@ describe("gpuWarmup", () => {
 		expect(log).toEqual(["início caixa em tela", "fim caixa"]);
 		expect(compile.mock.calls[0][0].children).toHaveLength(0);
 		expect(box.children).toEqual([cover]);
+	});
+
+	it("o que é de fundo espera o resto, mesmo pedido antes; textura passa na frente dele e roda sozinha", async () => {
+		const { log, renderer } = createRenderer();
+		const mesh = (name: string) => new THREE.Mesh(undefined, material(name));
+		const compile = (name: string, priority: Priority) =>
+			compileObject(renderer, mesh(name), new THREE.Camera(), null, new THREE.Scene(), priority);
+		const texture = new THREE.Texture();
+		texture.name = "t";
+		await Promise.all([
+			...["a", "b", "c"].map((name) => compile(name, Priority.NORMAL)),
+			...["fundo1", "fundo2"].map((name) => compile(name, Priority.BACKGROUND)),
+			uploadTextures(renderer, [texture]),
+			whenIdle(() => log.push("ocioso")),
+		]);
+		const upload = log.indexOf("textura t");
+		expect(log.slice(0, upload).filter((line) => line.startsWith("fim"))).toHaveLength(3);
+		expect(log.slice(0, upload).join()).not.toContain("fundo");
+		expect(log.at(-1)).toBe("ocioso");
 	});
 
 	it("uma falha rejeita quem pediu e não para a fila", async () => {

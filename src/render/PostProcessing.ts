@@ -6,7 +6,7 @@ import { Pass } from "three/addons/postprocessing/Pass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { compileMaterials } from "./gpuWarmup";
+import { compileMaterials, Priority } from "./gpuWarmup";
 
 export type PostQuality = "baixa" | "media" | "alta";
 
@@ -95,24 +95,31 @@ export default class PostProcessing {
 	 */
 	async compileOutput(): Promise<void> {
 		for (const pass of this.passes) if (pass instanceof UnrealBloomPass) pass.enabled = false;
-		await Promise.all(this.passes.filter((pass) => pass.enabled).map((pass) => this.compilePass(pass)));
+		await Promise.all(
+			this.passes.filter((pass) => pass.enabled).map((pass) => this.compilePass(pass, Priority.FIRST)),
+		);
 	}
 
 	/** Compila e liga o bloom */
 	async compileEffects(): Promise<void> {
 		for (const pass of this.passes) {
 			if (pass.enabled) continue;
-			await this.compilePass(pass);
+			await this.compilePass(pass, Priority.NORMAL);
 			pass.enabled = true;
 		}
 	}
 
-	private compilePass(pass: Pass): Promise<void> {
+	private compilePass(pass: Pass, priority: Priority): Promise<void> {
 		if (pass instanceof OutputPass) this.selectOutputShader(pass);
 		const materials = Object.values(pass)
 			.flat()
 			.filter((value): value is THREE.ShaderMaterial => value instanceof THREE.ShaderMaterial);
-		return compileMaterials(this.renderer, materials, pass === this.passes.at(-1) ? null : this.sceneTarget);
+		return compileMaterials(
+			this.renderer,
+			materials,
+			pass === this.passes.at(-1) ? null : this.sceneTarget,
+			priority,
+		);
 	}
 
 	/** O OutputPass só escolhe o tone mapping ao desenhar: aqui ele "desenha" num renderer que não faz nada */

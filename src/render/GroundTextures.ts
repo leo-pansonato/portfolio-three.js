@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { disposeImageTexture, loadImageTexture, renderToTarget } from "./imageTexture";
-import { uploadTextures } from "./gpuWarmup";
+import { createFullscreenMaterial, disposeImageTexture, drawToTarget, loadImageTexture } from "./imageTexture";
+import { compileMaterials, uploadTextures } from "./gpuWarmup";
 
 const MACRO_SIZE = 512;
 
@@ -71,8 +71,16 @@ export default class GroundTextures {
 			]);
 			return { color, surface };
 		};
-		const [road, yard] = await Promise.all([loadSet("asphalt_track"), loadSet("clean_asphalt")]);
+		const [road, yard, macro] = await Promise.all([
+			loadSet("asphalt_track"),
+			loadSet("clean_asphalt"),
+			GroundTextures.createMacro(renderer),
+		]);
+		await uploadTextures(renderer, [road.color, road.surface, yard.color, yard.surface]);
+		return new GroundTextures(road, yard, macro);
+	}
 
+	private static async createMacro(renderer: THREE.WebGLRenderer): Promise<THREE.WebGLRenderTarget> {
 		const macro = new THREE.WebGLRenderTarget(MACRO_SIZE, MACRO_SIZE, {
 			wrapS: THREE.RepeatWrapping,
 			wrapT: THREE.RepeatWrapping,
@@ -80,11 +88,11 @@ export default class GroundTextures {
 			generateMipmaps: true,
 			depthBuffer: false,
 		});
-		await Promise.all([
-			renderToTarget(renderer, macro, MACRO_SHADER),
-			uploadTextures(renderer, [road.color, road.surface, yard.color, yard.surface]),
-		]);
-		return new GroundTextures(road, yard, macro);
+		const material = createFullscreenMaterial(MACRO_SHADER);
+		await compileMaterials(renderer, [material], macro);
+		drawToTarget(renderer, macro, material);
+		material.dispose();
+		return macro;
 	}
 
 	dispose(): void {
