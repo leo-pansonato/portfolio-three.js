@@ -1,13 +1,9 @@
 import * as THREE from "three";
-
-/** Tempo máximo de envio de texturas à GPU por quadro (ms) */
-const UPLOAD_BUDGET = 4;
-
-const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+import { compileObject, uploadTextures } from "./gpuWarmup";
 
 /**
- * Deixa um modelo pronto para desenhar antes de ele entrar na cena: compila os shaders em paralelo
- * e envia as texturas aos poucos, para a troca de veículo não congelar o quadro.
+ * Deixa objetos prontos para desenhar antes de aparecerem: compila os shaders em paralelo
+ * e envia as texturas aos poucos, para a abertura e a troca de veículo não congelarem o quadro.
  */
 export default class ModelWarmup {
 	/**
@@ -28,11 +24,9 @@ export default class ModelWarmup {
 		await this.ready;
 		const textures = new Set<THREE.Texture>();
 		const compiling: Promise<unknown>[] = [];
-		const previousTarget = this.renderer.getRenderTarget();
-		this.renderer.setRenderTarget(this.target());
 		for (const object of objects) {
 			this.setupMaterials(object);
-			compiling.push(this.renderer.compileAsync(object, this.camera, this.scene));
+			compiling.push(compileObject(this.renderer, object, this.camera, this.target(), this.scene));
 			object.traverse((child) => {
 				if (!(child instanceof THREE.Mesh)) return;
 				for (const material of [child.material].flat() as THREE.Material[]) {
@@ -41,15 +35,7 @@ export default class ModelWarmup {
 				}
 			});
 		}
-		this.renderer.setRenderTarget(previousTarget);
-
-		let start = performance.now();
-		for (const texture of textures) {
-			this.renderer.initTexture(texture);
-			if (performance.now() - start < UPLOAD_BUDGET) continue;
-			await nextFrame();
-			start = performance.now();
-		}
+		await uploadTextures(this.renderer, textures);
 		await Promise.all(compiling);
 	}
 }

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { disposeImageTexture, loadImageTexture, renderToTarget } from "./imageTexture";
+import { uploadTextures } from "./gpuWarmup";
 
 const MACRO_SIZE = 512;
 
@@ -79,7 +80,10 @@ export default class GroundTextures {
 			generateMipmaps: true,
 			depthBuffer: false,
 		});
-		renderToTarget(renderer, macro, MACRO_SHADER);
+		await Promise.all([
+			renderToTarget(renderer, macro, MACRO_SHADER),
+			uploadTextures(renderer, [road.color, road.surface, yard.color, yard.surface]),
+		]);
 		return new GroundTextures(road, yard, macro);
 	}
 

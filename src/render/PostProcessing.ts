@@ -6,6 +6,7 @@ import { Pass } from "three/addons/postprocessing/Pass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { compileMaterials } from "./gpuWarmup";
 
 export type PostQuality = "baixa" | "media" | "alta";
 
@@ -86,6 +87,30 @@ export default class PostProcessing {
 	/** Alvo em que a cena é desenhada (parte da chave dos shaders) */
 	get sceneTarget(): THREE.WebGLRenderTarget {
 		return this.composer.renderTarget1;
+	}
+
+	/** Compila os shaders dos passes sem travar; o primeiro `render` depois disso não espera por eles */
+	async compile(): Promise<void> {
+		const { renderer } = this;
+		const last = this.passes.at(-1);
+		await Promise.all(
+			this.passes.map((pass) => {
+				if (pass instanceof OutputPass) this.selectOutputShader(pass);
+				const materials = Object.values(pass)
+					.flat()
+					.filter((value): value is THREE.ShaderMaterial => value instanceof THREE.ShaderMaterial);
+				return compileMaterials(renderer, materials, pass === last ? null : this.sceneTarget);
+			}),
+		);
+	}
+
+	/** O OutputPass só escolhe o tone mapping ao desenhar: aqui ele "desenha" num renderer que não faz nada */
+	private selectOutputShader(pass: OutputPass): void {
+		const { toneMapping, outputColorSpace, toneMappingExposure } = this.renderer;
+		const nothing = () => {};
+		const idle = { toneMapping, outputColorSpace, toneMappingExposure, setRenderTarget: nothing, clear: nothing };
+		const target = this.sceneTarget;
+		pass.render({ ...idle, render: nothing } as unknown as THREE.WebGLRenderer, target, target, 0, false);
 	}
 
 	private addPass(pass: Pass): void {

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { compileMaterials } from "./gpuWarmup";
 
 export interface ImageTextureOptions {
 	/** Cor em sRGB (padrão: dados lineares) */
@@ -30,13 +31,13 @@ export function disposeImageTexture(texture: THREE.Texture): void {
 	(texture.image as Partial<ImageBitmap> | null)?.close?.();
 }
 
-/** Desenha um fragment shader de tela cheia (`varying vec2 vUv`) uma vez num alvo */
-export function renderToTarget(
+/** Desenha um fragment shader de tela cheia (`varying vec2 vUv`) uma vez num alvo, sem travar enquanto ele compila */
+export async function renderToTarget(
 	renderer: THREE.WebGLRenderer,
 	target: THREE.WebGLRenderTarget,
 	fragmentShader: string,
 	uniforms: Record<string, THREE.IUniform> = {},
-): void {
+): Promise<void> {
 	const material = new THREE.ShaderMaterial({
 		uniforms,
 		vertexShader: /* glsl */ `
@@ -51,6 +52,7 @@ export function renderToTarget(
 		depthWrite: false,
 		toneMapped: false,
 	});
+	await compileMaterials(renderer, [material], target);
 	const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
 	quad.frustumCulled = false;
 	const previousTarget = renderer.getRenderTarget();
