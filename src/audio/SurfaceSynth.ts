@@ -1,0 +1,260 @@
+import { VehicleSoundParams } from "./vehicleSound";
+
+/** Amostras entre atualizações dos parâmetros (o bloco do Web Audio) */
+const BLOCK = 128;
+/** Constante de tempo dos parâmetros, que chegam por quadro (s) */
+const PARAM_TIME = 0.03;
+
+/** Nível de cada som na saída, no máximo do parâmetro */
+const LEVEL = { squeal: 0.17, scrub: 0.9, wind: 0.8, road: 1.1, impact: 0.5 };
+
+/** Frequência do canto de cada pneu com carga estática (Hz): próximas e diferentes, como um conjunto real */
+const SQUEAL_HZ = [
+	[735, 790],
+	[640, 672],
+];
+/** Quanto o canto desce com o deslize (fração) e a velocidade em que isso acontece por inteiro (m/s) */
+const SQUEAL_DROP = 0.25;
+const SQUEAL_DROP_SPEED = 18;
+
+/**
+ * Modos da carroceria numa batida: frequência (Hz), decaimento (s), nível e quanto o nível depende da força.
+ * Os graves são o baque da estrutura; os agudos, a chapa, que só aparece em batida forte.
+ */
+const BODY_MODES: readonly (readonly [number, number, number, number])[] = [
+	[62, 0.11, 0.8, 0],
+	[104, 0.09, 0.7, 0],
+	[183, 0.08, 0.75, 0.1],
+	[297, 0.07, 0.65, 0.2],
+	[463, 0.06, 0.5, 0.4],
+	[741, 0.05, 0.36, 0.7],
+	[1187, 0.04, 0.26, 1],
+	[1893, 0.03, 0.18, 1.3],
+	[2910, 0.02, 0.12, 1.6],
+];
+const IMPACT_VOICES = 3;
+
+/** Onda de aderir devagar e soltar de repente: assimétrica, rica em harmônicos (fase 0–1) */
+function stickSlipWave(phase: number): number {
+	return Math.tanh(2.4 * Math.sin(2 * Math.PI * phase) + 0.7);
+}
+/** Média da onda, descontada para não haver corrente contínua */
+const WAVE_MEAN = Array.from({ length: 256 }, (_, i) => stickSlipWave(i / 256) / 256).reduce((a, b) => a + b, 0);
+
+interface Squeal {
+	phase: number;
+	/** Variações lenta e rápida do tom e tremor do nível: ruído filtrado */
+	drift: number;
+	jitter: number;
+	flutter: number;
+}
+
+/** Filtro de estado variável (Chamberlin): saídas passa-baixa e passa-faixa */
+class StateFilter {
+	low = 0;
+	band = 0;
+	private f = 0;
+
+	constructor(private readonly damping: number) {}
+
+	tune(frequency: number, sampleRate: number): void {
+		this.f = 2 * Math.sin((Math.PI * Math.min(frequency, sampleRate / 8)) / sampleRate);
+	}
+
+	step(input: number): void {
+		this.low += this.f * this.band;
+		this.band += this.f * (input - this.low - this.damping * this.band);
+	}
+}
+
+/** Um eixo: dois pneus que cantam (aderir e soltar) e o raspar da borracha */
+class AxleVoice {
+	readonly squeals: Squeal[] = [];
+	readonly scrub = new StateFilter(1.1);
+	squealGain = 0;
+	scrubGain = 0;
+
+	constructor() {
+		for (let i = 0; i < 2; i++) this.squeals.push({ phase: i / 2, drift: 0, jitter: 0, flutter: 0 });
+	}
+}
+
+/** Batida: modos amortecidos (rotação complexa) e o amassar da lataria (ruído com envelope) */
+class ImpactVoice {
+	readonly re = new Float64Array(BODY_MODES.length);
+	readonly im = new Float64Array(BODY_MODES.length);
+	readonly cos = new Float64Array(BODY_MODES.length);
+	readonly sin = new Float64Array(BODY_MODES.length);
+	readonly crunch = new StateFilter(0.9);
+	/** Envelope do ruído, seu decaimento por amostra e o ataque restante (0–1) */
+	envelope = 0;
+	decay = 0;
+	attack = 0;
+	/** Amostras restantes; 0 = livre */
+	left = 0;
+}
+
+/**
+ * Pneus, rolamento, vento e batidas, sem Web Audio (testável em Node). Cada pneu que desliza canta por ciclos de aderir e
+ * soltar: um tom saturado cuja altura oscila e desce com o deslize, somado ao raspar da borracha. Vento e rolamento são
+ * ruído contínuo (não um laço) que clareia com a velocidade. Batidas excitam modos da carroceria. `process` não aloca.
+ */
+export default class SurfaceSynth {
+	/** Parâmetros pedidos; suavizados por bloco */
+	readonly target: VehicleSoundParams;
+	private readonly current: VehicleSoundParams;
+	private readonly axles = [new AxleVoice(), new AxleVoice()];
+	private readonly wind = new StateFilter(1.3);
+	private readonly road = new StateFilter(0.9);
+	private readonly impacts: ImpactVoice[] = [];
+	private nextImpact = 0;
+	private windGain = 0;
+	private roadGain = 0;
+	private gust = 0;
+	private seed: number;
+	private readonly step: number;
+
+	constructor(
+		private readonly sampleRate: number,
+		seed = 1,
+	) {
+		this.seed = seed;
+		this.step = 1 - Math.exp(-BLOCK / (PARAM_TIME * sampleRate));
+		this.target = { frontSlide: 0, rearSlide: 0, frontLoad: 0, rearLoad: 0, speed: 0, rolling: 0 };
+		this.current = { ...this.target };
+		for (let i = 0; i < IMPACT_VOICES; i++) this.impacts.push(new ImpactVoice());
+	}
+
+	/** Batida de intensidade 0–1 */
+	hit(intensity: number): void {
+		const { sampleRate } = this;
+		const voice = this.impacts[this.nextImpact];
+		this.nextImpact = (this.nextImpact + 1) % IMPACT_VOICES;
+		for (let m = 0; m < BODY_MODES.length; m++) {
+			const [frequency, decay, level, hardness] = BODY_MODES[m];
+			// cada batida acerta um ponto diferente: modos e níveis variam um pouco
+			const angle = (2 * Math.PI * frequency * (1 + 0.07 * this.noise())) / sampleRate;
+			const damping = Math.exp(-1 / (decay * (0.6 + 0.6 * intensity) * sampleRate));
+			voice.cos[m] = Math.cos(angle) * damping;
+			voice.sin[m] = Math.sin(angle) * damping;
+			voice.re[m] = level * intensity ** (1 + hardness) * (1 + 0.35 * this.noise());
+			voice.im[m] = 0;
+		}
+		voice.crunch.tune(900 + 3600 * intensity, sampleRate);
+		voice.envelope = 2.2 * intensity ** 1.3;
+		voice.decay = Math.exp(-1 / ((0.025 + 0.09 * intensity) * sampleRate));
+		voice.attack = 0;
+		voice.left = Math.round(1.2 * sampleRate);
+	}
+
+	/** Preenche `out` com o próximo trecho */
+	process(out: Float32Array): void {
+		for (let start = 0; start < out.length; start += BLOCK) {
+			this.processBlock(out, start, Math.min(BLOCK, out.length - start));
+		}
+	}
+
+	private processBlock(out: Float32Array, start: number, count: number): void {
+		const { current, target, sampleRate, step } = this;
+		current.frontSlide += (target.frontSlide - current.frontSlide) * step;
+		current.rearSlide += (target.rearSlide - current.rearSlide) * step;
+		current.frontLoad += (target.frontLoad - current.frontLoad) * step;
+		current.rearLoad += (target.rearLoad - current.rearLoad) * step;
+		current.speed += (target.speed - current.speed) * step;
+		current.rolling += (target.rolling - current.rolling) * step;
+
+		out.fill(0, start, start + count);
+		this.addAxle(out, start, count, 0, current.frontSlide, current.frontLoad);
+		this.addAxle(out, start, count, 1, current.rearSlide, current.rearLoad);
+
+		const { speed } = current;
+		const windTo = LEVEL.wind * Math.min(1, speed / 75) ** 2;
+		const roadTo = LEVEL.road * current.rolling * Math.min(1, speed / 60) ** 0.9;
+		this.wind.tune(180 + 16 * speed, sampleRate);
+		this.road.tune(130 + 4 * speed, sampleRate);
+		// rajadas: variação lenta do nível do vento
+		this.gust += (this.noise() - this.gust) * (1 - Math.exp((-2 * Math.PI * 0.8 * count) / sampleRate));
+		const gust = Math.max(0.4, 1 + 5 * this.gust);
+		for (let i = 0; i < count; i++) {
+			const t = (i + 1) / count;
+			this.wind.step(this.noise());
+			this.road.step(this.noise());
+			out[start + i] +=
+				this.wind.low * (this.windGain + (windTo * gust - this.windGain) * t) +
+				this.road.low * (this.roadGain + (roadTo - this.roadGain) * t);
+		}
+		this.windGain = windTo * gust;
+		this.roadGain = roadTo;
+
+		for (const voice of this.impacts) if (voice.left > 0) this.addImpact(out, start, count, voice);
+		for (let i = start; i < start + count; i++) out[i] = Math.tanh(out[i]);
+	}
+
+	/** @param slide deslize da borracha (m/s) @param load carga do eixo sobre a estática */
+	private addAxle(out: Float32Array, start: number, count: number, index: number, slide: number, load: number): void {
+		const axle = this.axles[index];
+		const { sampleRate } = this;
+		const weight = Math.sqrt(Math.min(1.6, load));
+		const bite = Math.min(1, slide / 5);
+		const squealTo = LEVEL.squeal * weight * bite * bite * (3 - 2 * bite);
+		const scrubTo = LEVEL.scrub * weight * Math.min(1, slide / 14);
+		if (squealTo + axle.squealGain + scrubTo + axle.scrubGain < 1e-5) {
+			axle.squealGain = axle.scrubGain = 0;
+			return;
+		}
+		const drop = 1 - SQUEAL_DROP * Math.min(1, slide / SQUEAL_DROP_SPEED);
+		const pitch = drop * (1.08 - 0.08 * Math.min(2, load));
+		const driftStep = 1 - Math.exp((-2 * Math.PI * 5) / sampleRate);
+		const jitterStep = 1 - Math.exp((-2 * Math.PI * 70) / sampleRate);
+		const flutterStep = 1 - Math.exp((-2 * Math.PI * 28) / sampleRate);
+		axle.scrub.tune(420 + 45 * slide, sampleRate);
+		for (let i = 0; i < count; i++) {
+			const t = (i + 1) / count;
+			let tone = 0;
+			for (let s = 0; s < 2; s++) {
+				const squeal = axle.squeals[s];
+				squeal.drift += (this.noise() - squeal.drift) * driftStep;
+				squeal.jitter += (this.noise() - squeal.jitter) * jitterStep;
+				squeal.flutter += (this.noise() - squeal.flutter) * flutterStep;
+				const frequency = SQUEAL_HZ[index][s] * pitch * (1 + 3 * squeal.drift + 0.35 * squeal.jitter);
+				squeal.phase = (squeal.phase + frequency / sampleRate) % 1;
+				tone += (stickSlipWave(squeal.phase) - WAVE_MEAN) * Math.max(0, 1 + 14 * squeal.flutter);
+			}
+			axle.scrub.step(this.noise());
+			out[start + i] +=
+				tone * (axle.squealGain + (squealTo - axle.squealGain) * t) +
+				axle.scrub.band * (axle.scrubGain + (scrubTo - axle.scrubGain) * t);
+		}
+		axle.squealGain = squealTo;
+		axle.scrubGain = scrubTo;
+	}
+
+	private addImpact(out: Float32Array, start: number, count: number, voice: ImpactVoice): void {
+		const { re, im, cos, sin } = voice;
+		const attackStep = 1 / (0.0015 * this.sampleRate);
+		for (let i = 0; i < count; i++) {
+			let body = 0;
+			for (let m = 0; m < BODY_MODES.length; m++) {
+				const x = re[m] * cos[m] - im[m] * sin[m];
+				im[m] = re[m] * sin[m] + im[m] * cos[m];
+				re[m] = x;
+				body += im[m];
+			}
+			voice.attack = Math.min(1, voice.attack + attackStep);
+			voice.envelope *= voice.decay;
+			voice.crunch.step(this.noise() * voice.envelope * voice.attack);
+			out[start + i] += LEVEL.impact * (body * voice.attack + voice.crunch.low);
+		}
+		voice.left = Math.max(0, voice.left - count);
+	}
+
+	/** Ruído branco em [−1, 1) (xorshift) */
+	private noise(): number {
+		let x = this.seed;
+		x ^= x << 13;
+		x ^= x >>> 17;
+		x ^= x << 5;
+		this.seed = x;
+		return x / 2147483648;
+	}
+}

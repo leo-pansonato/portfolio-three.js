@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import "./styles/main.css";
 
+import { CameraMode } from "./data/vehicles/types";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
 import Environment from "./components/Environment";
@@ -207,6 +208,7 @@ class Game {
 		// atualizar lógica do Jogo (componentes)
 		this.update(deltaTime);
 
+		this.audio.setInterior(this.cameraController.mode === CameraMode.FIRST_PERSON);
 		this.audio.update(deltaTime);
 
 		// atualizar UI
