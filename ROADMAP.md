@@ -308,6 +308,8 @@ flowchart LR
 
 - [ ] **P3-1 Orçamentos de desempenho:** definir hardware-alvo e metas (FPS, tempo de CPU por passo, memória, tamanho de download); medir antes de otimizar.
 - [ ] **P3-2 Assets:** compressão de texturas e geometria; limites por veículo; carregamento progressivo.
+  - [x] Modelos compilados (`tools/assets/build_models.mjs`): BMW 244 → 56 primitivas e 3,2 MB; G63 460 → 81 e 6,3 MB; limite de 110 primitivas e 8 MB por veículo em `test/render/compiled-models.test.ts`.
+  - Medição (RTX 3050 Laptop, 1080p, sem vsync, mediana por quadro): perseguição 13,2 → 3,1 ms e 3825 → 142 draw calls; G63 14,6 → 3,3 ms e 4908 → 173.
 - [ ] **P3-3 Bundle:** Rapier com `.wasm` separado; *code splitting*.
 - [ ] **P3-4 Qualidade visual em movimento:** AA temporal, *ghosting*, estabilidade de sombras.
 - [ ] **P3-5 Remover código morto** remanescente e consolidar documentação.

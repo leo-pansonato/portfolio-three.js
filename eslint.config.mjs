@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
 	{
-		ignores: ["dist/", "node_modules/", ".agents/", ".claude/", "public/", "test/baselines/"],
+		ignores: ["dist/", "node_modules/", ".agents/", ".claude/", "public/", "assets-src/", "test/baselines/"],
 	},
 	js.configs.recommended,
 	{
@@ -29,6 +29,18 @@ export default tseslint.config(
 		files: ["test/**/*.ts"],
 		rules: {
 			"@typescript-eslint/no-explicit-any": "off",
+		},
+	},
+	{
+		files: ["tools/**/*.mjs"],
+		languageOptions: {
+			globals: {
+				console: "readonly",
+				process: "readonly",
+				URL: "readonly",
+				SharedArrayBuffer: "readonly",
+				Atomics: "readonly",
+			},
 		},
 	},
 	{

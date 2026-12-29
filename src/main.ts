@@ -86,7 +86,7 @@ class Game {
 		const postSettings = readPostSettings(window.location.search);
 		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled });
 		this.renderer.shadowMap.enabled = true;
-		this.renderer.shadowMap.type = THREE.VSMShadowMap;
+		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 		this.renderer.setClearColor(0xa8a8f8, 1);
 		this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 		this.renderer.toneMapping = RENDER_CONFIG.toneMapping;
