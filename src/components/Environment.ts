@@ -17,7 +17,7 @@ export default class Environment extends GameComponent {
 	private physicsWorld: PhysicsWorld;
 	private bodies: PhysicsBody[] = [];
 	private readonly ground = new Ground();
-	private obstacles: THREE.Object3D[] = [];
+	private obstacles: THREE.Mesh[] = [];
 	private sky: Sky | null = null;
 	private environmentMap: THREE.WebGLRenderTarget | null = null;
 	private disposed = false;
@@ -36,6 +36,11 @@ export default class Environment extends GameComponent {
 		this.createPlane();
 		this.createObstacles();
 		this.ready = this.load();
+	}
+
+	/** Caixas do cenário */
+	get boxes(): readonly THREE.Mesh[] {
+		return this.obstacles;
 	}
 
 	createPlane(): void {

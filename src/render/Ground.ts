@@ -2,7 +2,7 @@ import * as THREE from "three";
 import GroundTextures from "./GroundTextures";
 
 /** Medidas do piso (m) */
-const GROUND = {
+export const GROUND = {
 	size: 2000,
 	/**
 	 * Lado de cada quadrado da malha. A profundidade de triângulos quilométricos erra mais que os 6 mm entre o
@@ -23,6 +23,14 @@ const GROUND = {
 
 const float = (value: number) => value.toFixed(4);
 
+export const PAINT_BAND = /* glsl */ `
+	/** Cobertura (0–1) de uma faixa de meia-largura \`half_\` com borda filtrada pelo tamanho do pixel */
+	float band(float distance_, float half_, float pixel) {
+		float width = max(pixel, 0.004);
+		return clamp((half_ - abs(distance_)) / width + 0.5, 0.0, 1.0) * min(1.0, 2.0 * half_ / width);
+	}
+`;
+
 const PARS = /* glsl */ `
 	varying vec3 vGroundPosition;
 	uniform sampler2D roadColor;
@@ -40,11 +48,7 @@ const PARS = /* glsl */ `
 		float roughness;
 	};
 
-	/** Cobertura (0–1) de uma faixa de meia-largura \`half_\` com borda filtrada pelo tamanho do pixel */
-	float band(float distance_, float half_, float pixel) {
-		float width = max(pixel, 0.004);
-		return clamp((half_ - abs(distance_)) / width + 0.5, 0.0, 1.0) * min(1.0, 2.0 * half_ / width);
-	}
+	${PAINT_BAND}
 
 	const mat2 TILE_TURN = mat2(0.36, -0.93, 0.93, 0.36);
 

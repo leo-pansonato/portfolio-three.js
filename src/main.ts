@@ -16,7 +16,13 @@ import { PhysicsWorld } from "./physics/PhysicsWorld";
 import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
 import AdaptiveResolution from "./render/AdaptiveResolution";
+import LoadProgress from "./loaders/LoadProgress";
+import { compileMaterials } from "./render/gpuWarmup";
+import { NIGHT_LAYER } from "./render/layers";
+import LightCar from "./render/LightCar";
 import ModelWarmup from "./render/ModelWarmup";
+import NightStage from "./render/NightStage";
+import LoadingRing from "./ui/LoadingRing";
 import PostProcessing, { readPostSettings } from "./render/PostProcessing";
 
 /** Configuração do pipeline de cor. A exposição pode ser sobrescrita com `?exposure=<n>` na URL. */
@@ -48,8 +54,14 @@ class Game {
 	public postProcessing: PostProcessing | null = null;
 	/** null com `?adaptive=0` */
 	private adaptiveResolution: AdaptiveResolution | null = null;
-	/** O cenário só é desenhado depois de pronto: antes disso, cada shader novo travaria o quadro */
-	private worldReady = false;
+	/**
+	 * O que `render` desenha. Cada etapa só começa com os shaders dela prontos: madrugada (abertura, já dirigível)
+	 * e, depois de carregado, o cenário.
+	 */
+	private stage: "nada" | "madrugada" | "cenario" = "nada";
+	private night: NightStage | null = null;
+	private readonly progress = new LoadProgress();
+	private readonly loadingRing = new LoadingRing();
 
 	public ui!: UIManager;
 	public inputManager!: InputManager;
@@ -120,12 +132,23 @@ class Game {
 		const warmup = new ModelWarmup(
 			this.renderer,
 			this.scene,
-			this.camera,
 			this.environment.ready,
 			(object) => this.lightingManager.setupCSMMaterials(object),
 			() => this.postProcessing?.sceneTarget ?? null,
 		);
-		this.player = new Player(this.scene, this.inputManager.frame, this.physicsManager, warmup);
+		const lightCar = new LightCar();
+		this.night = new NightStage(this.scene, lightCar.edgeMaterial);
+		for (const box of this.environment.boxes) this.night.outline(box);
+		const worldReady = this.prepareNight(lightCar).then(() => this.prepareWorld(warmup));
+		const preparation = {
+			// o cenário tem prioridade na fila de compilação: o carro de luz continua nele até o modelo ficar pronto
+			prepare: async (objects: THREE.Object3D[]) => {
+				await worldReady;
+				await warmup.prepare(objects);
+				performance.mark("carro-pronto");
+			},
+		};
+		this.player = new Player(this.scene, this.inputManager.frame, this.physicsManager, preparation, lightCar);
 		this.cameraController = new CameraController(
 			this.camera,
 			this.player,
@@ -139,8 +162,6 @@ class Game {
 
 		// Configurar materiais existentes para usar CSM
 		this.lightingManager.setupCSMMaterials();
-
-		void this.prepareWorld(warmup);
 
 		// Adicionar componentes à lista de componentes para update automático
 		this.components = [
@@ -160,9 +181,24 @@ class Game {
 		this.gameLoopBound(performance.now());
 	}
 
+	private async prepareNight(lightCar: LightCar): Promise<void> {
+		const materials = [...this.night!.materials, ...lightCar.materials];
+		await Promise.all([
+			compileMaterials(this.renderer, materials, this.postProcessing?.sceneTarget ?? null),
+			this.postProcessing?.compileOutput(),
+		]);
+		this.camera.layers.set(NIGHT_LAYER);
+		this.stage = "madrugada";
+		performance.mark("madrugada-pronta");
+	}
+
 	private async prepareWorld(warmup: ModelWarmup): Promise<void> {
-		await Promise.all([this.postProcessing?.compile(), warmup.prepare([this.scene])]);
-		this.worldReady = true;
+		await Promise.all([this.postProcessing?.compileEffects(), warmup.prepare([this.scene])]);
+		this.progress.complete();
+		this.camera.layers.set(0);
+		this.stage = "cenario";
+		this.night?.dispose();
+		this.night = null;
 		performance.mark("cenario-pronto");
 	}
 
@@ -234,10 +270,17 @@ class Game {
 				component.update(deltaTime);
 			}
 		});
+		this.progress.update(deltaTime);
+		this.loadingRing.update(this.progress.value);
+		this.night?.update(
+			this.progress.value,
+			this.player.chassisPose,
+			this.player.getDefinition().physics.size.x / 2,
+		);
 	}
 
 	render(): void {
-		if (!this.worldReady) this.renderer.clear();
+		if (this.stage === "nada") this.renderer.clear();
 		else if (this.postProcessing) this.postProcessing.render();
 		else this.renderer.render(this.scene, this.camera);
 	}

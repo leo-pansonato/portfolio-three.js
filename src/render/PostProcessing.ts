@@ -89,19 +89,30 @@ export default class PostProcessing {
 		return this.composer.renderTarget1;
 	}
 
-	/** Compila os shaders dos passes sem travar; o primeiro `render` depois disso não espera por eles */
-	async compile(): Promise<void> {
-		const { renderer } = this;
-		const last = this.passes.at(-1);
-		await Promise.all(
-			this.passes.map((pass) => {
-				if (pass instanceof OutputPass) this.selectOutputShader(pass);
-				const materials = Object.values(pass)
-					.flat()
-					.filter((value): value is THREE.ShaderMaterial => value instanceof THREE.ShaderMaterial);
-				return compileMaterials(renderer, materials, pass === last ? null : this.sceneTarget);
-			}),
-		);
+	/**
+	 * Compila os shaders dos passes, primeiro os que põem a imagem na tela: resolve quando `render` já pode ser
+	 * chamado sem travar. O bloom fica de fora até `compileEffects`.
+	 */
+	async compileOutput(): Promise<void> {
+		for (const pass of this.passes) if (pass instanceof UnrealBloomPass) pass.enabled = false;
+		await Promise.all(this.passes.filter((pass) => pass.enabled).map((pass) => this.compilePass(pass)));
+	}
+
+	/** Compila e liga o bloom */
+	async compileEffects(): Promise<void> {
+		for (const pass of this.passes) {
+			if (pass.enabled) continue;
+			await this.compilePass(pass);
+			pass.enabled = true;
+		}
+	}
+
+	private compilePass(pass: Pass): Promise<void> {
+		if (pass instanceof OutputPass) this.selectOutputShader(pass);
+		const materials = Object.values(pass)
+			.flat()
+			.filter((value): value is THREE.ShaderMaterial => value instanceof THREE.ShaderMaterial);
+		return compileMaterials(this.renderer, materials, pass === this.passes.at(-1) ? null : this.sceneTarget);
 	}
 
 	/** O OutputPass só escolhe o tone mapping ao desenhar: aqui ele "desenha" num renderer que não faz nada */

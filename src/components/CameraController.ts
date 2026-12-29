@@ -19,7 +19,7 @@ export default class CameraController extends GameComponent {
 	private readonly look: Readonly<LookInput>;
 	private readonly physicsWorld: PhysicsWorld | null;
 
-	private currentMode: CameraMode = CameraMode.FIRST_PERSON;
+	private currentMode: CameraMode = CameraMode.THIRD_PERSON;
 	private readonly availableModes: CameraMode[] = [CameraMode.THIRD_PERSON, CameraMode.HOOD, CameraMode.FIRST_PERSON];
 
 	/** Olhar do jogador relativo ao veículo (rad): + direita, + cima */

@@ -4,7 +4,7 @@ import { PhysicsWorld } from "../physics/PhysicsWorld";
 import VehicleManager from "../managers/VehicleManager";
 import { tireSlideSpeed } from "../vehicle/tireSlide";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
-import ModelWarmup from "./ModelWarmup";
+import LightCar from "./LightCar";
 import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
 import VehicleDetails from "./VehicleDetails";
@@ -30,6 +30,16 @@ interface WheelPose {
 	suspensionLength: number;
 }
 
+export interface Pose {
+	readonly position: Readonly<THREE.Vector3>;
+	readonly quaternion: Readonly<THREE.Quaternion>;
+}
+
+/** Deixa os modelos prontos para desenhar; o veículo só troca de aparência quando isto termina */
+export interface ModelPreparation {
+	prepare(objects: THREE.Object3D[]): Promise<void>;
+}
+
 /**
  * Meshes de chassi e rodas de um veículo: placeholder, carregamento do modelo,
  * pose interpolada por quadro e liberação na GPU. Só lê a física.
@@ -51,6 +61,8 @@ export default class VehicleView {
 	private readonly smokeDebt = new Float32Array(VehicleView.WHEEL_COUNT);
 	private definition!: VehicleDefinition;
 	private physics!: VehiclePhysics;
+	/** O modelo completo do veículo atual está na cena */
+	private complete = false;
 	private loadRequestId = 0;
 	private retiredObjects: THREE.Object3D[] = [];
 
@@ -62,18 +74,21 @@ export default class VehicleView {
 	/** Pose do chassi interpolada entre os dois últimos passos */
 	private renderPosition = new THREE.Vector3();
 	private renderQuaternion = new THREE.Quaternion();
+	/** Pose do chassi no quadro (+X à frente), sem os ajustes do modelo */
+	readonly chassisPose: Pose = { position: this.renderPosition, quaternion: this.renderQuaternion };
 
 	constructor(
 		private readonly scene: THREE.Scene,
 		private readonly physicsWorld: PhysicsWorld,
 		private readonly vehicleManager: VehicleManager = new VehicleManager(),
-		private readonly warmup: ModelWarmup | null = null,
+		private readonly preparation: ModelPreparation | null = null,
+		private readonly lightCar: LightCar | null = null,
 	) {
 		scene.add(this.marks.mesh, this.smoke.mesh);
 	}
 
 	/**
-	 * Tira as meshes atuais da cena (liberadas no próximo `load`) e cria placeholders (chassi fora da cena, rodas na cena) para o veículo
+	 * Tira as meshes atuais da cena (liberadas no próximo `load`) e põe objetos vazios no lugar até o carregamento
 	 */
 	setVehicle(definition: VehicleDefinition, physics: VehiclePhysics): void {
 		if (this.mesh) this.retireObjects([this.mesh, ...this.wheelMeshes]);
@@ -91,25 +106,9 @@ export default class VehicleView {
 			suspensionLength: definition.physics.suspensionRestLength,
 		}));
 
-		const chassisSize = definition.physics.size;
-		const chassisGeometry = new THREE.BoxGeometry(chassisSize.x, chassisSize.y, chassisSize.z);
-		const chassisMaterial = new THREE.MeshStandardMaterial({ color: 0x1c1d1f });
-		this.mesh = new THREE.Mesh(chassisGeometry, chassisMaterial);
-		this.mesh.castShadow = true;
+		this.mesh = new THREE.Object3D();
 		this.placeholderMesh = this.mesh;
-
-		this.wheelMeshes = [];
-		const wheelRadius = definition.physics.wheelRadius;
-		const wheelGeometry = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.3, 32);
-		wheelGeometry.rotateX(Math.PI / 2);
-		const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
-
-		for (let i = 0; i < VehicleView.WHEEL_COUNT; i++) {
-			const wheelMesh = new THREE.Mesh(wheelGeometry, wheelMaterial);
-			wheelMesh.castShadow = true;
-			this.scene.add(wheelMesh);
-			this.wheelMeshes.push(wheelMesh);
-		}
+		this.wheelMeshes = Array.from({ length: VehicleView.WHEEL_COUNT }, () => new THREE.Object3D());
 
 		// o PhysicsWorld sincroniza o placeholder com o chassi
 		this.physicsWorld.addEntity(physics.chassisBody, this.mesh);
@@ -124,34 +123,41 @@ export default class VehicleView {
 		const definition = this.definition;
 		try {
 			const requestId = ++this.loadRequestId;
+			this.complete = false;
+			void this.showLightCar(requestId);
 			const loading = this.vehicleManager.loadVehicle(definition, VehicleView.WHEEL_COUNT);
 			this.releaseObjects(this.retiredObjects);
 			this.retiredObjects = [];
 			const vehicleModels = await loading;
 			// as luzes trocam materiais: antes de compilar os shaders
 			const details = new VehicleDetails(vehicleModels.body, definition.body.gauges);
-			await this.warmup?.prepare([vehicleModels.body, ...vehicleModels.wheels]);
+			await this.preparation?.prepare([vehicleModels.body, ...vehicleModels.wheels]);
 
 			if (requestId !== this.loadRequestId) {
 				this.releaseObjects([vehicleModels.body, ...vehicleModels.wheels]);
 				return;
 			}
 
-			this.releaseObjects([this.mesh, ...this.wheelMeshes]);
-
-			if (vehicleModels.body) {
-				this.mesh = vehicleModels.body;
-				this.scene.add(this.mesh);
-				this.details = details;
-			}
-
-			if (vehicleModels.wheels) {
-				this.wheelMeshes = vehicleModels.wheels;
-				for (const wheel of this.wheelMeshes) this.scene.add(wheel);
-			}
+			this.showModels(vehicleModels.body, vehicleModels.wheels);
+			this.details = details;
+			this.complete = true;
 		} catch (error) {
 			console.error(`Erro ao carregar veículo ${definition.body.modelPath}:`, error);
 		}
+	}
+
+	/** Põe o carro de luz no lugar do modelo que ainda está carregando */
+	private async showLightCar(requestId: number): Promise<void> {
+		const models = await this.lightCar?.load(this.definition);
+		if (!models || requestId !== this.loadRequestId || this.complete) return;
+		this.showModels(models.body, models.wheels);
+	}
+
+	private showModels(body: THREE.Object3D, wheels: THREE.Object3D[]): void {
+		this.releaseObjects([this.mesh, ...this.wheelMeshes]);
+		this.mesh = body;
+		this.wheelMeshes = wheels;
+		this.scene.add(body, ...wheels);
 	}
 
 	/** Aplica a pose interpolada e a telemetria da física às meshes (por quadro; `deltaTime` em s) */
@@ -302,12 +308,13 @@ export default class VehicleView {
 	private retireObjects(objects: THREE.Object3D[]): void {
 		for (const object of objects) {
 			object.removeFromParent();
-			this.retiredObjects.push(object);
+			if (!LightCar.owns(object)) this.retiredObjects.push(object);
 		}
 	}
 
 	/** Remove objetos da cena e libera geometrias, materiais e texturas que não pertencem ao cache de modelos */
 	private releaseObjects(objects: THREE.Object3D[]): void {
-		this.vehicleManager.releaseObjects(objects);
+		for (const object of objects) object.removeFromParent();
+		this.vehicleManager.releaseObjects(objects.filter((object) => !LightCar.owns(object)));
 	}
 }

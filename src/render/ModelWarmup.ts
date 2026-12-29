@@ -6,6 +6,9 @@ import { compileObject, uploadTextures } from "./gpuWarmup";
  * e envia as texturas aos poucos, para a abertura e a troca de veículo não congelarem o quadro.
  */
 export default class ModelWarmup {
+	/** Na camada do cenário: a câmera do jogo pode estar na da madrugada, e sem ver as luzes o shader seria outro */
+	private readonly camera = new THREE.PerspectiveCamera();
+
 	/**
 	 * @param ready iluminação definitiva da cena: ela muda os shaders, e compilar antes seria trabalho perdido
 	 * @param setupMaterials configura os materiais como a cena fará (sombras), senão o shader compilado seria outro
@@ -14,7 +17,6 @@ export default class ModelWarmup {
 	constructor(
 		private readonly renderer: THREE.WebGLRenderer,
 		private readonly scene: THREE.Scene,
-		private readonly camera: THREE.Camera,
 		private readonly ready: Promise<unknown>,
 		private readonly setupMaterials: (object: THREE.Object3D) => void,
 		private readonly target: () => THREE.WebGLRenderTarget | null,
