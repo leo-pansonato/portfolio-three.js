@@ -108,6 +108,7 @@ class Game {
 			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, postSettings.quality);
 		}
 		this.player = new Player(this.scene, this.inputManager.frame, this.physicsManager);
+		this.environment.setVehicle(this.player);
 		this.cameraController = new CameraController(
 			this.camera,
 			this.player,
@@ -124,9 +125,10 @@ class Game {
 
 		// Adicionar componentes à lista de componentes para update automático
 		this.components = [
-			this.environment,
 			this.lightingManager,
 			this.player,
+			// depois do jogador: usa a pose do veículo deste quadro
+			this.environment,
 			this.cameraController,
 			this.performanceManager,
 		];

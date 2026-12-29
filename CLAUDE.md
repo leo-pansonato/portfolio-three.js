@@ -32,6 +32,7 @@ npm test              # Vitest em Node: cenários de referência da física (tes
 python tools/audio/build_engine_bank.py tools/audio/bmw_s55.json <pasta das gravações> public/audio/engines  # banco do motor
 cd tools/assets && npm install && node build_models.mjs [modelo]  # compila assets-src/models em public/assets/models
 node build_sky.mjs ../../assets-src/sky/dawn_4k.hdr ../../public/textures/sky  # céu HDR em base + ganho (dentro de tools/assets)
+node build_ground.mjs  # asfaltos fotografados em public/textures/ground (dentro de tools/assets)
 ```
 
 `UPDATE_BASELINE=1 npm test` regrava `test/baselines/*.json`. Só faça isso quando a mudança de comportamento for intencional, e diga no commit quais números mudaram e por quê. CI (`.github/workflows/ci.yml`) roda typecheck, lint, verificação de formatação, testes e build em push na `master` e em PRs. Configuração em `eslint.config.mjs` e `.prettierrc.json`; `no-explicit-any` é aviso em `src/` e livre em `test/`.
@@ -62,7 +63,7 @@ node build_sky.mjs ../../assets-src/sky/dawn_4k.hdr ../../public/textures/sky  #
 
 - Criar arquivo: só quando a responsabilidade não cabe em um existente sem misturar domínios. Código novo segue a organização por domínio de ARCHITECTURE §5 (`src/physics`, `src/vehicle`, …); não crie novos `*Manager` genéricos.
 - Remover arquivo ou código: só se `grep` confirmar ausência de uso e o item estiver no escopo da tarefa (ex.: `Material.ts` está listado como morto, mas a remoção é P3-5).
-- Assets: carregados por URL em runtime (glTF, HDR) ficam em `public/`; os originais dos modelos e do céu ficam em `assets-src/` e só entram no jogo compilados; CSS e imagens importados pelo código ficam em `src/`. Não adicione modelos/texturas sem uso no código. Assets entram no histórico do Git para sempre.
+- Assets: carregados por URL em runtime (glTF, HDR) ficam em `public/`; os originais dos modelos, do céu e do piso ficam em `assets-src/` e só entram no jogo compilados; CSS e imagens importados pelo código ficam em `src/`. Não adicione modelos/texturas sem uso no código. Assets entram no histórico do Git para sempre.
 - Nunca commite `dist/` nem `node_modules/`.
 
 ## Antes de modificar um subsistema
