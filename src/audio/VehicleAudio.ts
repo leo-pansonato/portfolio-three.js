@@ -18,12 +18,6 @@ const RAMP_TIME = 0.03;
 const MASTER_GAIN = 0.5;
 /** Nível do motor por amostras (o banco guarda a dinâmica da gravação: lenta baixa, carga alta) */
 const SAMPLED_ENGINE_GAIN = 1;
-/**
- * Constantes de tempo do motor por amostras (s): o tom segue a rotação quase na hora; os ganhos das camadas
- * (crossfade por rpm e carga) andam mais devagar, para a troca de camada e o tirar o pé não serem degraus
- */
-const ENGINE_RATE_TIME = 0.02;
-const ENGINE_GAIN_TIME = 0.06;
 
 /**
  * Áudio do veículo em Web Audio: motor só por amostras (SampledEngine, banco em `sound.engineBank`: partida, camadas
@@ -84,7 +78,7 @@ export default class VehicleAudio {
 		if (sampled.select(definition.sound.engineBank)) this.engineEvents.reset(telemetry.gear);
 		const rpm = telemetry.engineRpm;
 		const load = telemetry.engineLoad;
-		sampled.update(rpm, load, SAMPLED_ENGINE_GAIN, ENGINE_RATE_TIME, ENGINE_GAIN_TIME);
+		sampled.update(rpm, load, SAMPLED_ENGINE_GAIN);
 		const event = this.engineEvents.update(deltaTime, telemetry.gear, rpm, load);
 		if (event) sampled.play(event, rpm);
 		this.tireGain.gain.setTargetAtTime(params.tireGain * 0.5, now, RAMP_TIME);
