@@ -30,16 +30,19 @@ function createTarget(): THREE.WebGLRenderTarget {
 }
 
 describe("gpuWarmup", () => {
-	it("compila um shader por vez, no alvo pedido, e envia texturas só com a fila vazia", async () => {
+	it("compila até três shaders por vez, no alvo pedido, e envia texturas só com a fila vazia", async () => {
 		const { log, renderer } = createRenderer();
 		const texture = new THREE.Texture();
 		texture.name = "t";
 		await Promise.all([
-			compileMaterials(renderer, [material("a"), material("b")], createTarget()),
+			compileMaterials(renderer, ["a", "b", "c", "d"].map(material), createTarget()),
 			uploadTextures(renderer, [texture]),
 		]);
 
-		expect(log).toEqual(["início a em alvo", "fim a", "início b em alvo", "fim b", "textura t"]);
+		expect(log.slice(0, 3)).toEqual(["início a em alvo", "início b em alvo", "início c em alvo"]);
+		expect(log.indexOf("início d em alvo")).toBeGreaterThan(log.indexOf("fim a"));
+		expect(log.indexOf("fim d")).toBeGreaterThan(0);
+		expect(log.at(-1)).toBe("textura t");
 		expect(renderer.getRenderTarget()).toBeNull();
 	});
 

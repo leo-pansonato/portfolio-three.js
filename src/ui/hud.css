@@ -247,11 +247,9 @@
 @keyframes hud-enter {
 	from {
 		opacity: 0;
-		transform: translate(calc(var(--hud-u) * 24), calc(var(--hud-u) * 16)) scale(0.94);
 	}
 	to {
 		opacity: 1;
-		transform: none;
 	}
 }
 

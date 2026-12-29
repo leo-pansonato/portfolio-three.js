@@ -5,8 +5,8 @@ import { InputFrame } from "../input/InputFrame";
 import { Replay, ReplayInitialState } from "../replay/Replay";
 import ReplayPlayback from "../replay/ReplayPlayback";
 import ReplayRecorder from "../replay/ReplayRecorder";
-import ModelWarmup from "../render/ModelWarmup";
-import VehicleView from "../render/VehicleView";
+import LightCar from "../render/LightCar";
+import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
 import VehicleControl from "../vehicle/VehicleControl";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../vehicle/VehicleState";
@@ -40,12 +40,13 @@ export default class Player extends Entity {
 		scene: THREE.Scene,
 		input: Readonly<InputFrame>,
 		physicsManager: PhysicsWorld,
-		warmup: ModelWarmup | null = null,
+		preparation: ModelPreparation | null = null,
+		lightCar: LightCar | null = null,
 	) {
 		super(scene);
 		this.input = input;
 		this.physicsManager = physicsManager;
-		this.view = new VehicleView(scene, physicsManager, undefined, warmup);
+		this.view = new VehicleView(scene, physicsManager, undefined, preparation, lightCar);
 
 		this.currentVehicleId = "bmw_f82"; // bmw_f82 / mercedes_g63
 		this.initVehicle();
@@ -113,6 +114,7 @@ export default class Player extends Entity {
 	 */
 	update(deltaTime: number): void {
 		this.view.update(deltaTime);
+		this.mesh = this.view.mesh;
 	}
 
 	/**
@@ -216,6 +218,11 @@ export default class Player extends Entity {
 
 	override getPosition(): THREE.Vector3 {
 		return this.mesh.position;
+	}
+
+	/** Pose do chassi no quadro (+X à frente) */
+	get chassisPose(): Pose {
+		return this.view.chassisPose;
 	}
 
 	/** Definição (imutável) do veículo atual */

@@ -7,7 +7,8 @@
  * 2. Descarta atributos sem uso (UVs extras, tangentes sem normal map, cores todas brancas) e primitivas invisíveis.
  * 3. Assa oclusão ambiente por vértice (`_AO`, 0–1) por raios contra a geometria opaca; vidros não ocluem.
  * 4. Gera `shadow_proxy`: a silhueta opaca simplificada, só posição, única malha a projetar sombra.
- * 5. Texturas em WebP sem perda com lado máximo de 1024 px; geometria quantizada e comprimida (EXT_meshopt_compression).
+ * 5. Gera `<modelo>.light.glb`, o carro de luz da abertura: vincos e bordas reais como linhas e um casco opaco simples.
+ * 6. Texturas em WebP sem perda com lado máximo de 1024 px; geometria quantizada e comprimida (EXT_meshopt_compression).
  *
  * Uso: cd tools/assets && npm install && node build_models.mjs [modelo...]
  */
@@ -289,6 +290,119 @@ function shadowProxy(groups, triangles, maxError = SHADOW_ERROR) {
 	return { position, index: simplified };
 }
 
+/** Vinco: ângulo mínimo entre faces (graus); oclusão mínima dos vértices (descarta o interior) */
+const EDGE = { angle: 32, minAo: 0.3 };
+
+/** Vincos e bordas da geometria visível por fora, dos contornos maiores para os menores até `budget` segmentos */
+function featureEdges(groups, budget, minSize) {
+	const ids = new Map();
+	const positions = [];
+	const open = [];
+	const edges = new Map();
+	const a = new THREE.Vector3();
+	const b = new THREE.Vector3();
+	const c = new THREE.Vector3();
+	for (const { worldData, ao } of groups) {
+		const local = Array.from({ length: worldData.count }, (_, i) => {
+			const p = worldData.position.subarray(i * 3, i * 3 + 3);
+			const key = Array.from(p, (x) => Math.round(x * 1000)).join();
+			if (!ids.has(key)) {
+				ids.set(key, positions.length / 3);
+				positions.push(...p);
+				open.push(0);
+			}
+			const id = ids.get(key);
+			open[id] = Math.max(open[id], ao[i]);
+			return id;
+		});
+		for (let t = 0; t < worldData.index.length; t += 3) {
+			const face = [0, 1, 2].map((k) => local[worldData.index[t + k]]);
+			if (new Set(face).size < 3) continue;
+			[a, b, c].forEach((v, k) => v.fromArray(positions, face[k] * 3));
+			const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+			for (let k = 0; k < 3; k++) {
+				const [i, j] = [face[k], face[(k + 1) % 3]].sort((x, y) => x - y);
+				const key = i * 4194304 + j;
+				if (!edges.has(key)) edges.set(key, { i, j, normals: [] });
+				edges.get(key).normals.push(normal);
+			}
+		}
+	}
+	const limit = Math.cos((EDGE.angle * Math.PI) / 180);
+	const kept = [...edges.values()].filter(
+		({ i, j, normals }) =>
+			Math.min(open[i], open[j]) > EDGE.minAo &&
+			(normals.length === 1 || normals.some((n) => Math.abs(n.dot(normals[0])) < limit)),
+	);
+
+	// contornos: segmentos ligados entre si, medidos pela diagonal da caixa que os contém
+	const parent = positions.map((_, i) => i);
+	const root = (i) => {
+		while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+		return i;
+	};
+	for (const { i, j } of kept) parent[root(i)] = root(j);
+	const contours = new Map();
+	for (const edge of kept) {
+		const key = root(edge.i);
+		if (!contours.has(key)) contours.set(key, { box: new THREE.Box3(), edges: [] });
+		const contour = contours.get(key);
+		contour.edges.push(edge);
+		contour.box.expandByPoint(a.fromArray(positions, edge.i * 3)).expandByPoint(b.fromArray(positions, edge.j * 3));
+	}
+	const size = ({ box }) => box.min.distanceTo(box.max);
+	const chosen = [];
+	for (const contour of [...contours.values()].sort((x, y) => size(y) - size(x))) {
+		if (size(contour) < minSize) break;
+		if (chosen.length + contour.edges.length <= budget) chosen.push(...contour.edges);
+	}
+	const used = new Map();
+	const position = [];
+	const index = [];
+	for (const { i, j } of chosen)
+		for (const id of [i, j]) {
+			if (!used.has(id)) {
+				used.set(id, position.length / 3);
+				position.push(...positions.slice(id * 3, id * 3 + 3));
+			}
+			index.push(used.get(id));
+		}
+	return { position: new Float32Array(position), index: new Uint32Array(index) };
+}
+
+/** Carro de luz da abertura: linhas dos vincos e um casco opaco (vidros incluídos) que esconde as de trás */
+async function writeLightModel(groups, config, output) {
+	const { edges: budget, minEdge, triangles, error } = config.light;
+	const doc = new Document();
+	const buffer = doc.createBuffer();
+	const scene = doc.createScene();
+	doc.getRoot().setDefaultScene(scene);
+	const add = (name, { position, index }, mode) => {
+		const accessor = (array, type) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
+		const primitive = doc
+			.createPrimitive()
+			.setMode(mode)
+			.setMaterial(doc.createMaterial(name))
+			.setIndices(accessor(index, "SCALAR"))
+			.setAttribute("POSITION", accessor(position, "VEC3"));
+		scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(primitive)));
+	};
+	const edges = featureEdges(groups, budget, minEdge);
+	add("light_edges", edges, 1);
+	const shell = shadowProxy(
+		groups.map((g) => ({ ...g, occluder: true })),
+		triangles,
+		error,
+	);
+	add("light_shell", shell, 4);
+	await doc.transform(prune({ keepAttributes: true }), quantize({ quantizePosition: 14 }));
+	doc.createExtension(EXTMeshoptCompression)
+		.setRequired(true)
+		.setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+	await io.write(output, doc);
+	console.log(`  luz: ${edges.index.length / 2} segmentos, ${(statSync(output).size / 1e3).toFixed(0)} kB`);
+}
+
 async function build(name, config) {
 	const started = Date.now();
 	const source = await io.read(path.join(ROOT, config.source));
@@ -425,6 +539,8 @@ async function build(name, config) {
 		.setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 	const output = path.join(ROOT, config.output);
 	await io.write(output, doc);
+
+	await writeLightModel(list, config, output.replace(/\.glb$/, ".light.glb"));
 
 	const triangles = list.reduce((n, g) => n + g.data.index.length / 3, 0);
 	console.log(

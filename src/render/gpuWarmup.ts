@@ -4,10 +4,14 @@ import * as THREE from "three";
 const UPLOAD_BUDGET = 4;
 
 /**
- * Fila única de compilação. Um shader por vez: em lote, mesmo em paralelo, eles congelam o processo gráfico do
- * navegador por ~0,5 s e o cenário fica pronto depois (medido: 4,7 s contra 3,5 s).
+ * Shaders compilando ao mesmo tempo. Medido na RTX 3050, sem cache: com 1 o carro fica pronto 2,5 s depois; com 6,
+ * o processo gráfico do navegador congela por ~0,6 s.
  */
-let queue: Promise<unknown> = Promise.resolve();
+const MAX_COMPILING = 3;
+
+/** Vagas de compilação: cada uma é o fim do último shader que entrou nela */
+const slots: Promise<unknown>[] = Array.from({ length: MAX_COMPILING }, () => Promise.resolve());
+let nextSlot = 0;
 
 const yieldToFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -55,10 +59,11 @@ function compileMesh(
 	target: THREE.WebGLRenderTarget | null,
 	scene: THREE.Scene | null = null,
 ): Promise<unknown> {
-	const compilation = queue.then(() =>
+	const slot = nextSlot++ % slots.length;
+	const compilation = slots[slot].then(() =>
 		withTarget(renderer, target, () => renderer.compileAsync(mesh, camera, scene)),
 	);
-	queue = compilation.catch(() => {});
+	slots[slot] = compilation.catch(() => {});
 	return compilation;
 }
 
@@ -80,7 +85,7 @@ export function withTarget<T>(
 /** Envia texturas à GPU aos poucos, para não congelar o quadro */
 export async function uploadTextures(renderer: THREE.WebGLRenderer, textures: Iterable<THREE.Texture>): Promise<void> {
 	// com a fila da GPU cheia, o envio prenderia a thread até ela esvaziar
-	await queue;
+	await Promise.all(slots);
 	let start = performance.now();
 	for (const texture of textures) {
 		renderer.initTexture(texture);

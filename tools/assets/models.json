@@ -10,6 +10,7 @@
 			"^ARm4_fender_trim_R$"
 		],
 		"shadowTriangles": 14000,
+		"light": { "edges": 14000, "minEdge": 0.12, "triangles": 6000, "error": 0.01 },
 		"parts": {
 			"steering": ["ARm4_steer_stick_msport", "ARm4_steer_carbon"],
 			"needle_speedo": ["ARm4_needle_speedo"],
@@ -29,6 +30,7 @@
 		"groundY": -0.15,
 		"skip": ["_doorpanel_rocket$", "_signal_[LR]$", "_fender_[LR]$", "_upfit$", "_heavy$"],
 		"shadowTriangles": 14000,
+		"light": { "edges": 14000, "minEdge": 0.12, "triangles": 6000, "error": 0.01 },
 		"parts": {
 			"steering": ["G-class_steeringwheel_AMG"],
 			"needle_speedo": ["G-class_needle_speedo"],
@@ -45,6 +47,7 @@
 		"source": "assets-src/models/wheel/scene.gltf",
 		"output": "public/assets/models/wheel.glb",
 		"shadowTriangles": 700,
+		"light": { "edges": 1800, "minEdge": 0.04, "triangles": 700, "error": 0.03 },
 		"shadowError": 0.03,
 		"tireRadius": 0.3,
 		"parts": {},
