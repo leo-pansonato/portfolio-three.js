@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { Vec3, VehicleDefinition } from "../data/vehicles/types";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
-import GroundOccluders from "./GroundOccluders";
 import VehicleManager from "../managers/VehicleManager";
 import { tireSlideSpeed } from "../vehicle/tireSlide";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
@@ -9,9 +8,6 @@ import ModelWarmup from "./ModelWarmup";
 import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
 import VehicleDetails from "./VehicleDetails";
-
-/** Meia-largura da pegada do pneu no piso (m) */
-const WHEEL_HALF_WIDTH = 0.13;
 
 /** Deslize da borracha em que a marca começa e fica plena, e em que a fumaça começa e fica plena (m/s) */
 const MARK_SLIDE = [0.6, 4] as const;
@@ -202,15 +198,6 @@ export default class VehicleView {
 					0.1 + 0.2 * smoke,
 				);
 			}
-		}
-	}
-
-	/** Volumes da carroceria e das rodas, na pose do último `update`, que tapam a luz do céu no piso */
-	addGroundOccluders(occluders: GroundOccluders): void {
-		const { size, wheelRadius } = this.definition.physics;
-		occluders.add(this.renderPosition, this.renderQuaternion, size.x / 2, size.y / 2, size.z / 2);
-		for (const { worldPosition } of this.wheelPoses) {
-			occluders.add(worldPosition, this.renderQuaternion, 0.6 * wheelRadius, wheelRadius, WHEEL_HALF_WIDTH);
 		}
 	}
 

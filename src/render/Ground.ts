@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import GroundOccluders from "./GroundOccluders";
 import GroundTextures from "./GroundTextures";
 
 /** Medidas do piso (m) */
@@ -26,10 +25,6 @@ const PARS = /* glsl */ `
 	uniform sampler2D yardColor;
 	uniform sampler2D yardSurface;
 	uniform sampler2D macroMap;
-	uniform vec4 occluderFootprint[ ${GroundOccluders.MAX} ];
-	uniform vec4 occluderExtent[ ${GroundOccluders.MAX} ];
-	uniform int occluderCount;
-
 	#ifdef USE_SKY
 		uniform sampler2D horizonMap;
 	#endif
@@ -140,35 +135,14 @@ const PARS = /* glsl */ `
 		return s;
 	}
 
-	/** Fração do céu que os volumes sobre o piso deixam visível no ponto */
-	float groundSkyVisibility(vec2 p) {
-		float visible = 1.0;
-		for (int i = 0; i < ${GroundOccluders.MAX}; i++) {
-			if (i >= occluderCount) break;
-			vec4 f = occluderFootprint[i];
-			vec4 e = occluderExtent[i];
-			vec2 q = p - f.xy;
-			q = abs(vec2(dot(q, f.zw), dot(q, vec2(-f.w, f.z)))) - e.xy;
-			float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-			if (d > 5.0 * e.w) continue;
-			float bottom = max(e.z, 0.02);
-			float far = d + 2.0 * min(e.x, e.y);
-			float reach = max(e.x, e.y);
-			float toTop = d / length(vec2(d, d > 0.0 ? max(e.w, 0.02) : bottom));
-			float covered = 0.5 * (far / length(vec2(far, bottom)) - toTop);
-			visible *= 1.0 - covered * reach / (reach + max(d, 0.0));
-		}
-		return visible;
-	}
 `;
 
 /**
- * Piso visual: asfalto PBR com pista pintada, oclusão de contato analítica e fusão com o horizonte do céu.
+ * Piso visual: asfalto PBR com pista pintada e fusão com o horizonte do céu.
  * Tudo é avaliado no fragmento de um único plano. Dono da malha e das texturas geradas.
  */
 export default class Ground {
 	readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
-	readonly occluders = new GroundOccluders();
 
 	private textures: GroundTextures | null = null;
 	private horizon: THREE.WebGLRenderTarget | null = null;
@@ -178,9 +152,6 @@ export default class Ground {
 		yardColor: { value: null as THREE.Texture | null },
 		yardSurface: { value: null as THREE.Texture | null },
 		macroMap: { value: null as THREE.Texture | null },
-		occluderFootprint: { value: this.occluders.footprint },
-		occluderExtent: { value: this.occluders.extent },
-		occluderCount: { value: 0 },
 		horizonMap: { value: null as THREE.Texture | null },
 	};
 
@@ -219,11 +190,6 @@ export default class Ground {
 		this.define("USE_SKY");
 	}
 
-	/** Envia as pegadas acumuladas em `occluders` (por quadro) */
-	update(): void {
-		this.uniforms.occluderCount.value = this.occluders.count;
-	}
-
 	private patchShader(shader: THREE.WebGLProgramParametersWithUniforms): void {
 		Object.assign(shader.uniforms, this.uniforms);
 		shader.vertexShader = shader.vertexShader
@@ -258,14 +224,6 @@ export default class Ground {
 				#ifdef USE_ASPHALT
 					normal = normalize((viewMatrix * vec4(ground.normal, 0.0)).xyz);
 				#endif
-				`,
-			)
-			.replace(
-				"#include <aomap_fragment>",
-				/* glsl */ `
-				float skyVisibility = groundSkyVisibility(vGroundPosition.xz);
-				reflectedLight.indirectDiffuse *= skyVisibility;
-				reflectedLight.indirectSpecular *= skyVisibility;
 				`,
 			)
 			.replace(

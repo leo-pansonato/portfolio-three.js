@@ -372,11 +372,7 @@ async function build(name, config) {
 		let material = materialMap.get(group.material);
 		const role = config.materials[group.material.getName()];
 		if (group.suffix === "tire") {
-			material = doc
-				.createMaterial("tire")
-				.setBaseColorFactor([0.022, 0.022, 0.024, 1])
-				.setMetallicFactor(0)
-				.setRoughnessFactor(0.88);
+			material = material.clone().setName("tire");
 		} else if (role) material.setName(role);
 		const primitive = doc
 			.createPrimitive()
@@ -450,7 +446,7 @@ function splitTire(chunk, material, config) {
 	}
 	const pieces = [];
 	if (rest.length) pieces.push(["", compact(chunk, rest)]);
-	if (tire.length) pieces.push(["tire", { ...compact(chunk, tire), uv: null, tangent: null }]);
+	if (tire.length) pieces.push(["tire", compact(chunk, tire)]);
 	return pieces;
 }
 
