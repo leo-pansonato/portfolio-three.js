@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import EngineLayerMixer, { EngineLayer, parseEngineBank } from "../../src/audio/EngineLayerMixer";
-import { pickEventClip } from "../../src/audio/SampledEngine";
+import { pickEventClip } from "../../src/audio/EngineSynth";
 
 const layer = (rpm: number, load: EngineLayer["load"]): EngineLayer => ({ rpm, load, loopStart: 1, loopEnd: 2 });
 const LAYERS: EngineLayer[] = [
@@ -17,12 +17,10 @@ function power(gains: Float64Array): number {
 }
 
 describe("mistura das camadas do motor", () => {
-	it("na rpm de uma camada só ela soa, na rotação gravada", () => {
+	it("na rpm de uma camada só ela soa", () => {
 		const mixer = new EngineLayerMixer(LAYERS);
 		mixer.update(3000, 1);
 		[0, 0, 1, 0, 0, 0].forEach((gain, i) => expect(mixer.gains[i]).toBeCloseTo(gain, 12));
-		expect(mixer.rates[2]).toBe(1);
-		expect(mixer.rates[1]).toBe(1.5);
 	});
 
 	it("entre camadas: potência constante, mais peso na mais próxima em log-rpm", () => {
@@ -52,17 +50,14 @@ describe("mistura das camadas do motor", () => {
 		}
 	});
 
-	it("fora da faixa gravada fica na camada extrema com playbackRate limitado", () => {
+	it("fora da faixa gravada fica na camada extrema", () => {
 		const mixer = new EngineLayerMixer(LAYERS);
 		mixer.update(7600, 1);
 		expect(mixer.gains[3]).toBe(1);
-		expect(mixer.rates[3]).toBe(1.9);
 		mixer.update(7600, 0);
 		expect(mixer.gains[5]).toBe(1);
-		expect(mixer.rates[5]).toBe(2.5);
 		mixer.update(600, 1);
-		expect(mixer.rates[0]).toBe(1);
-		expect(mixer.rates[1]).toBe(0.5);
+		expect(mixer.gains[0]).toBe(1);
 	});
 });
 
