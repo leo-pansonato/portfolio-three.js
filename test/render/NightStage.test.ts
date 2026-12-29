@@ -26,15 +26,19 @@ describe("NightStage", () => {
 		});
 	});
 
-	it("só termina depois de `reveal`, com a onda no horizonte", () => {
+	it("só termina depois de `startWave`, com a onda no horizonte", () => {
 		const { night, run } = setup();
 		run(5);
 		expect(night.finished).toBe(false);
-		night.reveal();
+		night.startWave();
 		run(1);
 		expect(night.finished).toBe(false);
+		expect(night.isWavePastCar).toBe(true);
 		run(1);
 		expect(night.finished).toBe(true);
+		night.reset();
+		run(3);
+		expect(night.finished).toBe(false);
 	});
 
 	it("a onda só cresce e passa do fim da pista visível", () => {
@@ -47,7 +51,6 @@ describe("NightStage", () => {
 		const { scene, box, night } = setup();
 		const disposed = vi.fn();
 		box.geometry.addEventListener("dispose", disposed);
-		night.hide();
 		night.dispose();
 		expect(scene.children).toEqual([box]);
 		expect(box.children).toHaveLength(0);

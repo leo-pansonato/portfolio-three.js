@@ -100,6 +100,25 @@ describe("LightCar", () => {
 		expect(disposed).not.toHaveBeenCalled();
 	});
 
+	it("cobre o modelo já carregado e o devolve pela varredura", async () => {
+		const { view, show, finish, lights, run } = await createView(createLightCar());
+		const loading = show(bmw);
+		await settle();
+		finish[0]();
+		await loading;
+		run(2);
+		const model = view.mesh;
+
+		await view.turnToLight();
+		run(1);
+		expect(lights()).toBe(5);
+		expect(view.isComplete).toBe(false);
+		view.revealModel();
+		run(2);
+		expect(lights()).toBe(0);
+		expect(view.mesh).toBe(model);
+	});
+
 	it("se o modelo completo não vier, o carro de luz fica no lugar da caixa", async () => {
 		const { view, show, finish, lights, run } = await createView(createLightCar(), { broken: true });
 		const loading = show(bmw);

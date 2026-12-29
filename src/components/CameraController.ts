@@ -120,7 +120,14 @@ export default class CameraController extends GameComponent {
 				-offset!.x,
 			],
 		});
+		// quem esperava um corte do passeio anterior não pode ficar esperando
+		this.inspection?.leave();
 		this.inspection = new InspectionCamera(shots, onShot);
+	}
+
+	/** Corta para a próxima tomada; resolve `true` com a imagem preta, `false` se o passeio acabou */
+	cutInspection(): Promise<boolean> {
+		return this.inspection?.cut() ?? Promise.resolve(false);
 	}
 
 	/** Volta à câmera do jogo com uma transição */

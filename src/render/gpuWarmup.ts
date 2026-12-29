@@ -12,7 +12,6 @@ const MAX_COMPILING = 3;
 
 /** Prioridade na fila: o que a próxima imagem precisa antes do que só será usado depois */
 export enum Priority {
-	IDLE = -2,
 	BACKGROUND = -1,
 	NORMAL = 0,
 	/** A primeira imagem: ninguém espera nada antes dela */
@@ -22,7 +21,7 @@ export enum Priority {
 interface Job {
 	run: () => Promise<void>;
 	priority: Priority;
-	/** Roda sozinho: enviar textura ou descartar shader com compilações em curso trava a thread até elas acabarem */
+	/** Roda sozinho: enviar textura com compilações em curso trava a thread até elas acabarem */
 	exclusive: boolean;
 }
 
@@ -125,11 +124,6 @@ function compileMesh(
 		() => withTarget(renderer, target, () => renderer.compileAsync(alone, camera, scene)),
 		priority,
 	).finally(() => finished++);
-}
-
-/** Executa `action` quando não houver mais nada na fila (ex.: descartar shaders) */
-export async function whenIdle(action: () => void): Promise<void> {
-	await schedule(async () => action(), Priority.IDLE, true);
 }
 
 /** Executa `action` com `target` como alvo corrente e restaura o anterior */

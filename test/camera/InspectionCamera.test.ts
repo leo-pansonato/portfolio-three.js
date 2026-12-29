@@ -55,6 +55,52 @@ describe("InspectionCamera", () => {
 		expect(inspection.fade).toBeLessThan(0.1);
 	});
 
+	it("`cut` escurece em seguida, sem salto de luz, e resolve no preto, já na próxima tomada", async () => {
+		const { inspection, seen, run } = setup();
+		run(2, true);
+		let black: boolean | null = null;
+		void inspection.cut().then((value) => (black = value));
+		let light = inspection.fade;
+		for (let i = 0; i < 20 && black === null; i++) {
+			run(1 / 30, true);
+			expect(light - inspection.fade).toBeLessThan(0.25);
+			light = inspection.fade;
+			await Promise.resolve();
+		}
+		expect(black).toBe(true);
+		expect(inspection.fade).toBe(0);
+		expect(seen).toEqual([shots[0].name, shots[1].name]);
+	});
+
+	it("sair no meio do corte avisa quem o pediu", async () => {
+		const { inspection, run } = setup();
+		run(2, true);
+		const cut = inspection.cut();
+		inspection.leave();
+		expect(await cut).toBe(false);
+		expect(await inspection.cut()).toBe(false);
+	});
+
+	it("ao sair, contorna o carro em vez de atravessá-lo", () => {
+		const { inspection, camera } = setup();
+		const behind = new THREE.Vector3(-5, 1, 0).applyQuaternion(vehicle.quaternion).add(vehicle.position);
+		const step = () => {
+			camera.position.copy(behind);
+			camera.lookAt(vehicle.position);
+			inspection.update(1 / 60, camera, vehicle, true);
+			return Math.hypot(camera.position.x - vehicle.position.x, camera.position.z - vehicle.position.z);
+		};
+		const start = step();
+		inspection.leave();
+		const toCar = new THREE.Vector3();
+		while (!inspection.finished) {
+			expect(step()).toBeGreaterThan(start - 0.05);
+			// e o carro não sai de vista
+			toCar.copy(vehicle.position).sub(camera.position).normalize();
+			expect(camera.getWorldDirection(new THREE.Vector3()).dot(toCar)).toBeGreaterThan(0.75);
+		}
+	});
+
 	it("ao sair, chega sem salto à câmera do jogo", () => {
 		const { inspection, camera, run } = setup();
 		run(2, true);

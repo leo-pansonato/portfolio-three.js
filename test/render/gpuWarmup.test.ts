@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { NIGHT_LAYER } from "../../src/render/layers";
-import { compileMaterials, compileObject, Priority, uploadTextures, whenIdle } from "../../src/render/gpuWarmup";
+import { compileMaterials, compileObject, Priority, uploadTextures } from "../../src/render/gpuWarmup";
 
 /** Renderer que registra a ordem das chamadas; cada compilação leva 5 ms */
 function createRenderer(failOn?: THREE.Material) {
@@ -79,12 +79,11 @@ describe("gpuWarmup", () => {
 			...["a", "b", "c"].map((name) => compile(name, Priority.NORMAL)),
 			...["fundo1", "fundo2"].map((name) => compile(name, Priority.BACKGROUND)),
 			uploadTextures(renderer, [texture]),
-			whenIdle(() => log.push("ocioso")),
 		]);
 		const upload = log.indexOf("textura t");
 		expect(log.slice(0, upload).filter((line) => line.startsWith("fim"))).toHaveLength(3);
 		expect(log.slice(0, upload).join()).not.toContain("fundo");
-		expect(log.at(-1)).toBe("ocioso");
+		expect(log.at(-1)).toContain("fundo");
 	});
 
 	it("uma falha rejeita quem pediu e não para a fila", async () => {
