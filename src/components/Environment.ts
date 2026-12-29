@@ -60,19 +60,22 @@ export default class Environment extends GameComponent {
 			this.tryLoad("o céu HDR", Sky.load("textures/sky/dawn_4k")),
 			renderer && this.tryLoad("as texturas do piso", GroundTextures.load("textures/ground", renderer)),
 		]);
+		const [environmentMap, horizon] =
+			sky && renderer
+				? await Promise.all([sky.createEnvironment(renderer), sky.createHorizon(renderer)])
+				: [null, null];
 		if (this.disposed) {
-			sky?.dispose();
-			textures?.dispose();
+			for (const resource of [sky, textures, environmentMap, horizon]) resource?.dispose();
 			return;
 		}
 		if (textures) this.ground.setTextures(textures);
 		if (!sky) return;
 		this.sky = sky;
 		this.scene.add(sky.mesh);
-		if (renderer) {
-			this.environmentMap = sky.createEnvironment(renderer);
-			this.scene.environment = this.environmentMap.texture;
-			this.ground.setHorizon(sky.createHorizon(renderer));
+		if (environmentMap && horizon) {
+			this.environmentMap = environmentMap;
+			this.scene.environment = environmentMap.texture;
+			this.ground.setHorizon(horizon);
 		}
 	}
 

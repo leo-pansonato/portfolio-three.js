@@ -48,6 +48,8 @@ class Game {
 	public postProcessing: PostProcessing | null = null;
 	/** null com `?adaptive=0` */
 	private adaptiveResolution: AdaptiveResolution | null = null;
+	/** O cenário só é desenhado depois de pronto: antes disso, cada shader novo travaria o quadro */
+	private worldReady = false;
 
 	public ui!: UIManager;
 	public inputManager!: InputManager;
@@ -92,7 +94,7 @@ class Game {
 		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled });
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
-		this.renderer.setClearColor(0xa8a8f8, 1);
+		this.renderer.setClearColor(0x05070c, 1);
 		this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 		this.renderer.toneMapping = RENDER_CONFIG.toneMapping;
 		this.renderer.toneMappingExposure = readExposure();
@@ -138,6 +140,8 @@ class Game {
 		// Configurar materiais existentes para usar CSM
 		this.lightingManager.setupCSMMaterials();
 
+		void this.prepareWorld(warmup);
+
 		// Adicionar componentes à lista de componentes para update automático
 		this.components = [
 			this.player,
@@ -154,6 +158,12 @@ class Game {
 
 		// inicia o loop do jogo
 		this.gameLoopBound(performance.now());
+	}
+
+	private async prepareWorld(warmup: ModelWarmup): Promise<void> {
+		await Promise.all([this.postProcessing?.compile(), warmup.prepare([this.scene])]);
+		this.worldReady = true;
+		performance.mark("cenario-pronto");
 	}
 
 	/** Ações discretas do input tratadas por quem é dono de cada uma */
@@ -227,7 +237,8 @@ class Game {
 	}
 
 	render(): void {
-		if (this.postProcessing) this.postProcessing.render();
+		if (!this.worldReady) this.renderer.clear();
+		else if (this.postProcessing) this.postProcessing.render();
 		else this.renderer.render(this.scene, this.camera);
 	}
 }
