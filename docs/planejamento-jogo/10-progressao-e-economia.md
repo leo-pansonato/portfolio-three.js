@@ -1,0 +1,182 @@
+# 10 — Progressão e economia
+
+## Objetivo
+
+Fazer cada sessão terminar com um próximo passo desejável, sem obrigar ninguém a competir ou repetir tarefas.
+
+- **Resultado observável:** em meia hora o jogador melhorou o carro e sente a diferença; em uma hora, compra o segundo.
+- **Dependências:** [03](03-conducao-e-camera.md), [08](08-direcao-adaptativa-e-pontuacao.md), [09](09-bairro-garagem-e-viagens.md).
+- **Decisões aplicáveis:** [D13](decisoes.md#d13), [D14](decisoes.md#d14), [D15](decisoes.md#d15), [D22](decisoes.md#d22).
+
+## Situação
+
+- **Já existe:** `VehicleDefinition` imutável por carro, com motor, câmbio, pneu, suspensão, freio e aerodinâmica; eletrônica salva por carro.
+- **Reaproveita:** a definição como base. Uma melhoria produz **outra** definição, calculada de base + peças, sem escrever no catálogo.
+- **Muda:** entram créditos, peças, índice e progresso salvo.
+- **Fica fora:** dinheiro real, caixas-surpresa, desgaste e tarefas diárias.
+
+**Só faltam carros.** O jogo tem dois modelos. A lista de preços abaixo precisa de mais quatro, e cada um exige modelo licenciado, som e calibração. Até lá, a progressão de M4 usa os dois existentes, suas peças e a garagem.
+
+## Ganhos
+
+Um único dinheiro: **créditos (cr)**. Ganha-se dirigindo, de qualquer jeito.
+
+| Fonte | Valor | Regra |
+| --- | --- | --- |
+| Conduzir | 70 cr/min | Acima de 30 km/h e com pelo menos 250 m inéditos no último minuto |
+| Descobrir | 100 a 1.500 cr | Uma vez por mirante, ponto de interesse, bioma ou destino |
+| Chegar dirigindo a um destino | 500 cr | Uma vez a cada viagem, com a rota percorrida |
+| Pontos de corrida | 1 cr por 500 pontos | Ao encerrar a corrida |
+| Medalha de percurso | 500, 1.000 e 2.000 cr | Uma vez cada; bronze, prata e ouro |
+| Boas-vindas | 1.500 cr | Uma vez |
+
+- **Parado ou em círculos não rende,** porque todos os ganhos contínuos exigem avanço inédito, definido em [08](08-direcao-adaptativa-e-pontuacao.md#avanço-inédito).
+- **Sem punição de dinheiro.** Bater ou sair da pista não custa créditos.
+- Prêmios que só existem online ficam em [12](12-bairros-persistentes-e-disputas-online.md#recompensas) e [13](13-multiplayer-em-tempo-real.md#comboio).
+
+## Classes
+
+- **Índice** = 500 × (tempo da M4 original ÷ tempo do carro), na [pista de prova](03-conducao-e-camera.md#pista-de-prova), com o piloto de teste e as ajudas ligadas.
+- Calculado no aparelho ao montar o carro e recalculado pelo servidor quando houver recorde oficial.
+
+| Classe | Índice | Ideia |
+| --- | --- | --- |
+| Rua | até 520 | Carro original ou com poucas peças. Os dois iniciais começam aqui |
+| Esporte | 521 a 600 | Preparado para curva ou reta |
+| Pista | acima de 600 | Extremo |
+
+Os limites são *hipótese*, a fixar em T10.2 com os carros reais do jogo. A referência de velocidade de cada classe pertence a [08](08-direcao-adaptativa-e-pontuacao.md#velocidade-de-referência).
+
+**Os iniciais não perdem valor:** Rua tem recorde próprio para sempre, o primeiro carro não pode ser vendido, e peças podem ser retiradas para voltar à classe de baixo.
+
+## Melhorias
+
+Três níveis por peça: Rua, Esporte e Pista. Comprada uma vez, a peça pertence àquele carro e pode ser trocada de graça.
+
+| Peça | Muda na simulação | Percebe-se em | Custo além do preço |
+| --- | --- | --- | --- |
+| Pneus | `peakFriction` e rigidez | Curva e freio | Mais resistência ao rolamento; pior em areia no nível Pista |
+| Motor | `torqueCurve`, `revLimitRpm` | Retomada e final | Mais peso na frente; pede tração e freio |
+| Transmissão | `shiftTime`, `finalDriveRatio`, `gearRatios` | Trocas e arrancada | Relação curta reduz a máxima |
+| Freios | `brakeTorque` | Resistência e resposta | Nenhum ganho de distância se o pneu já trava |
+| Suspensão | `springRate`, amortecimento, barras | Rolagem e resposta | Mais dura quica em piso ruim |
+| Peso | `mass`, `centerOfMass` | Tudo | Menos aderência em frenagem leve sobre areia; cara |
+| Aerodinâmica | arrasto e, a criar, pressão vertical | Curva rápida | Menor velocidade final |
+| Diferencial | bloqueios e divisão | Saída de curva | Mais difícil no nível alto |
+
+- **Especialização:** velocidade, curva ou terra. São sugestões de montagem prontas, não uma trava.
+- **Configurações salvas:** três por carro, com relações de marcha, altura, barras, freio dianteiro e traseiro e eletrônica.
+- **Personalização:** cor, rodas e placa. Nunca muda o índice.
+- **Antes de comprar:** a tela mostra o índice novo e três números simulados: 0–100, frenagem e curva.
+
+## Preços
+
+| Ordem sugerida | Item | Preço (cr) |
+| --- | --- | --- |
+| 1 | Pneus nível Rua | 1.200 |
+| 2 | Freios nível Rua | 1.500 |
+| 3 | Carro popular | 6.500 |
+| 4 | Transmissão nível Rua | 2.500 |
+| 5 | Suspensão nível Rua | 2.200 |
+| 6 | Motor nível Rua | 3.500 |
+| 7 | O outro carro inicial | 24.000 |
+| 8 | 2º andar, três vagas | 9.000 |
+| 9 | Aerodinâmica nível Esporte | 4.500 |
+| 10 | Peso nível Esporte | 5.000 |
+| 11 | Motor nível Esporte | 9.000 |
+| 12 | Esportivo leve | 48.000 |
+| 13 | Superesportivo | 110.000 |
+| 14 | 3º andar | 30.000 |
+| 15 | Hipercarro | 240.000 |
+
+- No começo, o jogador escolhe a M4 **ou** o G63. O outro é o primeiro grande objetivo.
+- Revenda por 60% do preço, exceto o primeiro carro.
+- Garagem cheia impede compra; a tela oferece vender ou expandir.
+
+## Simulação da economia
+
+Calculada para este plano com as regras acima, comprando na ordem da tabela. Premissas por minuto de jogo ativo:
+
+- **Passeio:** 70 de condução, 25 de chegadas e descobertas que caem de 60 para 35, 15 e 8 conforme as horas passam.
+- **Competitivo:** 70 de condução, 20 de chegadas, 60% das descobertas, pontos de 24 (primeiros 20 min) e depois 51, e medalhas de 30, 12 e 5.
+
+| Tempo | Passeio: total ganho | Passeio: já comprou até | Competitivo: total ganho | Competitivo: já comprou até |
+| --- | --- | --- | --- | --- |
+| 5 min | 2.275 | pneus | 2.400 | pneus |
+| 30 min | 6.150 | freios | 7.170 | freios |
+| 1 h | 10.050 | carro popular | 12.930 | transmissão |
+| 5 h | 41.250 | motor Rua (o outro inicial sai logo depois) | 59.010 | aerodinâmica |
+| 20 h | 140.250 | esportivo leve | 204.810 | esportivo leve |
+| 50 h | 325.650 | 3º andar | 476.250 | 3º andar |
+
+- O competitivo ganha cerca de 1,5 vez mais: recompensa a habilidade sem desprezar o passeio.
+- **Ponto fraco visto na conta:** entre 11 e 34 horas há poucas compras grandes. Preencher com carros intermediários, decoração e percursos novos antes de mexer em preço.
+- As premissas de pontos por minuto precisam ser trocadas por dados reais do protótipo (T10.6).
+
+## O que prende sem cansar
+
+- Sempre há um objetivo próximo (peça), um médio (carro) e um distante (andar ou superesportivo).
+- O próximo item desejado pode ser fixado e aparece só ao encerrar uma viagem.
+- Descobertas e coleções avançam sozinhas durante o passeio.
+- Nada expira, nada reinicia todo dia e não há perda por ausência.
+
+## Progresso salvo
+
+- **Onde:** IndexedDB, para comportar fantasmas; as configurações continuam no `localStorage`.
+- **O quê:** perfil, créditos, carros, peças, configurações por carro, garagem, descobertas, jornadas, melhores marcas.
+- **Transações:** cada ganho ou compra tem identificador único e é gravado junto com o saldo, na mesma operação. Repetir não soma duas vezes.
+- **Quando:** ao encerrar corrida, chegar, comprar e a cada 30 s de viagem.
+- **Versão:** número próprio; conversões em cadeia, com cópia do estado anterior até a próxima gravação boa.
+- **Arquivo corrompido:** volta à cópia; se não der, avisa e oferece importar. Nunca apaga em silêncio.
+- **Duas abas:** só uma grava; a outra avisa.
+- **Perda pelo navegador:** pedir armazenamento persistente e oferecer exportar e importar arquivo. O [Safari pode apagar dados](01-diagnostico-e-referencias.md#documentação-técnica) de quem fica dias sem interagir.
+
+### Conta online
+
+Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
+
+| Item solo | Ao criar conta |
+| --- | --- |
+| Carros, peças e andares | Podem ser levados **uma vez**, até o equivalente a 20 h de jogo |
+| Créditos | Até 20.000 |
+| Personalização e descobertas | Levadas |
+| Recordes e fantasmas | Continuam pessoais; nunca entram em ranking |
+
+- O arquivo local pode ser alterado por quem quiser. Por isso o que ele pode trazer é limitado e não dá vantagem dentro de uma classe.
+- O jogo solo continua no aparelho, com ou sem conta.
+
+## Tarefas
+
+| Id | Tarefa | Depende de | Esforço | Áreas |
+| --- | --- | --- | --- | --- |
+| T10.1 | Montagem: base + peças = definição nova, com validação | — | M | `src/data/vehicles/`, `src/game/garage/` (novo) |
+| T10.2 | Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
+| T10.3 | Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
+| T10.4 | Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
+| T10.5 | Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
+| T10.6 | Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
+| T10.7 | Primeiro carro novo completo, o popular: licença, modelo, som e calibração | T01.3, T10.2 | G | `assets-src/`, `src/data/vehicles/` |
+
+## Riscos
+
+| Risco | Resposta |
+| --- | --- |
+| Poucos carros para sustentar 50 h | Prioridade para T10.7; medir quanto custa cada carro antes de prometer lista |
+| Índice errado abre combinação imbatível | O índice é o próprio desempenho; revisar percursos em que o vencedor foge do padrão |
+| Aerodinâmica e peças não existem na física atual | Pressão vertical entra como contrato novo, com teste, antes da peça |
+| Perda do progresso local | Exportação, cópia anterior e aviso |
+
+## Critérios de aceite
+
+- Cada peça muda ao menos um dos três números mostrados em mais de 3%, ou o texto explica quando ela se paga.
+- Repetir a mesma transação dez vezes não altera o saldo.
+- Um arquivo da versão 1 abre na versão atual em teste automático.
+- A simulação da economia fica dentro de 15% da tabela, ou a tabela é revista.
+- Um jogador que nunca entra em Ritmo compra o segundo carro em até 90 minutos.
+
+**Libera a etapa 11** com T10.2 e T10.3 definidas.
+
+## O que a próxima etapa pode assumir
+
+- Um carro montado tem índice, classe e definição reproduzíveis.
+- Existe armazenamento local versionado para marcas e fantasmas.
