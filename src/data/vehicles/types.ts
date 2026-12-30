@@ -280,6 +280,8 @@ export interface VehicleGaugesConfig {
 }
 
 export interface VehicleDefinition {
+	/** Nome mostrado ao jogador */
+	name: string;
 	body: {
 		modelPath: string;
 		scale: Vec3;

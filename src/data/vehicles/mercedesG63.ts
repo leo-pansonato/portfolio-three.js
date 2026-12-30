@@ -1,6 +1,7 @@
 import { CameraMode, VehicleDefinition } from "./types";
 
 export const mercedesG63: VehicleDefinition = {
+	name: "Mercedes G63",
 	body: {
 		modelPath: "assets/models/mercedes_g63.glb",
 		scale: { x: 1, y: 1, z: 1 },

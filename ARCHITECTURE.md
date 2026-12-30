@@ -192,6 +192,9 @@ Modelo físico do veículo: todo próprio sobre o corpo rígido (ADR-0003): trem
 - `DevModeManager`: singleton com assinantes por id; quem guarda o valor é o `SettingsStore`.
 - `settings/SettingsStore` **[Implementado]**: fonte única das escolhas do jogador (`GameSettings`, imutável, por seção: jogo, câmera, gráficos, áudio, teclas e eletrônica por carro). Valida cada valor ao ler do `localStorage` (chave `configuracoes`, com versão) e funciona sem gravar se o navegador bloquear. Fluxo em mão única: tecla ou menu → `SettingsStore` → `Game.applySettings`, que leva a cada sistema só a seção que mudou.
 - **Pausa** (`Game.setPaused`): Esc, Start, perder o ponteiro ou o foco da janela (menos no passeio de abertura). O laço só lê a entrada; física, animações e desenho param, e um quadro é redesenhado quando algo muda (`needsRedraw`). O som some em ~0,1 s e o `AudioContext` é suspenso. `InputManager.menuOpen` deixa passar só a ação de pausa.
+- **Menu de pausa** **[Implementado]** (`src/ui/menu/`, React em `#menu`, só existe aberto): abas Jogo, Carro, Gráficos, Áudio e Controles leem e escrevem no `SettingsStore`; ações do jogo (continuar, reposicionar, trocar de carro) chegam por `MenuActions`. Teclado e controle viram os mesmos `MenuCommand` (`InputManager.onMenuCommand`, `GamepadMenuReader`), e o foco anda pela posição na tela (`focusNavigation`). Um item novo só precisa do atributo `data-nav`.
+- **Teclas** (`settings/keys.ts`): cada comando guarda no máximo uma tecla escolhida; dar uma tecla já usada faz a troca entre os dois.
+- **Qualidade de imagem:** muda sem recarregar; os passes novos só entram depois de compilados (`Game.changeQuality`). Baixa também limita a resolução a 1× e usa mapas de sombra de 1024 px.
 - `PerformanceManager`: painel `Stats` (FPS).
 
 ### 3.6.1 Áudio — `src/audio/` [Implementado]

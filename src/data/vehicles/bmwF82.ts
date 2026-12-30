@@ -1,6 +1,7 @@
 import { CameraMode, VehicleDefinition } from "./types";
 
 export const bmwF82: VehicleDefinition = {
+	name: "BMW M4",
 	body: {
 		modelPath: "assets/models/bmw_m4_f82.glb",
 		scale: { x: 1, y: 1, z: 1 },

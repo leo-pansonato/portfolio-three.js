@@ -9,7 +9,6 @@ import Environment from "./components/Environment";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
 import GarageOpening from "./opening/GarageOpening";
-import { DEFAULT_INPUT_BINDINGS, InputBindings } from "./input/InputBindings";
 import InputManager from "./input/InputManager";
 import { devMode } from "./managers/DevModeManager";
 import LightingManager from "./managers/LightingManager";
@@ -17,6 +16,7 @@ import PerformanceManager from "./managers/PerformanceManager";
 import { PhysicsWorld } from "./physics/PhysicsWorld";
 import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
+import type MenuStore from "./ui/menu/MenuStore";
 import { describeAssists } from "./ui/telltales";
 import { AssistSettings, NEXT_STABILITY } from "./vehicle/assists/DriverAssists";
 import AdaptiveResolution from "./render/AdaptiveResolution";
@@ -32,6 +32,7 @@ import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
 import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProcessing";
 import SettingsStore from "./settings/SettingsStore";
+import { resolveKeys } from "./settings/keys";
 import { GameSettings } from "./settings/settings";
 
 /** Configuração do pipeline de cor. A exposição pode ser sobrescrita com `?exposure=<n>` na URL. */
@@ -54,13 +55,6 @@ function createVehicleSamples(): THREE.Group {
 	const materials = createVehicleShaderSamples();
 	materials.push(createDiscMaterial(materials[materials.length - 1], geometry));
 	return new THREE.Group().add(...materials.map((material) => new THREE.Mesh(geometry, material)));
-}
-
-/** Teclas em vigor: a escolhida pelo jogador substitui as do padrão */
-function resolveKeys(chosen: GameSettings["keys"]): InputBindings["keys"] {
-	const keys: Record<string, readonly string[]> = { ...DEFAULT_INPUT_BINDINGS.keys };
-	for (const [control, key] of Object.entries(chosen)) keys[control] = [key];
-	return keys as InputBindings["keys"];
 }
 
 function readExposure(): number {
@@ -104,6 +98,7 @@ class Game {
 	/** Com o jogo pausado, só redesenha quando algo muda */
 	private needsRedraw = false;
 	private relockPointer = false;
+	private menuStore: MenuStore | null = null;
 
 	public ui!: UIManager;
 	public inputManager!: InputManager;
@@ -221,11 +216,12 @@ class Game {
 		this.audio = new VehicleAudio(this.player, this.physicsManager);
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
+		this.ui.bindReplayControls(this.player);
+		this.ui.mountRaceHud();
+		this.mountMenu();
 		this.applySettings(this.settings.getState());
 		this.settings.subscribe((now, before) => this.applySettings(now, before));
 		this.bindInputActions();
-		this.ui.bindReplayControls(this.player);
-		this.ui.mountRaceHud();
 
 		// Configurar materiais existentes para usar CSM
 		this.lightingManager.setupCSMMaterials();
@@ -241,9 +237,11 @@ class Game {
 			this.performanceManager,
 		];
 
-		this.opening = new GarageOpening(this.cameraController, this.player, this.inputManager, this.dawn, (hint) =>
-			this.ui.setHint(hint),
-		);
+		this.opening = new GarageOpening(this.cameraController, this.player, this.inputManager, this.dawn, (hint) => {
+			this.ui.setHint(hint);
+			// o jogador acabou de assumir o volante
+			if (hint === null) this.ui.notify("Esc abre o menu e os comandos");
+		});
 		if (!this.reducedMotion) this.opening.start();
 		this.opening.showWorld(worldReady, firstCar);
 
@@ -284,7 +282,10 @@ class Game {
 
 	/** Leva aos sistemas o que mudou nas escolhas do jogador; sem `before`, leva tudo */
 	private applySettings(now: GameSettings, before?: GameSettings): void {
-		if (now.game !== before?.game) devMode.setEnabled(now.game.devMode);
+		if (now.game !== before?.game) {
+			devMode.setEnabled(now.game.devMode);
+			this.ui.setSpeedUnit(now.game.speedUnit);
+		}
 		if (now.camera !== before?.camera) {
 			this.cameraController.sensitivity = now.camera.sensitivity;
 			this.cameraController.invertY = now.camera.invertY;
@@ -332,6 +333,26 @@ class Game {
 		this.needsRedraw = true;
 	}
 
+	private mountMenu(): void {
+		const menu = this.ui.mountMenu(
+			this.settings,
+			{
+				resume: () => this.setPaused(false),
+				resetVehicle: () => {
+					this.player.resetCar();
+					this.setPaused(false);
+				},
+				selectVehicle: (id) => {
+					this.setPaused(false);
+					this.selectVehicle(id);
+				},
+			},
+			this.player.vehicleId,
+		);
+		this.menuStore = menu?.store ?? null;
+		this.inputManager.onMenuCommand = this.menuStore?.command ?? null;
+	}
+
 	/** Pausa física, som, animações e desenho; a volta não dá salto porque o tempo parado não conta */
 	private setPaused(paused: boolean): void {
 		if (paused === this.paused) return;
@@ -353,6 +374,7 @@ class Game {
 
 	private selectVehicle(id: string): void {
 		this.settings.set("game", { vehicleId: id });
+		this.menuStore?.set({ vehicleId: id });
 		void this.player.changeVehicle(id);
 		this.opening.frameVehicle();
 	}

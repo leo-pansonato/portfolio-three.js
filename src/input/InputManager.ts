@@ -1,10 +1,21 @@
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, INPUT_ACTIONS, InputAction, InputBindings } from "./InputBindings";
+import GamepadMenuReader, { MenuCommand } from "./GamepadMenuReader";
 import { createInputFrame, createLookInput, InputFrame, LookInput } from "./InputFrame";
 
 type ActionHandler = () => void;
 
 /** Janela em que o Esc que soltou o ponteiro ainda pode chegar como tecla (ms) */
 const POINTER_ESCAPE_TIME = 200;
+
+/** Navegação do menu pelo teclado; Enter e espaço são do próprio navegador */
+const MENU_KEYS: Readonly<Record<string, MenuCommand>> = {
+	arrowup: "up",
+	arrowdown: "down",
+	arrowleft: "left",
+	arrowright: "right",
+	q: "previousTab",
+	e: "nextTab",
+};
 
 /**
  * Lê teclado, mouse e gamepad. Produz um InputFrame e um LookInput por quadro (update)
@@ -19,6 +30,11 @@ export default class InputManager {
 	/** O jogador soltou o ponteiro (Esc do navegador), sem ter pedido isso ao jogo */
 	onPointerLost: (() => void) | null = null;
 
+	/** Navegação do menu, por teclado ou controle, enquanto `menuOpen` */
+	onMenuCommand: ((command: MenuCommand) => void) | null = null;
+
+	private readonly menuReader = new GamepadMenuReader();
+	private readonly emitMenuCommand = (command: MenuCommand) => this.onMenuCommand?.(command);
 	private bindings: InputBindings;
 	private menu = false;
 	/** O próprio jogo soltou o ponteiro */
@@ -88,6 +104,7 @@ export default class InputManager {
 
 	set menuOpen(open: boolean) {
 		this.menu = open;
+		this.menuReader.reset();
 		this.heldKeys.clear();
 		if (open) this.releasePointer();
 	}
@@ -195,6 +212,7 @@ export default class InputManager {
 		const gamepad = this.getGamepad(gamepads);
 		if (gamepad) {
 			this.processGamepad(gamepad);
+			if (this.menu) this.menuReader.update(gamepad, performance.now(), this.emitMenuCommand);
 		}
 		const lookGamepad = this.getLookGamepad(gamepads, gamepad);
 		if (lookGamepad) {
@@ -341,6 +359,12 @@ export default class InputManager {
 
 	private handleKeyDown(e: KeyboardEvent): void {
 		const key = e.key.toLowerCase();
+		const command = MENU_KEYS[key];
+		if (this.menu && command && !e.ctrlKey && !e.altKey && !e.metaKey) {
+			e.preventDefault();
+			this.onMenuCommand?.(command);
+			return;
+		}
 		if (this.heldKeys.has(key)) return;
 		this.heldKeys.add(key);
 
