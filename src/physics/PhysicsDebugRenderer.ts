@@ -86,6 +86,14 @@ export default class PhysicsDebugRenderer {
 			case RAPIER.ShapeType.Capsule:
 				solid = new THREE.CapsuleGeometry(collider.radius(), collider.halfHeight() * 2, 4, 12);
 				break;
+			case RAPIER.ShapeType.TriMesh: {
+				const indices = collider.indices();
+				if (!indices) return null;
+				solid = new THREE.BufferGeometry();
+				solid.setAttribute("position", new THREE.BufferAttribute(collider.vertices(), 3));
+				solid.setIndex(new THREE.BufferAttribute(indices, 1));
+				break;
+			}
 			default:
 				return null;
 		}

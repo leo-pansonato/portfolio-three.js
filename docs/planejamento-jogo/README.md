@@ -2,7 +2,7 @@
 
 Índice vivo. Comece por aqui, siga a ordem da tabela e volte para saber em que ponto o plano está.
 
-- **Situação:** planejamento concluído e revisado em 2026-12-30. Construção iniciada em 2026-12-30: T02.1 concluída.
+- **Situação:** planejamento concluído e revisado em 2026-12-30. Construção iniciada em 2026-12-30: T02.1 e T03.1 concluídas.
 - **Início:** 2026-12-30.
 - **Próxima ação:** ver [Próxima ação](#próxima-ação).
 
@@ -68,7 +68,7 @@ Estado do **planejamento**; validação no jogo é outra coisa e está nos crit�
 ## Próxima ação
 
 1. **Usuário:** o plano foi aprovado em 2026-12-30; faltam as [decisões em aberto](15-roteiro-de-construcao-e-revisao.md#decisões-do-usuário).
-2. **Construção:** T03.1, a [pista de prova](03-conducao-e-camera.md#pista-de-prova). Resultado da anterior em [T02.1](15-roteiro-de-construcao-e-revisao.md#primeira-tarefa).
+2. **Construção:** T03.2, comparar a função do piso com o raio contra malha. Resultado da anterior na [pista de prova](03-conducao-e-camera.md#pista-de-prova).
 
 **Para retomar em outra sessão:** ler este índice, as decisões e o documento da entrega em curso. Tarefa concluída é registrada no `ROADMAP.md`; decisão alterada, em `decisoes.md`.
 
