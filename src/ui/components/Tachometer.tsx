@@ -69,7 +69,7 @@ export default function Tachometer({ store, spec, reducedMotion, telltales, chil
 		};
 		write(spring.value);
 
-		return store.onFrame((frame, dt) => {
+		const unsubscribe = store.onFrame((frame, dt) => {
 			const target = Number.isFinite(frame.engineRpm) ? frame.engineRpm : spec.idleRpm;
 			if (reducedMotion) spring.reset(target);
 			else spring.step(target, dt);
@@ -81,6 +81,11 @@ export default function Tachometer({ store, spec, reducedMotion, telltales, chil
 				root.classList.toggle("is-shift", alert);
 			}
 		});
+		return () => {
+			unsubscribe();
+			// o carro pode mudar com o aviso aceso, e o próximo começa apagado
+			root.classList.remove("is-shift");
+		};
 	}, [store, spec, reducedMotion]);
 
 	return (

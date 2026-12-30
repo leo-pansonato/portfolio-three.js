@@ -43,6 +43,9 @@ const RENDER_CONFIG = {
 	cameraFar: 1000,
 };
 
+/** Tempo do carro novo só em linhas de luz, na troca de carro (ms) */
+const VEHICLE_NIGHT_TIME = 700;
+
 /** O que cada qualidade muda além dos passes de imagem: resolução máxima e lado dos mapas de sombra (px) */
 const QUALITY: Record<PostQuality, { pixelRatio: number; shadowMapSize: number }> = {
 	baixa: { pixelRatio: 1, shadowMapSize: 1024 },
@@ -98,6 +101,8 @@ class Game {
 	/** Com o jogo pausado, só redesenha quando algo muda */
 	private needsRedraw = false;
 	private relockPointer = false;
+	/** Amanhecer da última troca de carro; o modelo completo espera por ele */
+	private vehicleDawn: Promise<void> = Promise.resolve();
 	private menuStore: MenuStore | null = null;
 
 	public ui!: UIManager;
@@ -195,6 +200,7 @@ class Game {
 				await warmup.prepare(objects);
 				carReady();
 				const entrance = await this.opening.modelEntrance();
+				await this.vehicleDawn;
 				performance.mark("carro-pronto");
 				return entrance;
 			},
@@ -375,8 +381,18 @@ class Game {
 	private selectVehicle(id: string): void {
 		this.settings.set("game", { vehicleId: id });
 		this.menuStore?.set({ vehicleId: id });
+		// na abertura, a madrugada já está na tela ou o passeio mostra o carro
+		if (!this.dawn.active && !this.cameraController.isInspecting && !this.reducedMotion)
+			this.vehicleDawn = this.playVehicleDawn();
 		void this.player.changeVehicle(id);
 		this.opening.frameVehicle();
+	}
+
+	/** Amanhecer da troca de carro: resolve quando a onda já passou pelo novo, que então pode receber a pintura */
+	private async playVehicleDawn(): Promise<void> {
+		this.dawn.cover();
+		await new Promise((resolve) => setTimeout(resolve, VEHICLE_NIGHT_TIME));
+		await this.dawn.reveal();
 	}
 
 	/** Muda uma assistência do carro atual e mostra a escolha */
