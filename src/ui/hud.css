@@ -137,12 +137,13 @@
 }
 
 .hud-gear__value {
+	position: relative;
 	grid-area: 1 / 1;
 	font-size: var(--hud-size-gear-text);
 	font-style: italic;
 	font-weight: var(--hud-weight-bold);
 	line-height: 1;
-	padding-right: 0.06em;
+	padding: 0 0.06em 0.115em 0;
 	animation: hud-gear-up var(--hud-gear-ms) var(--hud-ease-out) both;
 }
 
