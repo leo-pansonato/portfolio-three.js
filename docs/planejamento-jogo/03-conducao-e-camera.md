@@ -70,7 +70,7 @@ Volta fechada de cerca de 1,6 km, desenhada à mão com dados no mesmo formato d
 - Volta de 1.606 m. Os dois carros a completam no jogo e nos testes, com as quatro rodas no chão. A crista curta alivia a carga, mas nos ritmos testados não há salto.
 - A 250 km/h numa rampa constante, a carga da roda oscila até 0,4% com alturas arredondadas em 0,1 mm (meta: menos de 5%). Com 1 mm, chega a 3,8%: por isso o arredondamento é de 0,1 mm.
 - Desenho e piso das rodas diferem menos de 1 cm (teste).
-- Passo da física do M4: mediana de 0,031 ms, igual ao piso plano (0,031 ms).
+- Passo da física do M4, na reta: mediana de 0,031 ms, igual ao piso plano (0,031 ms).
 - Pendente: areia sem efeito no pneu (T03.4), câmera (T03.5), marcas e fumaça (T03.6) e volta à pista (T03.7) ainda supõem piso plano.
 
 
