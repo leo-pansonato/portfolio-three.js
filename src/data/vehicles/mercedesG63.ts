@@ -17,6 +17,7 @@ export const mercedesG63: VehicleDefinition = {
 		// 53% do peso na dianteira
 		centerOfMass: { x: 0.18, y: -0.28, z: 0 },
 		wheelRadius: 0.38,
+		treadWidth: 0.29,
 		wheelInertia: 2.3,
 		suspensionRestLength: 0.8,
 	},

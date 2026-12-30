@@ -16,6 +16,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 
 - **O que segurava os carros:** freio fraco demais para o pneu; `linearDamping` do chassi (0,5 m/s² a 180 km/h); centro de massa no meio do carro; e, no teclado, esterço de 28° a qualquer velocidade, que passava 3 a 4 vezes do pico e só arrastava a dianteira.
 - **Centro de massa** (52% e 53% na dianteira), `axleGrip` e expoente de carga são estimativas: as fontes abertas não trazem esses números para estes carros.
+- **Fumaça pelo calor** (`vehicle/TireHeat` → `wheel.vaporPower` → `render/TireSmoke`): só sai com a superfície acima de 200 °C. Queima parada fumega em ~2 s; arrancada e derrapada curta só marcam o piso; roda travada solta pouco. Custa 0,4 ms de GPU numa queima (RTX 3050, 720p). Ajuste fino: `SKIN_HEAT_CAPACITY` (quanto demora) e `DENSE_SMOKE_POWER` (quão densa). A temperatura ainda não muda a aderência.
 - **Sem controle de estabilidade** a M4 ainda roda com acelerador todo em curva, como a real com o DSC desligado.
 
 ## Bloco de 2026-12-29 (2): abertura "Antes do amanhecer"
