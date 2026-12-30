@@ -53,7 +53,8 @@ export default class StabilityControl {
 		this.lateralLimit = GRIP_SHARE * peakFriction * STANDARD_GRAVITY;
 	}
 
-	step(telemetry: Readonly<VehicleTelemetry>, mode: Readonly<StabilityMode>, dt: number): void {
+	/** @param selfSteering parte do esterço que o motorista não pediu (rad): não conta como intenção dele */
+	step(telemetry: Readonly<VehicleTelemetry>, mode: Readonly<StabilityMode>, dt: number, selfSteering = 0): void {
 		this.release();
 		const speed = telemetry.forwardSpeed;
 		const authority = Math.min(1, (speed - SPEED_RANGE[0]) / (SPEED_RANGE[1] - SPEED_RANGE[0]));
@@ -64,7 +65,8 @@ export default class StabilityControl {
 
 		const { yawRate } = telemetry;
 		const limit = this.lateralLimit / speed;
-		const wanted = (speed * telemetry.steeringAngle) / (this.wheelbase + this.understeer * speed * speed);
+		const wanted =
+			(speed * (telemetry.steeringAngle - selfSteering)) / (this.wheelbase + this.understeer * speed * speed);
 		const bounded = Math.min(limit, Math.max(-limit, wanted));
 		this.reference += (bounded - this.reference) * (1 - Math.exp(-dt / REFERENCE_LAG));
 		const yawError = beyond(yawRate - this.reference, mode.yawTolerance);

@@ -4,6 +4,7 @@ import { CameraConfig, CameraMode, getVehicleDefinition, VehicleDefinition } fro
 import { InputFrame } from "../input/InputFrame";
 import LightCar from "../render/LightCar";
 import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
+import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import DriverAssists, { AssistSettings, createAssistSettings } from "../vehicle/assists/DriverAssists";
 import VehicleControl from "../vehicle/VehicleControl";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
@@ -26,6 +27,8 @@ export default class Player extends Entity {
 	private assists!: DriverAssists;
 	/** Escolhas de assistência de cada carro, por id */
 	private readonly assistSettings = new Map<string, AssistSettings>();
+	/** Ajuste fino do contraesterço automático, comum a todos os veículos */
+	counterSteer: Readonly<CounterSteerSettings> = DEFAULT_COUNTER_STEER;
 
 	public physics!: VehiclePhysics;
 	private readonly view: VehicleView;
@@ -91,7 +94,9 @@ export default class Player extends Entity {
 	 */
 	private updateControl(dt: number): void {
 		const physics = this.physics;
-		this.control.steeringHelp = this.assists.settings.steering;
+		const { steering, counterSteer } = this.assists.settings;
+		this.control.steeringHelp = steering;
+		this.control.counterSteer = counterSteer ? this.counterSteer : null;
 		const commands = this.control.step(
 			this.input,
 			physics.forwardSpeed(),
@@ -99,6 +104,7 @@ export default class Player extends Entity {
 			physics.drivenWheelSpeed(),
 			physics.engineRpm(),
 			physics.frontTravelAngle(),
+			physics.rearTravelAngle(),
 		);
 		this.assists.step(commands, physics.telemetry, dt);
 		physics.applyCommands(commands, dt);

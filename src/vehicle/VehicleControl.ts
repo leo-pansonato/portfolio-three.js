@@ -1,5 +1,6 @@
 import { VehicleDefinition, VehicleDrivingConfig } from "../data/vehicles/types";
 import { InputFrame } from "../input/InputFrame";
+import { CounterSteerSettings, SELF_STEER_SPEED, slideAmount } from "./assists/counterSteer";
 import { DrivelineCommands } from "./Driveline";
 import Powertrain, { PowertrainRequest } from "./Powertrain";
 import { peakSlip } from "./Tire";
@@ -12,10 +13,17 @@ import { VehicleState } from "./VehicleState";
 const STEER_LIMIT_SPEED = [4, 10] as const;
 const STEER_LIMIT_RANGE = STEER_LIMIT_SPEED[1] - STEER_LIMIT_SPEED[0];
 
+/** Tempo para o contraesterço automático devolver o volante a quem ainda contraesterça (s) */
+const HANDOVER_TIME = 0.3;
+/** Parte do esterço máximo em que virar para dentro da derrapagem deixa de abrir o ângulo */
+const HOLD_LIMIT = 2 / 3;
+
 /** Saída do controle para a física do veículo: esterço, freios e comandos do trem de força */
 export interface VehicleCommands extends DrivelineCommands {
 	/** Esterço das rodas dianteiras (rad; positivo vira à esquerda) */
 	steeringAngle: number;
+	/** Parte do esterço que veio do contraesterço automático, e não do motorista (rad) */
+	selfSteering: number;
 	/** Pedal de freio aplicado (0–1); 0 quando ele está sendo usado como acelerador da ré */
 	brake: number;
 	/** Torque de freio por roda dianteira (N·m) */
@@ -36,6 +44,7 @@ export interface VehicleCommands extends DrivelineCommands {
 export default class VehicleControl {
 	readonly commands: VehicleCommands = {
 		steeringAngle: 0,
+		selfSteering: 0,
 		brake: 0,
 		frontBrakeTorque: 0,
 		rearBrakeTorque: 0,
@@ -50,9 +59,13 @@ export default class VehicleControl {
 	readonly powertrain: Powertrain;
 	/** O volante para no limite de aderência das dianteiras; false = segue o comando até o batente */
 	steeringHelp = true;
+	/** Contraesterço automático; null = desligado */
+	counterSteer: Readonly<CounterSteerSettings> | null = null;
 
 	/** Ângulo de deriva do pico de aderência lateral (rad) */
 	private readonly peakSlipAngle: number;
+	/** Peso do contraesterço automático no último passo (0–1) */
+	private slide = 0;
 	private readonly config: VehicleDrivingConfig;
 	private readonly powertrainRequest: PowertrainRequest = { throttle: 0, reverse: false, boost: false };
 
@@ -71,6 +84,7 @@ export default class VehicleControl {
 	 * @param drivelineSpeed velocidade da saída do câmbio em unidades de banda de rodagem ω·r (m/s), para a embreagem
 	 * @param engineRpm rotação do motor no início do passo (rpm), do trem de força
 	 * @param frontTravelAngle direção em que o eixo dianteiro anda (rad; positiva à esquerda)
+	 * @param rearTravelAngle o mesmo, do eixo traseiro
 	 */
 	step(
 		input: InputFrame,
@@ -79,20 +93,27 @@ export default class VehicleControl {
 		drivelineSpeed: number = forwardSpeed,
 		engineRpm: number = this.state.engineRpm,
 		frontTravelAngle: number = 0,
+		rearTravelAngle: number = 0,
 	): VehicleCommands {
 		this.state.forwardSpeed = forwardSpeed;
 		this.state.engineRpm = engineRpm;
-		this.updateSteering(input, dt, frontTravelAngle);
+		this.updateSteering(input, dt, frontTravelAngle, rearTravelAngle);
 		this.updateDriving(input, dt, drivelineSpeed);
 		return this.commands;
 	}
 
 	/**
-	 * Rampa do volante até o alvo. Com a ajuda ligada, em velocidade o alvo para no pico de aderência das dianteiras, medido a partir de
-	 * para onde o eixo anda: como um motorista, não vira além do ponto em que o pneu só arrasta. O contraesterço
-	 * continua livre, porque o limite acompanha a derrapagem.
+	 * Rampa do volante até o alvo. Com a ajuda ligada, em velocidade o alvo para no pico de aderência das dianteiras,
+	 * medido a partir de para onde o eixo anda: como um motorista, não vira além do ponto em que o pneu só arrasta. O
+	 * contraesterço continua livre, porque o limite acompanha a derrapagem. Com a traseira escorregando, o
+	 * contraesterço automático troca o centro do volante pela direção em que o eixo dianteiro anda.
 	 */
-	private updateSteering(input: InputFrame, timeStep: number, frontTravelAngle: number): void {
+	private updateSteering(
+		input: InputFrame,
+		timeStep: number,
+		frontTravelAngle: number,
+		rearTravelAngle: number,
+	): void {
 		const config = this.config;
 		const state = this.state;
 		// no controlador, ângulo positivo (em torno de +Y) vira à esquerda
@@ -109,8 +130,30 @@ export default class VehicleControl {
 
 		// resposta do volante cai com a velocidade e o retorno acelera
 		const speedFactor = Math.min(Math.abs(state.forwardSpeed) / 100, 1);
-		const effectiveSteerSpeed = config.steerSpeed * (1 - speedFactor * 0.5);
-		const effectiveReturnSpeed = config.steerReturn * (1 + speedFactor * 0.5);
+		let effectiveSteerSpeed = config.steerSpeed * (1 - speedFactor * 0.5);
+		let effectiveReturnSpeed = config.steerReturn * (1 + speedFactor * 0.5);
+
+		const requested = targetSteering;
+		let slide = 0;
+		if (this.counterSteer) {
+			const { strength, speed, authority } = this.counterSteer;
+			slide = slideAmount(rearTravelAngle, state.forwardSpeed, this.peakSlipAngle);
+			// quem ainda contraesterça recebe o volante de volta aos poucos: de uma vez, seria um puxão a mais
+			if (steerInput * frontTravelAngle > 0) slide = Math.max(slide, this.slide - timeStep / HANDOVER_TIME);
+			// só para o lado da derrapagem
+			const travel = frontTravelAngle * rearTravelAngle > 0 ? frontTravelAngle : 0;
+			// virar para dentro mantém o drift, cada vez menos perto do batente, onde não sobra volante para segurá-lo;
+			// para fora o volante já vai sozinho, e somar o comando jogaria o carro para o outro lado
+			const inward = steerInput * travel > 0 ? 0 : steerInput;
+			const slack = Math.max(0, 1 - Math.abs(travel) / (HOLD_LIMIT * config.maxSteerVal));
+			const drift = travel + inward * authority * slack * this.peakSlipAngle;
+			const share = strength * slide;
+			targetSteering += share * (Math.min(config.maxSteerVal, Math.max(-config.maxSteerVal, drift)) - requested);
+			const selfSpeed = SELF_STEER_SPEED * speed;
+			effectiveSteerSpeed += share * (selfSpeed - effectiveSteerSpeed);
+			effectiveReturnSpeed += share * (selfSpeed - effectiveReturnSpeed);
+		}
+		this.slide = slide;
 
 		if (targetSteering !== 0) {
 			if (state.steeringAngle < targetSteering) {
@@ -136,6 +179,7 @@ export default class VehicleControl {
 		}
 
 		this.commands.steeringAngle = state.steeringAngle;
+		this.commands.selfSteering = slide * (state.steeringAngle - requested);
 	}
 
 	private updateDriving(input: InputFrame, dt: number, drivelineSpeed: number): void {

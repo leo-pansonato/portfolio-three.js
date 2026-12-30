@@ -3,6 +3,7 @@ import { getVehicleDefinition } from "../../src/data/vehicles";
 import { VehicleDefinition, VehicleDrivingConfig } from "../../src/data/vehicles/types";
 import { createInputFrame, InputFrame } from "../../src/input/InputFrame";
 import { peakSlip } from "../../src/vehicle/Tire";
+import { SELF_STEER_SPEED } from "../../src/vehicle/assists/counterSteer";
 import VehicleControl from "../../src/vehicle/VehicleControl";
 import { createVehicleState, NEUTRAL_GEAR, REVERSE_GEAR } from "../../src/vehicle/VehicleState";
 
@@ -73,6 +74,52 @@ describe("VehicleControl — volante", () => {
 		};
 		expect(hold(1)).toBeCloseTo(slide - peakSlip(DEFINITION.tire.lateral), 10);
 		expect(hold(-1)).toBe(0);
+	});
+
+	it("contraesterço automático: solto, o volante vai para onde o eixo dianteiro anda; para dentro, abre o ângulo", () => {
+		const control = new VehicleControl(DEFINITION, createVehicleState());
+		const tuning = { strength: 1, speed: 1, authority: 1 };
+		control.counterSteer = tuning;
+		const peak = peakSlip(DEFINITION.tire.lateral);
+		const hold = (steer: number, front: number, rear: number, speed = 25) => {
+			for (let i = 0; i < 120; i++) control.step(inputOf({ steer }), speed, DT, speed, 3000, front, rear);
+			return control.commands;
+		};
+		// traseira saindo numa curva à esquerda
+		expect(hold(0, -0.3, -0.4).steeringAngle).toBeCloseTo(-0.3, 10);
+		expect(control.commands.selfSteering).toBeCloseTo(-0.3, 10);
+		expect(hold(-1, -0.3, -0.4).steeringAngle).toBeCloseTo(-0.3 + 0.1 * peak, 10);
+		// perto do batente não há volante para segurar mais ângulo
+		expect(hold(-1, -0.4, -0.5).steeringAngle).toBeCloseTo(-0.4, 10);
+		// contraesterçar junto não soma
+		expect(hold(1, -0.3, -0.4).steeringAngle).toBeCloseTo(-0.3, 10);
+		// sem escorregar, quase parado ou de ré, o volante é só do motorista
+		expect(hold(0, -0.1, -0.9 * peak).steeringAngle).toBe(0);
+		expect(hold(0, -0.3, -0.4, 3).steeringAngle).toBe(0);
+		expect(control.commands.selfSteering).toBe(0);
+		// com metade da intensidade ele vai até a metade, e nada disso é pedido do motorista
+		tuning.strength = 0.5;
+		expect(hold(0, -0.3, -0.4).steeringAngle).toBeCloseTo(-0.15, 10);
+		expect(control.commands.selfSteering).toBeCloseTo(-0.15, 10);
+	});
+
+	it("a rapidez multiplica a velocidade do giro automático", () => {
+		const control = new VehicleControl(DEFINITION, createVehicleState());
+		control.counterSteer = { strength: 1, speed: 1.5, authority: 1 };
+		control.step(createInputFrame(), 25, DT, 25, 3000, -0.3, -0.4);
+		expect(control.commands.steeringAngle).toBeCloseTo(-1.5 * SELF_STEER_SPEED * DT, 10);
+	});
+
+	it("no fim da derrapagem, quem ainda contraesterça recebe o volante de volta aos poucos", () => {
+		const control = new VehicleControl(DEFINITION, createVehicleState());
+		control.counterSteer = { strength: 1, speed: 1, authority: 1 };
+		const input = inputOf({ steer: 1 });
+		for (let i = 0; i < 60; i++) control.step(input, 25, DT, 25, 3000, -0.2, -0.4);
+		control.step(input, 25, DT, 25, 3000, -0.2, -0.05);
+		const peak = peakSlip(DEFINITION.tire.lateral);
+		expect(control.commands.steeringAngle).toBeGreaterThan(-0.2 - 0.1 * peak);
+		for (let i = 0; i < 60; i++) control.step(input, 25, DT, 25, 3000, -0.2, -0.05);
+		expect(control.commands.steeringAngle).toBeCloseTo(-0.2 - peak, 10);
 	});
 
 	it("volta ao centro sem passar do zero", () => {

@@ -503,9 +503,19 @@ export default class VehiclePhysics {
 	 * com o volante neste ângulo as rodas dianteiras não derivam. Zero de ré.
 	 */
 	frontTravelAngle(): number {
+		return this.axleTravelAngle(0);
+	}
+
+	/** O mesmo, do eixo traseiro: como ele não esterça, é a deriva das rodas traseiras */
+	rearTravelAngle(): number {
+		return this.axleTravelAngle(2);
+	}
+
+	/** @param left índice da roda esquerda do eixo; a direita é a seguinte */
+	private axleTravelAngle(left: number): number {
 		const rotation = this.chassisBody.getRotation(this.tempQuaternion);
 		const point = this.tempHardPoint
-			.addVectors(this.connectionPoints[0], this.connectionPoints[1])
+			.addVectors(this.connectionPoints[left], this.connectionPoints[left + 1])
 			.multiplyScalar(0.5)
 			.applyQuaternion(rotation)
 			.add(this.chassisBody.getPosition(this.tempPosition));

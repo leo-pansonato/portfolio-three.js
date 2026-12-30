@@ -1,11 +1,21 @@
 import type { VehicleDefinition } from "../../../data/vehicles";
 import type { StabilityLevel } from "../../../vehicle/assists/DriverAssists";
 import { ABS_SYMBOL, STABILITY_SYMBOL, TRACTION_SYMBOL } from "../../components/symbols";
-import { Choice, SkewButton, Toggle } from "../controls";
+import { COUNTER_STEER_RANGES } from "../../../settings/settings";
+import { Choice, Range, SkewButton, Toggle } from "../controls";
 import { CUSTOM_SUMMARY, DRIVE_PRESETS, findPreset } from "../drivePresets";
 import { TabProps } from "./TabProps";
 
 const DEGREES = 180 / Math.PI;
+
+/** Ajuste fino do contraesterço, comum a todos os carros */
+const COUNTER_STEER = [
+	{ name: "strength", label: "Intensidade", hint: "100% = volante real solto" },
+	{ name: "speed", label: "Rapidez", hint: "Do giro automático do volante" },
+	{ name: "authority", label: "Seu comando", hint: "Virar para dentro abre o ângulo" },
+] as const;
+
+const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 interface VehicleTabProps extends TabProps {
 	vehicleId: string;
@@ -24,7 +34,9 @@ export default function VehicleTab({ settings, state, vehicleId, vehicle }: Vehi
 	];
 	const slide =
 		assists.stability === "off"
-			? "não corrige"
+			? assists.counterSteer
+				? "só o volante ajuda"
+				: "não corrige"
 			: `a partir de ${Math.round(stability[assists.stability].sideslipTolerance * DEGREES)}°`;
 	const lamps = [
 		assists.stability !== "normal" && {
@@ -82,6 +94,13 @@ export default function VehicleTab({ settings, state, vehicleId, vehicle }: Vehi
 						value={assists.steering}
 						onChange={(steering) => settings.setAssists(vehicleId, { steering })}
 					/>
+					<Toggle
+						icon={null}
+						label="Contraesterço automático"
+						hint="No drift, o volante vai sozinho. Ajustes abaixo: todos os carros"
+						value={assists.counterSteer}
+						onChange={(counterSteer) => settings.setAssists(vehicleId, { counterSteer })}
+					/>
 				</div>
 				<aside className="menu-aside">
 					<h3>{preset?.name ?? "Personalizado"}</h3>
@@ -105,6 +124,23 @@ export default function VehicleTab({ settings, state, vehicleId, vehicle }: Vehi
 					</div>
 				</aside>
 			</div>
+			{assists.counterSteer && (
+				<div className="menu-tuning" role="group" aria-label="Contraesterço, em todos os carros">
+					{COUNTER_STEER.map(({ name, label, hint }) => (
+						<Range
+							key={name}
+							label={label}
+							hint={hint}
+							min={COUNTER_STEER_RANGES[name][0]}
+							max={COUNTER_STEER_RANGES[name][1]}
+							step={0.05}
+							value={state.counterSteer[name]}
+							format={percent}
+							onChange={(value) => settings.set("counterSteer", { [name]: value })}
+						/>
+					))}
+				</div>
+			)}
 		</>
 	);
 }

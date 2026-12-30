@@ -93,7 +93,7 @@ interface AttemptRecord {
 	routeVersion: number;
 	physicsVersion: number;
 	scoringVersion: number;
-	vehicle: { id: string; build: BuildData; assists: AssistSettings; index: number };
+	vehicle: { id: string; build: BuildData; assists: AssistSettings; counterSteer: CounterSteerSettings; index: number };
 	score: number;              // pontos, inteiro
 	ticks: number;              // passos de 1/60 s
 	splits: readonly { ticks: number; score: number }[];

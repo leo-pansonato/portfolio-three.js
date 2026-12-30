@@ -97,16 +97,19 @@ describe("consulta do piso da pista", () => {
 	});
 
 	it("não tem buraco nem degrau ao longo da via, inclusive no fecho da volta", () => {
+		let worst = 0;
 		for (const d of [-4.9, -2, 0, 2, 4.9]) {
 			let before = height(-0.05, d);
 			let slope = NaN;
 			for (let s = 0; s < length() + 1; s += 0.05) {
-				const now = height(s, d);
+				if (!surface.sample(...at(s, d), 100, sample)) throw new Error(`sem piso em s = ${s}, d = ${d}`);
+				const now = sample.height;
 				const newSlope = (now - before) / 0.05;
-				if (!Number.isNaN(slope)) expect(Math.abs(newSlope - slope)).toBeLessThan(0.004);
+				if (!Number.isNaN(slope)) worst = Math.max(worst, Math.abs(newSlope - slope));
 				[before, slope] = [now, newSlope];
 			}
 		}
+		expect(worst).toBeLessThan(0.004);
 	});
 
 	it("fora da via vale a planície, e o piso acima de maxY é ignorado", () => {

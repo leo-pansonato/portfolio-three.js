@@ -7,6 +7,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 - **Assistências** (`vehicle/assists/`, ARCHITECTURE §3.3), ligadas por padrão e separadas por carro. Teclas provisórias: T (estabilidade), Y (tração), B (ABS). Salvas por carro no `SettingsStore`.
 - **Pausa e configurações salvas** (ARCHITECTURE §3): entrega 4 do [plano](planos/2026-12-30-assistencias-pausa-e-menus.md). A câmera salva só entra quando o carro completo aparece, para não abrir dentro do carro de luz.
 - **Menus** (entrega 5): as teclas provisórias T, Y e B continuam, agora trocáveis na aba Controles. Fonte Archivo pelo Google Fonts, como a do conta-giros; servir as duas pelo próprio jogo está em aberto.
+- **Contraesterço automático** (`vehicle/assists/counterSteer`, ARCHITECTURE §3.3): liga e desliga por carro; intensidade, rapidez e comando do jogador valem para todos. M4 sem estabilidade nem tração, 72 manobras simuladas: 43 rodadas sem ele, 1 com ele. Não muda a condução sem derrapagem (teste). Com acelerador a fundo e a tecla presa para dentro, a M4 ainda pode rodar.
 - **Troca de carro** (entrega 6): pelo menu ou pelas teclas 1 e 2, usa o amanhecer (`Game.playVehicleDawn`); o modelo completo espera a onda passar. Fora dele: abertura e movimento reduzido.
 
 | | M4 com | M4 sem | G63 com | G63 sem |

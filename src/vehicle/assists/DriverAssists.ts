@@ -23,10 +23,12 @@ export interface AssistSettings {
 	stability: StabilityLevel;
 	/** Volante para no limite de aderência das dianteiras (VehicleControl) */
 	steering: boolean;
+	/** Contraesterço automático na derrapagem (VehicleControl) */
+	counterSteer: boolean;
 }
 
 export function createAssistSettings(): AssistSettings {
-	return { abs: true, traction: true, stability: "normal", steering: true };
+	return { abs: true, traction: true, stability: "normal", steering: true, counterSteer: true };
 }
 
 /**
@@ -107,7 +109,7 @@ export default class DriverAssists {
 	private stepStability(commands: VehicleCommands, telemetry: Readonly<VehicleTelemetry>, dt: number): void {
 		const { stability } = this.settings;
 		if (stability === "off" || commands.handbrakeTorque > 0) this.stability.reset();
-		else this.stability.step(telemetry, this.definition.assists.stability[stability], dt);
+		else this.stability.step(telemetry, this.definition.assists.stability[stability], dt, commands.selfSteering);
 		this.stabilityActive = this.stability.active;
 		commands.throttle *= this.stability.throttleScale;
 	}

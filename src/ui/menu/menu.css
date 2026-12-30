@@ -441,6 +441,25 @@
 	background: rgba(14, 13, 12, 0.9);
 }
 
+/* Barras em linhas compactas, com a explicação ao lado do nome */
+.menu-tuning {
+	max-width: calc(var(--u) * 624);
+	padding-top: calc(var(--u) * 4);
+	border-top: 1px solid var(--menu-line);
+}
+
+.menu-tuning .menu-row {
+	min-height: 0;
+	padding: calc(var(--u) * 5) 0;
+	border: 0;
+}
+
+.menu-tuning b,
+.menu-tuning small {
+	display: inline;
+	margin-right: calc(var(--u) * 12);
+}
+
 .menu-aside h3 {
 	margin: 0;
 	font-size: calc(var(--u) * 20);
