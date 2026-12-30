@@ -1,10 +1,9 @@
 import { VehiclePowertrainConfig } from "../data/vehicles/types";
 import { DrivelineCommands } from "./Driveline";
 import { RAD_PER_SECOND_TO_RPM } from "./Engine";
-import { NEUTRAL_GEAR, REVERSE_GEAR, VehicleState } from "./VehicleState";
+import GearSelector, { gearRatio } from "./GearSelector";
+import { VehicleState } from "./VehicleState";
 
-/** Resto de arredondamento ao descontar passos do tempo de troca (s) */
-const SHIFT_TIME_EPSILON = 1e-9;
 /** Faixa abaixo da velocidade máxima em que o acelerador cai linearmente a zero (m/s) */
 const SPEED_LIMITER_RAMP = 1;
 /**
@@ -17,13 +16,6 @@ function ramp(value: number): number {
 	return Math.min(1, Math.max(0, value));
 }
 
-/** Relação total da caixa com o diferencial na marcha dada (adimensional; negativa em ré, 0 em ponto morto) */
-export function gearRatio(config: Readonly<VehiclePowertrainConfig>, gear: number): number {
-	if (gear === NEUTRAL_GEAR) return 0;
-	if (gear === REVERSE_GEAR) return -config.reverseRatio * config.finalDriveRatio;
-	return config.gearRatios[gear - 1] * config.finalDriveRatio;
-}
-
 /** Pedido de tração para um passo */
 export interface PowertrainRequest {
 	/** Acelerador (0–1) */
@@ -34,21 +26,24 @@ export interface PowertrainRequest {
 }
 
 /**
- * Central do motor e do câmbio automático (ADR-0003, etapas 1 e 4): escolhe a marcha pela velocidade do veículo
- * para a frente (andando de ré, as marchas à frente ficam na 1ª), com histerese, e comanda acelerador, embreagem e conversor para o trem de força (Driveline), que é dono da rotação
- * do motor. Embreagem: fecha com a rotação da entrada do câmbio (rodando) e, sem conversor, também com a do motor
- * quando há acelerador (arrancada). Na troca, embreagem e conversor abrem e voltam a acoplar ao longo do tempo de
- * troca, e o acelerador leva o motor à rotação nova (corta com o motor acima dela, abre com ele abaixo). Com conversor,
- * ele desacopla o motor parado sem acelerador. Ponto morto (marcha 0) só sai com acelerador ou ré.
+ * Central do motor e do câmbio (ADR-0003, etapas 1 e 4): com a marcha do GearSelector, comanda acelerador, embreagem e
+ * conversor para o trem de força (Driveline), que é dono da rotação do motor. Embreagem: fecha com a rotação da entrada
+ * do câmbio (rodando) e, sem conversor, também com a do motor quando há acelerador (arrancada). Na troca, embreagem e
+ * conversor abrem e voltam a acoplar ao longo do tempo de troca, e o acelerador leva o motor à rotação nova (corta com o
+ * motor acima dela, abre com ele abaixo). Com conversor, ele desacopla o motor parado sem acelerador.
  * Altera só o VehicleState recebido; sem alocação por passo.
  */
 export default class Powertrain {
+	readonly gears: GearSelector;
+
 	constructor(
 		private readonly config: Readonly<VehiclePowertrainConfig>,
 		/** Raio da roda (m) */
 		private readonly wheelRadius: number,
 		private readonly state: VehicleState,
-	) {}
+	) {
+		this.gears = new GearSelector(config, wheelRadius, state);
+	}
 
 	/**
 	 * Avança um passo de física e escreve os comandos do trem de força em `out`
@@ -66,21 +61,7 @@ export default class Powertrain {
 		const config = this.config;
 		const state = this.state;
 
-		const shiftTimeRemaining = state.shiftTimeRemaining - dt;
-		state.shiftTimeRemaining = shiftTimeRemaining > SHIFT_TIME_EPSILON ? shiftTimeRemaining : 0;
-		if (request.reverse !== (state.gear === REVERSE_GEAR)) {
-			state.gear = request.reverse ? REVERSE_GEAR : 1;
-			state.shiftTimeRemaining = 0;
-		}
-		// marchas à frente pela velocidade para a frente: andando para trás conta como parado (fica na 1ª)
-		const shiftSpeed = Math.max(0, forwardSpeed);
-		if (state.gear === NEUTRAL_GEAR && request.throttle > 0) {
-			state.gear = this.gearForSpeed(shiftSpeed);
-			state.shiftTimeRemaining = 0;
-		} else if (state.gear > 0 && state.shiftTimeRemaining === 0) {
-			this.selectForwardGear(shiftSpeed);
-		}
-
+		this.gears.step(request.reverse, request.throttle, forwardSpeed, drivelineSpeed, dt);
 		const ratio = this.overallRatio(state.gear);
 		state.boostMultiplier = request.boost ? config.boostTorqueMultiplier : 1;
 		out.gearRatio = ratio;
@@ -122,38 +103,5 @@ export default class Powertrain {
 	/** Relação total da caixa com o diferencial na marcha dada (adimensional; negativa em ré, 0 em ponto morto) */
 	overallRatio(gear: number): number {
 		return gearRatio(this.config, gear);
-	}
-
-	/** Rotação da entrada do câmbio na marcha dada com o veículo na velocidade dada (rpm; velocidade ≥ 0) */
-	private drivelineRpm(vehicleSpeed: number, gear: number): number {
-		return (vehicleSpeed / this.wheelRadius) * Math.abs(this.overallRatio(gear)) * RAD_PER_SECOND_TO_RPM;
-	}
-
-	/** Menor marcha à frente em que a rotação fica abaixo do giro de troca */
-	private gearForSpeed(vehicleSpeed: number): number {
-		let gear = 1;
-		while (
-			gear < this.config.gearRatios.length &&
-			this.drivelineRpm(vehicleSpeed, gear) >= this.config.upshiftRpm
-		) {
-			gear++;
-		}
-		return gear;
-	}
-
-	private selectForwardGear(vehicleSpeed: number): void {
-		const config = this.config;
-		const state = this.state;
-		const rpm = this.drivelineRpm(vehicleSpeed, state.gear);
-		if (state.gear < config.gearRatios.length && rpm >= config.upshiftRpm) {
-			state.gear++;
-			state.shiftTimeRemaining = config.shiftTime;
-		} else if (state.gear > 1 && rpm < config.downshiftRpm) {
-			const lowerRpm = this.drivelineRpm(vehicleSpeed, state.gear - 1);
-			if (lowerRpm < config.upshiftRpm) {
-				state.gear--;
-				state.shiftTimeRemaining = config.shiftTime;
-			}
-		}
 	}
 }

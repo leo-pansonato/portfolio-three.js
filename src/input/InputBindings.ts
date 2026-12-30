@@ -10,6 +10,9 @@ export type InputAction =
 	| "selectVehicle1"
 	| "selectVehicle2"
 	| "resetVehicle"
+	| "shiftUp"
+	| "shiftDown"
+	| "toggleTransmission"
 	| "toggleAudio"
 	| "cycleStability"
 	| "toggleTraction"
@@ -23,6 +26,9 @@ export const INPUT_ACTIONS: readonly InputAction[] = [
 	"selectVehicle1",
 	"selectVehicle2",
 	"resetVehicle",
+	"shiftUp",
+	"shiftDown",
+	"toggleTransmission",
 	"toggleAudio",
 	"cycleStability",
 	"toggleTraction",
@@ -65,6 +71,9 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 		selectVehicle1: ["1"],
 		selectVehicle2: ["2"],
 		resetVehicle: ["r"],
+		shiftUp: ["e"],
+		shiftDown: ["q"],
+		toggleTransmission: ["g"],
 		toggleAudio: ["m"],
 		cycleStability: ["t"],
 		toggleTraction: ["y"],
@@ -80,6 +89,8 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 		togglePause: 9, // Start / Options
 		handbrake: 0, // A / X
 		boost: 5, // RB / R1
+		shiftUp: 1, // B / Círculo
+		shiftDown: 2, // X / Quadrado
 		cycleCamera: 3, // Y / Triângulo
 		resetCamera: 11, // R3
 		resetVehicle: 8, // Back / Share

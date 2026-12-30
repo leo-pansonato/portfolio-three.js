@@ -1,4 +1,4 @@
-import { AssistSettings } from "../vehicle/assists/DriverAssists";
+import { VehicleSettings } from "../vehicle/VehicleSettings";
 import { DEFAULT_SETTINGS, GameSettings, parseSettings } from "./settings";
 
 const STORAGE_KEY = "configuracoes";
@@ -48,10 +48,10 @@ export default class SettingsStore {
 		this.replace({ ...this.state, [section]: { ...current, ...change } });
 	}
 
-	/** Muda a eletrônica de um carro */
-	setAssists(vehicleId: string, change: Partial<AssistSettings>): void {
+	/** Muda a eletrônica ou o câmbio de um carro */
+	setVehicle(vehicleId: string, change: Partial<VehicleSettings>): void {
 		const current = this.state.vehicles[vehicleId];
-		const names = Object.keys(change) as (keyof AssistSettings)[];
+		const names = Object.keys(change) as (keyof VehicleSettings)[];
 		if (names.every((name) => change[name] === current[name])) return;
 		this.set("vehicles", { [vehicleId]: { ...current, ...change } });
 	}

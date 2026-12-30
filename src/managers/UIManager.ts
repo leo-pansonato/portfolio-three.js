@@ -212,6 +212,7 @@ export default class UIManager extends GameComponent {
 			frame.engineRpm = Math.max(frame.engineRpm, rise * 1.05 * definition.powertrain.revLimitRpm);
 		}
 		frame.gear = telemetry.gear;
+		frame.refusedShifts = player.refusedShifts;
 		const assists = player.getAssists();
 		const input = this.telltaleInput;
 		input.settings = assists.settings;

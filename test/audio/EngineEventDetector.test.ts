@@ -23,8 +23,11 @@ describe("eventos do motor", () => {
 	it("troca para cima e para baixo pela marcha; ré e ponto morto não contam", () => {
 		const detector = new EngineEventDetector();
 		detector.reset(1);
+		run(detector, 1, 1, 7000, 0.2); // no corte de giro a carga é baixa com o pé no fundo
 		expect(run(detector, 30, 2, 5000, 1)).toEqual(["upshift"]);
-		expect(run(detector, 30, 1, 4000, 0)).toEqual(["downshift"]);
+		run(detector, 30, 2, 4500, 0.2);
+		// na redução, a própria troca acelera o motor
+		expect(run(detector, 30, 1, 4000, 1)).toEqual(["downshift"]);
 		expect(run(detector, 30, -1, 2000, 0.5)).toEqual([]);
 		expect(run(detector, 30, 1, 2000, 0.5)).toEqual([]);
 		expect(run(detector, 30, 0, 1000, 0)).toEqual([]);
@@ -34,8 +37,18 @@ describe("eventos do motor", () => {
 	it("redução acelerando (kickdown) não toca o blip de redução", () => {
 		const detector = new EngineEventDetector();
 		detector.reset(3);
+		run(detector, 30, 3, 4000, 1);
 		expect(run(detector, 30, 2, 4000, 1)).toEqual([]);
-		expect(run(detector, 30, 1, 3000, 0.2)).toEqual(["downshift"]);
+	});
+
+	it("troca em giro baixo ou subida sem acelerador não toca a gravação de giro alto", () => {
+		const detector = new EngineEventDetector();
+		detector.reset(3);
+		run(detector, 1, 3, 3400, 0.4);
+		expect(run(detector, 30, 4, 3000, 0.4)).toEqual([]);
+		run(detector, 30, 4, 6000, 0);
+		expect(run(detector, 30, 5, 6000, 0)).toEqual([]);
+		expect(run(detector, 30, 4, 2500, 0)).toEqual([]);
 	});
 
 	it("tirar o pé rápido em rotação alta: corte ou estalos conforme o sorteio", () => {
@@ -75,6 +88,7 @@ describe("eventos do motor", () => {
 	it("intervalo mínimo entre eventos", () => {
 		const detector = new EngineEventDetector();
 		detector.reset(1);
+		run(detector, 1, 1, 6000, 1);
 		expect(detector.update(FRAME, 2, 6000, 1)).toBe("upshift");
 		expect(detector.update(FRAME, 3, 6000, 1)).toBeNull();
 		expect(run(detector, 30, 3, 6000, 1)).toEqual([]);

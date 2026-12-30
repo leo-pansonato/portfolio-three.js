@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
 import CriticalSpring from "../../src/ui/CriticalSpring";
@@ -145,6 +145,17 @@ describe("formatação", () => {
 });
 
 describe("HudStore", () => {
+	it("troca recusada muda o estado uma vez por recusa", () => {
+		const store = new HudStore();
+		const listener = vi.fn();
+		store.subscribe(listener);
+		store.frame.refusedShifts = 1;
+		store.publish(1 / 60);
+		store.publish(1 / 60);
+		expect(store.getState().refusedShifts).toBe(1);
+		expect(listener).toHaveBeenCalledTimes(1);
+	});
+
 	it("render só em mudança discreta: marcha constante não notifica, troca notifica uma vez", () => {
 		const store = new HudStore();
 		let renders = 0;

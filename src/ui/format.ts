@@ -1,3 +1,10 @@
+import type { TransmissionMode } from "../vehicle/GearSelector";
+
+export const TRANSMISSION_NAMES: Readonly<Record<TransmissionMode, string>> = {
+	automatic: "Automático",
+	manual: "Semiautomático",
+};
+
 /** Marcha da telemetria (1…n, 0 ponto morto, −1 ré) como texto do HUD */
 export function formatGear(gear: number): string {
 	if (gear < 0) return "R";

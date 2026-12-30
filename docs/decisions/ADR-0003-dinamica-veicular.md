@@ -248,3 +248,5 @@ Limitações:
 > **2026-12-30:** a resistência ao rolamento passou a valer sempre (15,6 e 34 N·m), o `linearDamping` do chassi foi zerado e o pneu ganhou sensibilidade à carga e aderência por eixo (ARCHITECTURE §3.3; números no HANDOFF).
 
 > **2026-12-30 (2):** curva longitudinal do pneu com `shape` 1,5 e freio acima da aderência, com ABS, tração e estabilidade em `vehicle/assists` (ARCHITECTURE §3.3; números no HANDOFF).
+
+> **2026-12-30 (3):** a escolha de marcha saiu do `Powertrain` para `vehicle/GearSelector`, que ganhou o modo semiautomático (ARCHITECTURE §3.3).

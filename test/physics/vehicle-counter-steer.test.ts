@@ -63,7 +63,7 @@ describe("contraesterço automático", () => {
 	it.each(["bmw_f82", "mercedes_g63"])("sem escorregar, não muda a condução (%s)", async (id) => {
 		const drive = async (counterSteer: boolean) => {
 			const rig = await createVehicleRig(getVehicleDefinition(id)!);
-			rig.assists.settings.counterSteer = counterSteer;
+			Object.assign(rig.assists.settings, { counterSteer });
 			rig.steps(30);
 			Object.assign(rig.input, { throttle: true });
 			rig.steps(180);
