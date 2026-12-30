@@ -6,22 +6,25 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setup() {
 	const log: string[] = [];
-	let finishCut: ((black: boolean) => void) | null = null;
+	let finishWait: ((arrived: boolean) => void) | null = null;
+	let onShot: (name: string) => void = () => {};
 	const camera = {
 		isInspecting: false,
-		startInspection() {
-			finishCut?.(false);
+		startInspection(handler: (name: string) => void) {
+			onShot = handler;
+			onShot("roda");
+			finishWait?.(false);
 			this.isInspecting = true;
 			log.push("passeio");
 		},
 		stopInspection() {
 			if (this.isInspecting) log.push("volante");
 			this.isInspecting = false;
-			finishCut?.(false);
+			finishWait?.(false);
 		},
-		cutInspection: () => new Promise<boolean>((resolve) => (finishCut = resolve)),
+		inspectionRevealTime: () => new Promise<boolean>((resolve) => (finishWait = resolve)),
 	};
-	const dawn = { drop: () => log.push("corte"), reveal: async () => void log.push("amanhecer") };
+	const dawn = { drop: () => log.push("direto"), reveal: async () => void log.push("amanhecer") };
 	const controls = { frame: createInputFrame(), look: createLookInput() };
 	const hint = vi.fn();
 	const player = { warmBrakes: vi.fn(), showBrakeLights: vi.fn() };
@@ -45,13 +48,15 @@ function setup() {
 		accelerate,
 		world: () => worldReady(),
 		car: () => carReady(),
-		black: () => finishCut!(true),
+		revealTime: () => finishWait!(true),
+		shot: (name: string) => onShot(name),
+		player,
 	};
 }
 
 describe("GarageOpening", () => {
-	it("cenário e carro entram juntos, no preto", async () => {
-		const { log, opening, show, world, car, black } = setup();
+	it("na hora certa da tomada, o amanhecer revela o cenário e a varredura lenta, o carro", async () => {
+		const { log, opening, show, world, car, revealTime } = setup();
 		opening.start();
 		show();
 		const entrance = opening.modelEntrance();
@@ -61,11 +66,42 @@ describe("GarageOpening", () => {
 		car();
 		await flush();
 		expect(log).toEqual(["passeio"]);
-		black();
-		expect(await entrance).toBe("direta");
-		expect(log).toEqual(["passeio", "corte"]);
+		revealTime();
+		expect(await entrance).toBe("close-dianteiro");
+		expect(log).toEqual(["passeio", "amanhecer"]);
 		await flush();
 		expect(await opening.modelEntrance()).toBe("varredura");
+	});
+
+	it("numa tomada da traseira, a varredura sai de lá", async () => {
+		const { opening, show, world, car, revealTime, shot } = setup();
+		opening.start();
+		show();
+		const entrance = opening.modelEntrance();
+		world();
+		car();
+		shot("lanterna");
+		await flush();
+		revealTime();
+		expect(await entrance).toBe("close-traseiro");
+	});
+
+	it("a luz de freio acende aos poucos na tomada da lanterna e apaga ao assumir o volante", () => {
+		const { opening, shot, player, accelerate } = setup();
+		opening.start();
+		const level = () => player.showBrakeLights.mock.lastCall![0];
+		opening.update(2);
+		expect(level()).toBe(0);
+		shot("lanterna");
+		opening.update(1);
+		expect(level()).toBe(0);
+		opening.update(0.35);
+		expect(level()).toBeGreaterThan(0);
+		expect(level()).toBeLessThan(1);
+		opening.update(0.5);
+		expect(level()).toBe(1);
+		accelerate();
+		expect(level()).toBe(0);
 	});
 
 	it("quem já está dirigindo vê o amanhecer, sem esperar o carro", async () => {
@@ -82,7 +118,7 @@ describe("GarageOpening", () => {
 		expect(log).toEqual(["passeio", "volante", "amanhecer"]);
 	});
 
-	it("assumir o volante no meio do corte também leva ao amanhecer", async () => {
+	it("assumir o volante durante a espera também leva ao amanhecer", async () => {
 		const { log, opening, show, world, car, accelerate } = setup();
 		opening.start();
 		show();
@@ -95,8 +131,8 @@ describe("GarageOpening", () => {
 		expect(log).toEqual(["passeio", "volante", "amanhecer"]);
 	});
 
-	it("trocar de veículo no meio do corte recomeça o passeio e corta de novo", async () => {
-		const { log, opening, show, world, car, black } = setup();
+	it("trocar de veículo durante a espera recomeça o passeio e espera de novo", async () => {
+		const { log, opening, show, world, car, revealTime } = setup();
 		opening.start();
 		show();
 		const entrance = opening.modelEntrance();
@@ -106,8 +142,8 @@ describe("GarageOpening", () => {
 		opening.frameVehicle();
 		await flush();
 		expect(log).toEqual(["passeio", "passeio"]);
-		black();
-		expect(await entrance).toBe("direta");
+		revealTime();
+		expect(await entrance).toBe("close-dianteiro");
 	});
 
 	it("sem passeio (movimento reduzido), o cenário aparece direto", async () => {
@@ -116,6 +152,6 @@ describe("GarageOpening", () => {
 		const entrance = opening.modelEntrance();
 		world();
 		expect(await entrance).toBe("direta");
-		expect(log).toEqual(["corte"]);
+		expect(log).toEqual(["direto"]);
 	});
 });

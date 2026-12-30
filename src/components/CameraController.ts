@@ -127,9 +127,9 @@ export default class CameraController extends GameComponent {
 		this.inspection = new InspectionCamera(shots, onShot);
 	}
 
-	/** Escurece a imagem sem mudar de tomada; resolve `true` com a imagem preta, `false` se o passeio acabou */
-	cutInspection(): Promise<boolean> {
-		return this.inspection?.cut() ?? Promise.resolve(false);
+	/** Resolve `true` numa hora boa para revelar o carro na tomada em cena, `false` se o passeio acabou */
+	inspectionRevealTime(): Promise<boolean> {
+		return this.inspection?.revealTime() ?? Promise.resolve(false);
 	}
 
 	/** Volta à câmera do jogo com uma transição */

@@ -60,46 +60,46 @@ describe("InspectionCamera", () => {
 		expect(inspection.fade).toBeLessThan(0.1);
 	});
 
-	it("`cut` pedido cedo espera a tomada ser vista, escurece sem salto e segue nela até o fim", async () => {
+	it("a hora de revelar espera a tomada ser vista, sem mexer na luz nem no movimento dela", async () => {
 		const { inspection, seen, run } = setup();
 		run(0.5, true);
-		let black: boolean | null = null;
-		void inspection.cut().then((value) => (black = value));
-		let light = inspection.fade;
-		let waited = 0;
-		for (; waited < 90 && black === null; waited++) {
-			run(1 / 30, true);
-			expect(Math.abs(light - inspection.fade)).toBeLessThan(0.25);
-			light = inspection.fade;
-			await Promise.resolve();
-		}
-		expect(black).toBe(true);
-		expect(inspection.fade).toBe(0);
-		expect(waited / 30).toBeGreaterThan(1);
+		let arrived: boolean | null = null;
+		void inspection.revealTime().then((value) => (arrived = value));
+		run(0.4, true);
+		await Promise.resolve();
+		expect(arrived).toBeNull();
+		run(0.2, true);
+		await Promise.resolve();
+		expect(arrived).toBe(true);
 		run(1, true);
 		expect(inspection.fade).toBe(1);
-		run(shots[0].duration - 0.5 - waited / 30 - 1 - 0.2, true);
 		expect(seen).toEqual([shots[0].name]);
 	});
 
-	it("`cut` pedido perto do fim aproveita o corte para a próxima tomada", async () => {
+	it("perto do fim da tomada, a revelação fica para a próxima", async () => {
 		const { inspection, seen, run } = setup();
 		run(shots[0].duration - 2, true);
-		const cut = inspection.cut();
-		run(1, true);
-		expect(inspection.fade).toBe(1);
-		run(1.1, true);
-		expect(await cut).toBe(true);
-		expect(seen).toEqual([shots[0].name, shots[1].name]);
+		let arrived = false;
+		void inspection.revealTime().then((value) => (arrived = value));
+		run(2.5, true);
+		await Promise.resolve();
+		expect([arrived, seen]).toEqual([false, [shots[0].name, shots[1].name]]);
+		run(0.7, true);
+		await Promise.resolve();
+		expect(arrived).toBe(true);
 	});
 
-	it("sair no meio do corte avisa quem o pediu", async () => {
+	it("a revelação cabe em qualquer tomada do carro de luz, mesmo a 20 FPS", () => {
+		for (const { duration, needsModel } of shots) if (!needsModel) expect(duration).toBeGreaterThan(1 + 2.6 + 0.1);
+	});
+
+	it("sair do passeio avisa quem espera a hora de revelar", async () => {
 		const { inspection, run } = setup();
-		run(2, true);
-		const cut = inspection.cut();
+		const waiting = inspection.revealTime();
+		run(0.5, true);
 		inspection.leave();
-		expect(await cut).toBe(false);
-		expect(await inspection.cut()).toBe(false);
+		expect(await waiting).toBe(false);
+		expect(await inspection.revealTime()).toBe(false);
 	});
 
 	it("ao sair, contorna o carro em vez de atravessá-lo", () => {
