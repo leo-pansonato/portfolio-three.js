@@ -30,7 +30,7 @@ Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estr
 Contrato único entre o mundo e o carro. A etapa [05](05-estrada-terreno-e-colisoes.md) entrega a versão da estrada; a [02](02-fundamentos-da-simulacao.md#tarefas) entrega a versão plana.
 
 ```ts
-/** (novo) src/world/SurfaceProbe.ts — posições locais da bolha (m) */
+/** src/world/SurfaceProbe.ts — posições locais da bolha (m). Hoje: altura e normal; os demais campos entram em T03.4 */
 interface SurfaceSample {
 	height: number;          // altura do piso (m)
 	normal: Vec3Like;        // unitária

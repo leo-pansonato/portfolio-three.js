@@ -208,6 +208,7 @@ class Game {
 			this.scene,
 			this.inputManager.frame,
 			this.physicsManager,
+			this.environment.surface,
 			preparation,
 			lightCar,
 			this.settings.getState().game.vehicleId,

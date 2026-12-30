@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import Player from "../../src/components/Player";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { ScriptedInput } from "../support/sim";
+import FlatSurface from "../../src/world/FlatSurface";
 
 vi.mock("../../src/loaders/ModelLoader", () => ({
 	default: class {
@@ -57,7 +58,7 @@ describe("interpolação visual entre passos", () => {
 		const groundBody = physics.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
 		physics.createGroundCollider(groundBody, 0.8, 1000);
 		const input = new ScriptedInput();
-		const player = new Player(scene, input, physics);
+		const player = new Player(scene, input, physics, new FlatSurface(1000));
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		const frame = () => {

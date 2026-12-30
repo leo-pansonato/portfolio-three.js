@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { VehicleDefinition } from "../data/vehicles/types";
 import { createRaycastHit, PhysicsBody, PhysicsWorld, QuatLike, RaycastHit, Vec3Like } from "../physics/PhysicsWorld";
+import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import { aerodynamicDragImpulse } from "./aerodynamics";
 import Driveline, { DrivelineCommands } from "./Driveline";
 import { RAD_PER_SECOND_TO_RPM } from "./Engine";
+import { surfaceContact } from "./surfaceContact";
 import Suspension from "./Suspension";
 import Tire from "./Tire";
 import TireHeat from "./TireHeat";
@@ -25,6 +27,12 @@ import WheelDynamics, {
  */
 const CHASSIS_CONTACT_FORCE_THRESHOLD = 1000;
 
+/**
+ * Diferença (m) até a qual o raio e a consulta do piso são o mesmo chão, visto pelo colisor e pela função: vale o raio.
+ * Acima dela, vale o que estiver mais perto da roda.
+ */
+const SAME_SURFACE_TOLERANCE = 0.001;
+
 /** Valores de uma roda no passo anterior, para a interpolação visual */
 export interface WheelStepState {
 	/** Comprimento da suspensão (m) */
@@ -45,7 +53,7 @@ export interface ChassisState {
 
 /**
  * Física de um veículo sobre o corpo rígido (ADR-0003): chassi (corpo dinâmico + cuboid), suspensão por roda
- * (raio pelo PhysicsWorld, impulso no ponto de fixação) e pneus próprios (WheelDynamics: roda com inércia e
+ * (piso pelo SurfaceProbe e objetos por raio no PhysicsWorld, impulso no ponto de fixação) e pneus próprios (WheelDynamics: roda com inércia e
  * curva de Pacejka, impulso no ponto de contato, nos eixos da roda projetados no plano de contato) acoplados ao trem
  * de força (Driveline: motor, embreagem ou conversor, câmbio e diferenciais).
  * Rodas 0/1 dianteiras (esterçam), 2/3 traseiras. Dono do chassi; `destroy()` o remove do mundo.
@@ -69,6 +77,8 @@ export default class VehiclePhysics {
 	/** Pontos de fixação da suspensão (m, eixos locais do chassi) */
 	private readonly connectionPoints: THREE.Vector3[] = [];
 	private readonly hits: RaycastHit[] = [];
+	private readonly surfaceHit = createRaycastHit();
+	private readonly surfaceSample = createSurfaceSample();
 	/** Rodas que recebem o torque do motor */
 	private readonly driven: boolean[] = [];
 	/** Esterço por roda (rad) */
@@ -123,6 +133,7 @@ export default class VehiclePhysics {
 
 	constructor(
 		private readonly physicsWorld: PhysicsWorld,
+		private readonly surface: SurfaceProbe,
 		private readonly definition: VehicleDefinition,
 	) {
 		const physicsData = definition.physics;
@@ -237,7 +248,7 @@ export default class VehiclePhysics {
 	}
 
 	/**
-	 * Mede cada roda com um raio da fixação ao longo da suspensão (ignorando o chassi) e calcula as forças.
+	 * Mede cada roda da fixação ao longo da suspensão e calcula as forças.
 	 * Velocidade de compressão pela variação do comprimento no último passo (roda sem contato conta como estendida):
 	 * a velocidade do corpo ao fim do passo não é a média do passo (subpassos do motor) e daria força de amortecimento
 	 * em repouso. Logo após escrever o estado do chassi, vem da velocidade do corpo.
@@ -253,7 +264,7 @@ export default class VehiclePhysics {
 		for (let i = 0; i < this.connectionPoints.length; i++) {
 			const hardPoint = this.tempHardPoint.copy(this.connectionPoints[i]).applyQuaternion(rotation).add(position);
 			const hit = this.hits[i];
-			if (this.physicsWorld.castRayWithNormal(hardPoint, direction, rayLength, hit, chassis)) {
+			if (this.findContact(hardPoint, direction, rayLength, hit)) {
 				const length = Math.min(this.suspensionRestLength, Math.max(0, hit.distance - radius));
 				const compressionRate = this.suspensionLengthsValid
 					? (this.suspension.wheels[i].length - length) / dt
@@ -266,6 +277,24 @@ export default class VehiclePhysics {
 		this.suspensionLengthsValid = true;
 
 		this.suspension.computeForces();
+	}
+
+	/** Contato mais próximo ao longo da suspensão: piso (SurfaceProbe) ou objeto (raio, ignorando o chassi) */
+	private findContact(origin: Vec3Like, direction: Vec3Like, maxDistance: number, out: RaycastHit): boolean {
+		const surfaceHit = this.surfaceHit;
+		const onSurface = surfaceContact(this.surface, origin, direction, maxDistance, this.surfaceSample, surfaceHit);
+		const onCollider = this.physicsWorld.castRayWithNormal(origin, direction, maxDistance, out, this.chassisBody);
+		if (!onSurface || (onCollider && out.distance <= surfaceHit.distance + SAME_SURFACE_TOLERANCE))
+			return onCollider;
+		out.distance = surfaceHit.distance;
+		out.point.x = surfaceHit.point.x;
+		out.point.y = surfaceHit.point.y;
+		out.point.z = surfaceHit.point.z;
+		out.normal.x = surfaceHit.normal.x;
+		out.normal.y = surfaceHit.normal.y;
+		out.normal.z = surfaceHit.normal.z;
+		out.body = null;
+		return true;
 	}
 
 	/**
