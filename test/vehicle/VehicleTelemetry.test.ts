@@ -127,6 +127,8 @@ describe.each(["bmw_f82", "mercedes_g63"])("telemetria — %s", (vehicleId) => {
 	it("carga do motor: lenta parcial, plena acelerando, zero sem acelerador acima da lenta", async () => {
 		const sim = await createRapierSim(vehicleId);
 		const powertrain = getVehicleDefinition(vehicleId)!.powertrain;
+		// o controle de tração reduziria o acelerador
+		sim.player.setAssists({ traction: false, stability: "off" });
 		run(sim, 2);
 		let t = sim.player.getTelemetry();
 		expect(t.engineLoad).toBeGreaterThan(0);
@@ -168,6 +170,7 @@ describe.each(["bmw_f82", "mercedes_g63"])("telemetria — %s", (vehicleId) => {
 		const peakRatio = peakSlip(definition.tire.longitudinal);
 		const peakAngle = peakSlip(definition.tire.lateral);
 		const driven = definition.configs.tractionDisplacement === "all" ? [0, 1, 2, 3] : [2, 3];
+		sim.player.setAssists({ traction: false, stability: "off" });
 		run(sim, 2);
 		let t = sim.player.getTelemetry();
 		expect(t.wheels.every((w) => w.normalizedSlip < 0.01)).toBe(true);

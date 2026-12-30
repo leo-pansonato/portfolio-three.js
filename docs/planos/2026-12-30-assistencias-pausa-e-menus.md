@@ -1,6 +1,6 @@
 # Plano: ABS, tração, estabilidade, pausa e menus
 
-- **Status:** proposta, aguardando o usuário
+- **Status:** aprovado; entregas 1 a 3 feitas em 2026-12-30. Mudou no caminho: luzes dentro do conta-giros, no estilo do Forza Horizon 6, com luz própria para a tração e a do ABS piscando ao agir (pedido do usuário)
 - **Itens do roteiro:** P2-2 (assistências) e P2-6 (interface)
 
 ## O que o jogador ganha

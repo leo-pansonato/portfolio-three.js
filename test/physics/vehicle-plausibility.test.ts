@@ -26,11 +26,11 @@ const FRAME_DT = 1 / 60;
 const G = 9.82; // m/s², igual ao mundo (RapierPhysicsWorld)
 
 /**
- * 0–100 km/h (s): M4 F82 4,1 de fábrica; G63 W463A 4,5 de fábrica e 4,3 na Auto Zeitung. A arrancada aqui é sem
- * controle de tração.
+ * 0–100 km/h (s): M4 F82 4,1 de fábrica; G63 W463A 4,5 de fábrica e 4,3 na Auto Zeitung. A arrancada aqui usa o
+ * controle de tração, sem controle de largada.
  */
 const ZERO_TO_HUNDRED: Record<string, [number, number]> = {
-	bmw_f82: [3.9, 4.4],
+	bmw_f82: [3.9, 4.5],
 	mercedes_g63: [3.9, 4.6],
 };
 

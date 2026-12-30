@@ -3,6 +3,7 @@ import { createInputFrame } from "../../src/input/InputFrame";
 import { Replay } from "../../src/replay/Replay";
 import ReplayPlayback from "../../src/replay/ReplayPlayback";
 import ReplayRecorder from "../../src/replay/ReplayRecorder";
+import { createAssistSettings } from "../../src/vehicle/assists/DriverAssists";
 import { createRapierSim, RapierSimHandle } from "../support/rapierSim";
 import { DriveInput, idleInput } from "../support/sim";
 
@@ -165,6 +166,23 @@ describe("replay", () => {
 		expect(played.slice(0, recording.replay.stepCount)).toEqual(recording.poses);
 	});
 
+	it("usa as assistências da gravação e depois devolve as do motorista", async () => {
+		const sim = await createRapierSim("bmw_f82");
+		drive(sim, {}, 1.5, 1 / 60);
+		sim.player.setAssists({ abs: false, stability: "off" });
+		sim.player.startRecording();
+		drive(sim, { throttle: true }, 0.5, 1 / 60);
+		const replay = sim.player.stopRecording()!;
+		sim.player.setAssists({ abs: true, stability: "sport" });
+
+		sim.player.playReplay(replay);
+		expect(sim.player.getAssists().settings).toMatchObject({ abs: false, stability: "off" });
+		drive(sim, {}, 1, 1 / 60);
+
+		expect(sim.player.isReplaying).toBe(false);
+		expect(sim.player.getAssists().settings).toMatchObject({ abs: true, stability: "sport" });
+	});
+
 	it("reset durante a gravação a descarta", async () => {
 		const sim = await createRapierSim("bmw_f82");
 		sim.player.startRecording();
@@ -191,6 +209,7 @@ describe("ReplayRecorder / ReplayPlayback", () => {
 		steeringAngle: 0,
 		gear: 1,
 		shiftTimeRemaining: 0,
+		assists: createAssistSettings(),
 	};
 
 	it("devolve os InputFrame gravados, na ordem e com os mesmos valores", () => {

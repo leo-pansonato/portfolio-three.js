@@ -2,6 +2,21 @@
 
 Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar ao fim de cada bloco de trabalho.
 
+## Bloco de 2026-12-30 (2): ABS, tração, estabilidade e novo conta-giros
+
+- **Assistências** (`vehicle/assists/`, ARCHITECTURE §3.3), ligadas por padrão e separadas por carro. Teclas provisórias: T (estabilidade), Y (tração), B (ABS). Ainda não são salvas: é a entrega 4 do [plano](planos/2026-12-30-assistencias-pausa-e-menus.md).
+
+| | M4 com | M4 sem | G63 com | G63 sem |
+| --- | --- | --- | --- | --- |
+| 100–0 km/h | 33,9 m | 41,8 m | 36,1 m | 43,8 m |
+| 0–100 km/h | 4,4 s | 4,9 s | 4,2 s | 4,1 s |
+| Acelerador todo em curva, deriva máxima | 5° (MDM 10°) | roda em 1,5 s | 2° | 3° |
+
+- **Pneu:** a curva longitudinal ficou mais pontuda (`shape` 1,5), para a roda travada ou patinando perder cerca de 20% da aderência, e o freio passou a sobrar sobre o pneu. Por isso o 0–100 sem tração ficou mais lento que na tabela do bloco seguinte.
+- **Conta-giros** refeito a pedido, copiando o do Forza Horizon 6: arco em segmentos, ponteiro curto, velocidade no canto e luzes em arco acima da marcha.
+- **Diferenças do carro real:** a tração tem luz própria (nos dois carros ela divide a da estabilidade); a do ABS pisca ao agir; e há como desligar o ABS.
+- **Falta sentir ao volante** com uma pessoa e com controle: as tolerâncias ficam em `assists.stability` de cada carro.
+
 ## Bloco de 2026-12-30: aderência real, fumaça e plano dos próximos passos
 
 - **Aderência e desempenho medidos contra testes publicados** (mesma pista plana, 1/60 s, sem controle de tração nem ABS):
@@ -19,7 +34,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 - **Fumaça pelo calor** (`vehicle/TireHeat` → `wheel.vaporPower` → `render/TireSmoke`): só sai com a superfície acima de 200 °C. Queima parada fumega em ~2 s; arrancada e derrapada curta só marcam o piso; roda travada solta pouco. Custa 0,4 ms de GPU numa queima (RTX 3050, 720p). Ajuste fino: `SKIN_HEAT_CAPACITY` (quanto demora) e `DENSE_SMOKE_POWER` (quão densa). A temperatura ainda não muda a aderência.
 - **Sem controle de estabilidade** a M4 ainda roda com acelerador todo em curva, como a real com o DSC desligado.
 
-- **Próximo passo proposto, aguardando o usuário:** [ABS, tração, estabilidade, pausa e menus](planos/2026-12-30-assistencias-pausa-e-menus.md), com a linguagem visual da referência que ele enviou.
+- **Plano aprovado, entregas 1 a 3 feitas:** [ABS, tração, estabilidade, pausa e menus](planos/2026-12-30-assistencias-pausa-e-menus.md), com a linguagem visual da referência que ele enviou.
 
 ## Bloco de 2026-12-29 (2): abertura "Antes do amanhecer"
 
