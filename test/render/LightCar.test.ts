@@ -8,6 +8,7 @@ import LightCar from "../../src/render/LightCar";
 import VehicleView from "../../src/render/VehicleView";
 import VehiclePhysics from "../../src/vehicle/VehiclePhysics";
 import VehicleManager from "../../src/managers/VehicleManager";
+import { NO_SURFACE } from "../support/surface";
 
 const [bmw, g63] = Object.values(VEHICLE_DEFINITIONS);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -43,7 +44,7 @@ async function createView(lightCar: LightCar, options: { broken?: boolean } = {}
 		for (let t = 0; t < seconds; t += 1 / 60) view.update(1 / 60);
 	};
 	const show = (definition: typeof bmw) => {
-		view.setVehicle(definition, new VehiclePhysics(physics, definition));
+		view.setVehicle(definition, new VehiclePhysics(physics, NO_SURFACE, definition));
 		return view.load();
 	};
 	return { scene, view, show, finish, lights, run };

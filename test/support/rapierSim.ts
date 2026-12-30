@@ -2,6 +2,7 @@ import * as THREE from "three";
 import Player from "../../src/components/Player";
 import { PhysicsWorld } from "../../src/physics/PhysicsWorld";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
+import FlatSurface from "../../src/world/FlatSurface";
 import { ScriptedInput, SimHandle, VehicleSnapshot } from "./sim";
 
 /**
@@ -32,7 +33,7 @@ export async function createRapierSim(
 	physicsWorld.createGroundCollider(groundBody, 0.8, groundHalfSize);
 
 	const scripted = new ScriptedInput();
-	const player = new Player(scene, scripted, physicsWorld);
+	const player = new Player(scene, scripted, physicsWorld, new FlatSurface(groundHalfSize));
 
 	if (vehicleId !== "bmw_f82") {
 		await player.changeVehicle(vehicleId);

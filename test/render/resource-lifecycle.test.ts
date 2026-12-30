@@ -6,6 +6,7 @@ import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { collectGpuResources as collectAll, GpuResource } from "../../src/render/disposeObjects";
 import { isNeutralTexture } from "../../src/render/shaderVariants";
 import { ScriptedInput } from "../support/sim";
+import { NO_SURFACE } from "../support/surface";
 
 /** Recursos dos objetos, sem as texturas neutras que todos os materiais compartilham */
 function collectGpuResources(roots: Iterable<THREE.Object3D>): Set<GpuResource> {
@@ -65,7 +66,7 @@ class FakeGpu {
 async function createPlayer() {
 	const scene = new THREE.Scene();
 	const physics = await RapierPhysicsWorld.create(scene);
-	const player = new Player(scene, new ScriptedInput(), physics);
+	const player = new Player(scene, new ScriptedInput(), physics, NO_SURFACE);
 	await wait(5);
 	return { scene, physics, player };
 }

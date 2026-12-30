@@ -5,10 +5,14 @@ import Ground from "../render/Ground";
 import GroundTextures from "../render/GroundTextures";
 import EnvironmentFilter from "../render/EnvironmentFilter";
 import Sky, { ENVIRONMENT_WIDTH } from "../render/Sky";
+import FlatSurface from "../world/FlatSurface";
+import { SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
 
 /** Lado das caixas (m) */
 const OBSTACLE_SIZE = 3;
+/** Metade do lado do piso (m) */
+const GROUND_HALF_SIZE = 1000;
 
 /**
  * Ambiente de jogo: dono do plano, das caixas (meshes e corpos) e do céu
@@ -19,6 +23,8 @@ export default class Environment extends GameComponent {
 	private bodies: PhysicsBody[] = [];
 	private readonly ground = new Ground();
 	private obstacles: THREE.Mesh[] = [];
+	/** Piso que as rodas consultam; o colisor do plano segura o chassi e os objetos */
+	readonly surface: SurfaceProbe = new FlatSurface(GROUND_HALF_SIZE);
 	private sky: Sky | null = new Sky();
 	private fallbackLight: THREE.HemisphereLight | null = null;
 	/** Dono do mapa de iluminação da cena */
@@ -66,7 +72,7 @@ export default class Environment extends GameComponent {
 			type: "static",
 			position: { x: 0, y: 0, z: 0 },
 		});
-		this.physicsWorld.createGroundCollider(groundBody, 0.8, 1000);
+		this.physicsWorld.createGroundCollider(groundBody, 0.8, GROUND_HALF_SIZE);
 		this.bodies.push(groundBody);
 	}
 

@@ -6,7 +6,7 @@ Transformar o plano em entregas jogáveis, na ordem certa, e registrar a revisã
 
 - **Resultado observável:** cada entrega pode ser jogada, medida e recusada.
 - **Dependências:** todas as etapas.
-- **Situação:** nenhuma entrega foi iniciada.
+- **Situação:** E0 em andamento; T02.1 concluída.
 
 ## Entregas
 
@@ -225,3 +225,12 @@ Esta etapa não cria tarefas de construção. A manutenção é: ao concluir uma
 - **Aceite:** os 390 testes atuais passam sem regravar referências; a trajetória do teste de determinismo é idêntica à anterior nos dois carros; o passo não fica mais lento que 5%; as caixas do cenário continuam sendo obstáculo para o chassi.
 - **Atenção:** hoje a roda sobe em qualquer colisor, inclusive nas caixas. Se a versão plana mudar esse comportamento, combinar com o raio atual para objetos, em vez de alterar o resultado.
 - **Depois:** T03.1, a pista de prova.
+
+**Resultado (2026-12-30, concluída):**
+
+- **Como ficou:** a roda usa o que estiver mais perto, piso ou objeto. Com diferença de até 1 mm entre os dois, vale o raio, e por isso nada muda no plano.
+- **Trajetória:** idêntica bit a bit nos dois carros, em 24,5 s de roteiro, com e sem caixas no caminho, quando o mundo já foi simulado uma vez.
+- **Única mudança:** antes do primeiro passo o Rapier ainda não enxerga o chão. O G63, que nasce ao alcance dele, levava um tranco para cima de 2,2 m/s; agora assenta.
+- **Tempo do passo:** mediana de 0,069 ms antes e depois, medida alternando as versões.
+- **Testes:** os 390 passaram sem regravar referências; entraram 9 novos.
+- **Indício para T03.2:** sem colisor de chão, só com a consulta, a posição final difere menos de 1 cm da obtida com o colisor.

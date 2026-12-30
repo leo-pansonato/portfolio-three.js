@@ -4,6 +4,7 @@ import Player from "../../src/components/Player";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { ScriptedInput } from "../support/sim";
+import { NO_SURFACE } from "../support/surface";
 
 const loadDelayMs: Record<string, number> = {};
 
@@ -27,7 +28,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function createPlayer() {
 	const scene = new THREE.Scene();
 	const physics = await RapierPhysicsWorld.create(scene);
-	const player = new Player(scene, new ScriptedInput(), physics);
+	const player = new Player(scene, new ScriptedInput(), physics, NO_SURFACE);
 	return { scene, physics, player };
 }
 
@@ -81,7 +82,7 @@ describe("estado de runtime do veículo", () => {
 		const scene = new THREE.Scene();
 		const physics = await RapierPhysicsWorld.create(scene);
 		const input = new ScriptedInput();
-		const player = new Player(scene, input, physics);
+		const player = new Player(scene, input, physics, NO_SURFACE);
 		await wait(5);
 
 		input.state.left = true;

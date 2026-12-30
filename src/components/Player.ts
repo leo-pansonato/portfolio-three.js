@@ -10,6 +10,7 @@ import VehiclePhysics from "../vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../vehicle/VehicleState";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 import Entity from "./Entity";
+import { SurfaceProbe } from "../world/SurfaceProbe";
 
 /**
  * Veículo do jogador: liga input, controle (VehicleControl), física (VehiclePhysics) e visual (VehicleView)
@@ -38,6 +39,7 @@ export default class Player extends Entity {
 		scene: THREE.Scene,
 		input: Readonly<InputFrame>,
 		physicsManager: PhysicsWorld,
+		private readonly surface: SurfaceProbe,
 		preparation: ModelPreparation | null = null,
 		lightCar: LightCar | null = null,
 		vehicleId = "bmw_f82",
@@ -63,7 +65,7 @@ export default class Player extends Entity {
 		this.vehicleData = definition;
 		this.state = createVehicleState(definition.powertrain.idleRpm);
 		this.control = new VehicleControl(definition, this.state);
-		this.physics = new VehiclePhysics(this.physicsManager, definition);
+		this.physics = new VehiclePhysics(this.physicsManager, this.surface, definition);
 		this.assists = new DriverAssists(definition, this.vehicleAssistSettings());
 
 		// controle por passo: InputFrame do quadro → volante e forças → controlador

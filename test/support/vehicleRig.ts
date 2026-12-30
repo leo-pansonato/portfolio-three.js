@@ -6,6 +6,8 @@ import DriverAssists, { createAssistSettings } from "../../src/vehicle/assists/D
 import VehicleControl from "../../src/vehicle/VehicleControl";
 import VehiclePhysics from "../../src/vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../../src/vehicle/VehicleState";
+import FlatSurface from "../../src/world/FlatSurface";
+import { SurfaceProbe } from "../../src/world/SurfaceProbe";
 import { DriveInput, ScriptedInput, SimHandle, VehicleSnapshot } from "./sim";
 
 /**
@@ -26,19 +28,27 @@ export interface VehicleRig extends SimHandle {
 	dispose(): void;
 }
 
+/**
+ * @param surface piso que as rodas consultam
+ * @param groundCollider colisor do plano; sem ele, só a consulta segura o carro
+ */
 export async function createVehicleRig(
 	definition: VehicleDefinition,
 	fixedTimeStep = 1 / 60,
 	groundHalfSize = 1000,
+	surface: SurfaceProbe = new FlatSurface(groundHalfSize),
+	groundCollider = true,
 ): Promise<VehicleRig> {
 	const physicsWorld: PhysicsWorld = await RapierPhysicsWorld.create(new THREE.Scene(), fixedTimeStep);
-	const ground = physicsWorld.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
-	physicsWorld.createGroundCollider(ground, 0.8, groundHalfSize);
+	if (groundCollider) {
+		const ground = physicsWorld.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
+		physicsWorld.createGroundCollider(ground, 0.8, groundHalfSize);
+	}
 
 	const scripted = new ScriptedInput();
 	const state = createVehicleState(definition.powertrain.idleRpm);
 	const control = new VehicleControl(definition, state);
-	const physics = new VehiclePhysics(physicsWorld, definition);
+	const physics = new VehiclePhysics(physicsWorld, surface, definition);
 	const assists = new DriverAssists(definition, createAssistSettings());
 	physicsWorld.addPreStepCallback((dt) => {
 		physics.updateTelemetry(dt, state);
