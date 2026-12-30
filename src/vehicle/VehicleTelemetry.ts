@@ -55,8 +55,6 @@ export interface VehicleTelemetry {
 	steeringAngle: number;
 	/** Pedal de freio aplicado (0–1), sem o freio de mão */
 	brake: number;
-	/** Freio de mão puxado */
-	handbrake: boolean;
 	/** Rotação do motor (rpm) */
 	engineRpm: number;
 	/** Marcha engatada: 1…n à frente, 0 ponto morto, −1 ré */
@@ -85,7 +83,6 @@ export function createVehicleTelemetry(): VehicleTelemetry {
 		lateralAccelerationG: 0,
 		steeringAngle: 0,
 		brake: 0,
-		handbrake: false,
 		engineRpm: 0,
 		gear: 1,
 		clutchSlipRpm: 0,
