@@ -206,6 +206,19 @@ export default class LightingManager extends GameComponent {
 		}
 	}
 
+	/** Lado de cada mapa de sombra (px); o mapa é recriado no próximo quadro */
+	setShadowMapSize(size: number): void {
+		if (size === this.config.shadowMapSize || !this.csm) return;
+		this.config.shadowMapSize = size;
+		this.csm.shadowMapSize = size;
+		for (const { shadow } of this.csm.lights) {
+			shadow.mapSize.set(size, size);
+			shadow.dispose();
+			shadow.map = null;
+		}
+		this.updateFrustums();
+	}
+
 	/**
 	 * Remove luzes e helper da cena, libera shadow maps e desfaz o CSM dos materiais
 	 */

@@ -9,6 +9,7 @@ import Environment from "./components/Environment";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
 import GarageOpening from "./opening/GarageOpening";
+import { DEFAULT_INPUT_BINDINGS, InputBindings } from "./input/InputBindings";
 import InputManager from "./input/InputManager";
 import { devMode } from "./managers/DevModeManager";
 import LightingManager from "./managers/LightingManager";
@@ -29,15 +30,23 @@ import { vehicleOcclusion } from "./render/vertexOcclusion";
 import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
-import PostProcessing, { readPostSettings } from "./render/PostProcessing";
+import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProcessing";
+import SettingsStore from "./settings/SettingsStore";
+import { GameSettings } from "./settings/settings";
 
 /** Configuração do pipeline de cor. A exposição pode ser sobrescrita com `?exposure=<n>` na URL. */
 const RENDER_CONFIG = {
 	toneMapping: THREE.AgXToneMapping as THREE.ToneMapping,
 	exposure: 1.3,
-	maxPixelRatio: 2,
 	cameraNear: 0.1,
 	cameraFar: 1000,
+};
+
+/** O que cada qualidade muda além dos passes de imagem: resolução máxima e lado dos mapas de sombra (px) */
+const QUALITY: Record<PostQuality, { pixelRatio: number; shadowMapSize: number }> = {
+	baixa: { pixelRatio: 1, shadowMapSize: 1024 },
+	media: { pixelRatio: 2, shadowMapSize: 2048 },
+	alta: { pixelRatio: 2, shadowMapSize: 2048 },
 };
 
 function createVehicleSamples(): THREE.Group {
@@ -45,6 +54,13 @@ function createVehicleSamples(): THREE.Group {
 	const materials = createVehicleShaderSamples();
 	materials.push(createDiscMaterial(materials[materials.length - 1], geometry));
 	return new THREE.Group().add(...materials.map((material) => new THREE.Mesh(geometry, material)));
+}
+
+/** Teclas em vigor: a escolhida pelo jogador substitui as do padrão */
+function resolveKeys(chosen: GameSettings["keys"]): InputBindings["keys"] {
+	const keys: Record<string, readonly string[]> = { ...DEFAULT_INPUT_BINDINGS.keys };
+	for (const [control, key] of Object.entries(chosen)) keys[control] = [key];
+	return keys as InputBindings["keys"];
 }
 
 function readExposure(): number {
@@ -79,6 +95,16 @@ class Game {
 	/** Preferência do sistema: sem passeio de câmera, onda, varredura nem ponteiro de partida */
 	private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+	private readonly settings = SettingsStore.forBrowser();
+	private readonly url = new URLSearchParams(window.location.search);
+	/** Qualidade em uso; a da URL vale até o jogador escolher outra */
+	private quality: PostQuality = this.settings.getState().graphics.quality;
+	private worldReady: Promise<void> = Promise.resolve();
+	private paused = false;
+	/** Com o jogo pausado, só redesenha quando algo muda */
+	private needsRedraw = false;
+	private relockPointer = false;
+
 	public ui!: UIManager;
 	public inputManager!: InputManager;
 	public environment!: Environment;
@@ -103,7 +129,8 @@ class Game {
 		// gerenciador de desempenho
 		this.performanceManager = new PerformanceManager();
 
-		if (new URLSearchParams(window.location.search).get("ao") === "0") vehicleOcclusion.value = 0;
+		if (this.url.get("ao") === "0") vehicleOcclusion.value = 0;
+		devMode.setEnabled(this.settings.getState().game.devMode);
 
 		// instanciando a cena
 		this.scene = new THREE.Scene();
@@ -121,6 +148,7 @@ class Game {
 
 		// instanciando o renderizador e adicionando ao DOM; com pós-processamento o AA é feito na cadeia de passes
 		const postSettings = readPostSettings(window.location.search);
+		if (postSettings.quality) this.quality = postSettings.quality;
 		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled });
 		// a conferência de erros espera cada shader; em produção eles já foram validados
 		this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
@@ -131,7 +159,7 @@ class Game {
 		this.renderer.toneMapping = RENDER_CONFIG.toneMapping;
 		this.renderer.toneMappingExposure = this.exposure;
 
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER_CONFIG.maxPixelRatio));
+		this.applyPixelRatio();
 		this.renderer.setSize(window.innerWidth, window.innerHeight, true);
 
 		// linkando o renderizador ao container no HTML
@@ -144,11 +172,9 @@ class Game {
 		this.environment = new Environment(this.scene, this.physicsManager, this.renderer);
 		this.lightingManager = new LightingManager(this.scene, this.camera);
 		if (postSettings.enabled) {
-			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, postSettings.quality);
+			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, this.quality);
 		}
-		if (new URLSearchParams(window.location.search).get("adaptive") !== "0") {
-			this.adaptiveResolution = new AdaptiveResolution();
-		}
+		this.lightingManager.setShadowMapSize(QUALITY[this.quality].shadowMapSize);
 		const warmup = new ModelWarmup(
 			this.renderer,
 			this.scene,
@@ -165,6 +191,7 @@ class Game {
 		const worldReady = this.prepareFirstImage([...night.materials, ...lightCar.materials]).then(() =>
 			this.prepareWorld(warmup),
 		);
+		this.worldReady = worldReady;
 		let carReady!: () => void;
 		const firstCar = new Promise<void>((resolve) => (carReady = resolve));
 		const preparation = {
@@ -177,7 +204,14 @@ class Game {
 				return entrance;
 			},
 		};
-		this.player = new Player(this.scene, this.inputManager.frame, this.physicsManager, preparation, lightCar);
+		this.player = new Player(
+			this.scene,
+			this.inputManager.frame,
+			this.physicsManager,
+			preparation,
+			lightCar,
+			this.settings.getState().game.vehicleId,
+		);
 		this.cameraController = new CameraController(
 			this.camera,
 			this.player,
@@ -187,6 +221,8 @@ class Game {
 		this.audio = new VehicleAudio(this.player, this.physicsManager);
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
+		this.applySettings(this.settings.getState());
+		this.settings.subscribe((now, before) => this.applySettings(now, before));
 		this.bindInputActions();
 		this.ui.bindReplayControls(this.player);
 		this.ui.mountRaceHud();
@@ -213,6 +249,10 @@ class Game {
 
 		// redimensionamento de tela
 		window.addEventListener("resize", () => this.handleResize());
+		// durante o passeio de abertura não há o que pausar
+		window.addEventListener("blur", () => {
+			if (!this.cameraController.isInspecting) this.setPaused(true);
+		});
 
 		// inicia o loop do jogo
 		this.gameLoopBound(performance.now());
@@ -223,7 +263,7 @@ class Game {
 			compileMaterials(this.renderer, materials, this.postProcessing?.sceneTarget ?? null, Priority.FIRST),
 			this.postProcessing?.compileOutput(),
 		]);
-		this.canRender = true;
+		this.canRender = this.needsRedraw = true;
 		performance.mark("madrugada-pronta");
 	}
 
@@ -242,12 +282,77 @@ class Game {
 		performance.mark("cenario-pronto");
 	}
 
+	/** Leva aos sistemas o que mudou nas escolhas do jogador; sem `before`, leva tudo */
+	private applySettings(now: GameSettings, before?: GameSettings): void {
+		if (now.game !== before?.game) devMode.setEnabled(now.game.devMode);
+		if (now.camera !== before?.camera) {
+			this.cameraController.sensitivity = now.camera.sensitivity;
+			this.cameraController.invertY = now.camera.invertY;
+			// na abertura, a câmera escolhida só entra quando o carro completo aparecer
+			if (before) this.cameraController.setMode(now.camera.mode);
+		}
+		if (now.audio !== before?.audio) {
+			this.audio.setMuted(now.audio.muted);
+			this.audio.setVolumes(now.audio);
+		}
+		if (now.graphics !== before?.graphics) {
+			const { adaptiveResolution, quality } = now.graphics;
+			if (adaptiveResolution !== before?.graphics.adaptiveResolution) {
+				const allowed = before !== undefined || this.url.get("adaptive") !== "0";
+				this.adaptiveResolution = adaptiveResolution && allowed ? new AdaptiveResolution() : null;
+				this.applyPixelRatio();
+			}
+			if (before && quality !== before.graphics.quality) void this.changeQuality(quality);
+		}
+		if (now.keys !== before?.keys) this.inputManager.setKeys(resolveKeys(now.keys));
+		for (const [id, assists] of Object.entries(now.vehicles)) {
+			if (assists !== before?.vehicles[id]) this.player.setAssists(id, assists);
+		}
+		this.needsRedraw = true;
+	}
+
+	/** Troca os passes de imagem sem travar: os novos só entram depois de compilados */
+	private async changeQuality(quality: PostQuality): Promise<void> {
+		this.quality = quality;
+		await this.worldReady;
+		if (quality !== this.quality) return;
+		if (this.postProcessing && this.postProcessing.quality !== quality) {
+			const next = new PostProcessing(this.renderer, this.scene, this.camera, quality);
+			await next.compileOutput();
+			await next.compileEffects();
+			if (quality !== this.quality) {
+				next.dispose();
+				return;
+			}
+			this.postProcessing.dispose();
+			this.postProcessing = next;
+		}
+		this.lightingManager.setShadowMapSize(QUALITY[quality].shadowMapSize);
+		this.applyPixelRatio();
+		this.needsRedraw = true;
+	}
+
+	/** Pausa física, som, animações e desenho; a volta não dá salto porque o tempo parado não conta */
+	private setPaused(paused: boolean): void {
+		if (paused === this.paused) return;
+		if (paused) this.relockPointer = this.inputManager.isPointerLocked;
+		this.paused = paused;
+		this.inputManager.menuOpen = paused;
+		this.audio.setPaused(paused);
+		this.ui.setPaused(paused);
+		if (!paused && this.relockPointer) this.inputManager.lockPointer();
+	}
+
 	/** O veículo apareceu por inteiro: parado, o conta-giros faz a varredura da partida */
 	private onVehicleReveal(): void {
+		// com o passeio (ou o corte direto) na tela, entrar na câmera escolhida não dá salto
+		if (this.cameraController.isInspecting || this.reducedMotion)
+			this.cameraController.setMode(this.settings.getState().camera.mode);
 		if (!this.reducedMotion && Math.abs(this.player.getTelemetry().forwardSpeed) < 1) this.ui.sweepGauges();
 	}
 
 	private selectVehicle(id: string): void {
+		this.settings.set("game", { vehicleId: id });
 		void this.player.changeVehicle(id);
 		this.opening.frameVehicle();
 	}
@@ -255,20 +360,26 @@ class Game {
 	/** Muda uma assistência do carro atual e mostra a escolha */
 	private changeAssists(change: (now: Readonly<AssistSettings>) => Partial<AssistSettings>): void {
 		const next = change(this.player.getAssists().settings);
-		this.player.setAssists(next);
+		this.settings.setAssists(this.player.vehicleId, next);
 		this.ui.notify(describeAssists(this.player.getDefinition().assists, next));
 	}
 
 	/** Ações discretas do input tratadas por quem é dono de cada uma */
 	private bindInputActions(): void {
 		const input = this.inputManager;
-		input.on("toggleDevMode", () => devMode.toggle());
-		input.on("cycleCamera", () => this.cameraController.cycleCameraMode());
+		const settings = this.settings;
+		input.on("togglePause", () => this.setPaused(!this.paused));
+		input.onPointerLost = () => this.setPaused(true);
+		input.on("toggleDevMode", () => settings.set("game", { devMode: !devMode.isEnabled() }));
+		input.on("cycleCamera", () => {
+			this.cameraController.cycleCameraMode();
+			settings.set("camera", { mode: this.cameraController.mode });
+		});
 		input.on("resetCamera", () => this.cameraController.resetCamera());
 		input.on("selectVehicle1", () => this.selectVehicle("bmw_f82"));
 		input.on("selectVehicle2", () => this.selectVehicle("mercedes_g63"));
 		input.on("resetVehicle", () => this.player.resetCar());
-		input.on("toggleAudio", () => this.audio.toggleMute());
+		input.on("toggleAudio", () => settings.set("audio", { muted: !settings.getState().audio.muted }));
 		input.on("cycleStability", () => this.changeAssists((now) => ({ stability: NEXT_STABILITY[now.stability] })));
 		input.on("toggleTraction", () => this.changeAssists((now) => ({ traction: !now.traction })));
 		input.on("toggleAbs", () => this.changeAssists((now) => ({ abs: !now.abs })));
@@ -283,10 +394,11 @@ class Game {
 
 		this.applyPixelRatio();
 		this.renderer.setSize(width, height, true);
+		this.needsRedraw = true;
 	}
 
 	private applyPixelRatio(): void {
-		const native = Math.min(window.devicePixelRatio, RENDER_CONFIG.maxPixelRatio);
+		const native = Math.min(window.devicePixelRatio, QUALITY[this.quality].pixelRatio);
 		this.renderer.setPixelRatio(native * (this.adaptiveResolution?.scale ?? 1));
 	}
 
@@ -296,6 +408,12 @@ class Game {
 		// deltaTime real (segundos)
 		let deltaTime = (now - this.lastTime) / 1000;
 		this.lastTime = now;
+
+		if (this.paused) {
+			this.inputManager.update();
+			if (this.needsRedraw) this.redrawPaused();
+			return;
+		}
 
 		if (this.adaptiveResolution?.update(deltaTime)) this.applyPixelRatio();
 
@@ -320,6 +438,14 @@ class Game {
 		this.ui.updatePlayerInfo(deltaTime, this.player);
 
 		// renderizar cena (Three.js)
+		this.render();
+	}
+
+	/** Um quadro com o tempo parado: a câmera pode ter mudado no menu */
+	private redrawPaused(): void {
+		this.needsRedraw = false;
+		this.cameraController.update(0);
+		this.lightingManager.update(0);
 		this.render();
 	}
 

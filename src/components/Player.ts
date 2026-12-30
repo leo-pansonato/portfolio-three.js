@@ -46,13 +46,14 @@ export default class Player extends Entity {
 		physicsManager: PhysicsWorld,
 		preparation: ModelPreparation | null = null,
 		lightCar: LightCar | null = null,
+		vehicleId = "bmw_f82",
 	) {
 		super(scene);
 		this.input = input;
 		this.physicsManager = physicsManager;
 		this.view = new VehicleView(scene, physicsManager, undefined, preparation, lightCar);
 
-		this.currentVehicleId = "bmw_f82"; // bmw_f82 / mercedes_g63
+		this.currentVehicleId = vehicleId;
 		this.initVehicle();
 		this.addToScene();
 		void this.loadVehicle();
@@ -96,6 +97,7 @@ export default class Player extends Entity {
 	 */
 	private updateControl(input: Readonly<InputFrame>, dt: number): void {
 		const physics = this.physics;
+		this.control.steeringHelp = this.assists.settings.steering;
 		const commands = this.control.step(
 			input,
 			physics.forwardSpeed(),
@@ -227,10 +229,15 @@ export default class Player extends Entity {
 		return this.assists;
 	}
 
-	/** Muda as assistências do veículo atual; valem só para ele. Interrompe gravação e replay em curso. */
-	setAssists(change: Partial<AssistSettings>): void {
-		this.cancelReplay();
-		Object.assign(this.assists.settings, change);
+	/** Id do veículo atual no catálogo */
+	get vehicleId(): string {
+		return this.currentVehicleId;
+	}
+
+	/** Define a eletrônica de um veículo. Se for o atual, interrompe gravação e replay em curso. */
+	setAssists(vehicleId: string, settings: Readonly<AssistSettings>): void {
+		this.assistSettings.set(vehicleId, { ...settings });
+		if (vehicleId === this.currentVehicleId) this.cancelReplay();
 	}
 
 	get isRecording(): boolean {

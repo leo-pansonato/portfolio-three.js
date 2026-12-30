@@ -150,6 +150,13 @@ describe("VehicleControl — motor e freio", () => {
 		expect(idle.handbrakeTorque).toBe(0);
 	});
 
+	it("sem a ajuda, o volante vai até o batente mesmo em velocidade", () => {
+		const control = new VehicleControl(DEFINITION, createVehicleState());
+		control.steeringHelp = false;
+		for (let i = 0; i < 180; i++) control.step(inputOf({ steer: -1 }), 30, DT);
+		expect(control.commands.steeringAngle).toBe(CONFIG.maxSteerVal);
+	});
+
 	it("freio de mão independe do freio", () => {
 		const control = new VehicleControl(DEFINITION, createVehicleState());
 

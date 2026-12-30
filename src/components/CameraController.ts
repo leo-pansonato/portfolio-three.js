@@ -27,6 +27,11 @@ export default class CameraController extends GameComponent {
 	private lookYaw = 0;
 	private lookPitch = 0;
 
+	/** Fator do jogador sobre o olhar livre */
+	sensitivity = 1;
+	/** Mouse para a frente olha para baixo */
+	invertY = false;
+
 	private readonly MOUSE_SENSITIVITY = 0.002; // rad/px
 	private readonly AUTO_CENTER_DELAY = 0.6; // s
 	private readonly AUTO_CENTER_RATE = 3.0; // 1/s
@@ -141,16 +146,18 @@ export default class CameraController extends GameComponent {
 			return;
 		}
 		const currentIndex = this.availableModes.indexOf(this.currentMode);
-		const nextIndex = (currentIndex + 1) % this.availableModes.length;
-		this.currentMode = this.availableModes[nextIndex];
+		this.setMode(this.availableModes[(currentIndex + 1) % this.availableModes.length]);
+	}
+
+	setMode(mode: CameraMode): void {
+		if (mode === this.currentMode) return;
+		this.currentMode = mode;
 
 		this.lookYaw = 0;
 		this.lookPitch = 0;
 		this.zoom = this.zoomTarget[this.currentMode];
 		this.chase.reset();
 		this.camera.up.set(0, 1, 0);
-
-		console.log("Camera Mode:", this.currentMode);
 	}
 
 	/** Volta a câmera ativa ao enquadramento padrão: olhar ao centro e sem zoom */
@@ -186,12 +193,13 @@ export default class CameraController extends GameComponent {
 	/** Mouse (px → rad) e analógico (rad/s → rad), limites por modo e auto-centro */
 	private updateLook(deltaTime: number, rigid: boolean): void {
 		const look = this.look;
+		const pitchGain = this.invertY ? -this.sensitivity : this.sensitivity;
 		if (look.pointerLocked) {
-			this.lookYaw += look.deltaX * this.MOUSE_SENSITIVITY;
-			this.lookPitch -= look.deltaY * this.MOUSE_SENSITIVITY;
+			this.lookYaw += look.deltaX * this.MOUSE_SENSITIVITY * this.sensitivity;
+			this.lookPitch -= look.deltaY * this.MOUSE_SENSITIVITY * pitchGain;
 		}
-		this.lookYaw += look.yawRate * deltaTime;
-		this.lookPitch += look.pitchRate * deltaTime;
+		this.lookYaw += look.yawRate * this.sensitivity * deltaTime;
+		this.lookPitch += look.pitchRate * pitchGain * deltaTime;
 
 		if (rigid) {
 			this.lookYaw = THREE.MathUtils.clamp(this.lookYaw, -this.RIGID_MAX_YAW, this.RIGID_MAX_YAW);

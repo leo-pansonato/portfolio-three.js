@@ -21,6 +21,18 @@ const SAMPLED_ENGINE_GAIN = 1;
 /** Sons de fora ouvidos na cabine: corte dos agudos (Hz) e nível; ao ar livre, sem filtro */
 const CABIN = { cutoff: 1500, gain: 0.6 };
 const OUTSIDE = { cutoff: 20000, gain: 1 };
+/** Volumes escolhidos pelo jogador (0–1) */
+export interface AudioVolumes {
+	master: number;
+	engine: number;
+	surface: number;
+}
+
+/** Constante de tempo do volume geral ao calar e voltar (s) e espera até suspender, já em silêncio (ms) */
+const FADE_TIME = 0.025;
+const SUSPEND_DELAY = 150;
+/** Duração da amostra de som ao mexer num volume com o jogo pausado (ms) */
+const PREVIEW_TIME = 1200;
 /** Constante de tempo da passagem entre cabine e exterior (s) */
 const CABIN_TIME = 0.05;
 
@@ -33,8 +45,16 @@ const CABIN_TIME = 0.05;
 export default class VehicleAudio {
 	private context: AudioContext | null = null;
 	private muted = false;
+	private paused = false;
+	/** Som liberado na pausa por um instante, para ouvir o volume escolhido */
+	private previewTimer = 0;
+	private suspendTimer = 0;
+	private readonly volumes: AudioVolumes = { master: 1, engine: 1, surface: 1 };
 	private interior = false;
+	private masterBus!: GainNode;
+	private engineBus!: GainNode;
 	private surfaceBus!: GainNode;
+	private surfaceVolume!: GainNode;
 	private cabinFilter!: BiquadFilterNode;
 	private surface: AudioWorkletNode | null = null;
 	/** Parâmetro do worklet e o campo de `params` que o alimenta */
@@ -58,9 +78,37 @@ export default class VehicleAudio {
 		document.addEventListener("visibilitychange", this.visibilityBound);
 	}
 
-	toggleMute(): void {
-		this.muted = !this.muted;
+	setMuted(muted: boolean): void {
+		if (muted === this.muted) return;
+		this.muted = muted;
 		this.applySuspension();
+	}
+
+	/** Pausa do jogo: some em vez de cortar */
+	setPaused(paused: boolean): void {
+		if (paused === this.paused) return;
+		this.paused = paused;
+		this.stopPreview();
+		this.applySuspension();
+	}
+
+	/** Volumes de 0 a 1; na pausa, deixa ouvir o resultado por um instante */
+	setVolumes(volumes: Readonly<AudioVolumes>): void {
+		Object.assign(this.volumes, volumes);
+		if (!this.context) return;
+		this.applyVolumes();
+		if (!this.paused) return;
+		window.clearTimeout(this.previewTimer);
+		this.previewTimer = window.setTimeout(() => {
+			this.stopPreview();
+			this.applySuspension();
+		}, PREVIEW_TIME);
+		this.applySuspension();
+	}
+
+	private stopPreview(): void {
+		window.clearTimeout(this.previewTimer);
+		this.previewTimer = 0;
 	}
 
 	/** Câmera dentro da cabine: abafa os sons de fora */
@@ -98,6 +146,8 @@ export default class VehicleAudio {
 	}
 
 	dispose(): void {
+		window.clearTimeout(this.previewTimer);
+		window.clearTimeout(this.suspendTimer);
 		window.removeEventListener("keydown", this.startBound);
 		window.removeEventListener("pointerdown", this.startBound);
 		document.removeEventListener("visibilitychange", this.visibilityBound);
@@ -125,20 +175,47 @@ export default class VehicleAudio {
 	private applySuspension(): void {
 		const context = this.context;
 		if (!context) return;
-		if (this.muted || document.hidden) void context.suspend();
-		else void context.resume();
+		window.clearTimeout(this.suspendTimer);
+		if (this.silent) {
+			this.masterBus.gain.setTargetAtTime(0, context.currentTime, FADE_TIME);
+			this.suspendTimer = window.setTimeout(() => void context.suspend(), SUSPEND_DELAY);
+		} else {
+			void context.resume();
+			this.applyVolumes();
+		}
+	}
+
+	private get silent(): boolean {
+		return this.muted || document.hidden || (this.paused && this.previewTimer === 0);
+	}
+
+	/** O ouvido percebe o volume pelo quadrado da amplitude, aproximadamente */
+	private applyVolumes(): void {
+		const now = this.context!.currentTime;
+		const { master, engine, surface } = this.volumes;
+		if (!this.silent) this.masterBus.gain.setTargetAtTime(master * master, now, FADE_TIME);
+		this.engineBus.gain.setTargetAtTime(engine * engine, now, FADE_TIME);
+		this.surfaceVolume.gain.setTargetAtTime(surface * surface, now, FADE_TIME);
 	}
 
 	private build(context: AudioContext): void {
+		this.masterBus = context.createGain();
+		this.masterBus.gain.value = 0;
+		this.masterBus.connect(context.destination);
+		// o volume do motor vem depois do compressor, para não mudar o timbre
+		this.engineBus = context.createGain();
+		this.engineBus.connect(this.masterBus);
 		const compressor = context.createDynamicsCompressor();
-		compressor.connect(context.destination);
-		const engineBus = context.createGain();
-		engineBus.gain.value = ENGINE_BUS_GAIN;
-		engineBus.connect(compressor);
-		this.sampledEngine = new SampledEngine(context, engineBus);
+		compressor.connect(this.engineBus);
+		const engineInput = context.createGain();
+		engineInput.gain.value = ENGINE_BUS_GAIN;
+		engineInput.connect(compressor);
+		this.sampledEngine = new SampledEngine(context, engineInput);
 
+		this.surfaceVolume = context.createGain();
+		this.surfaceVolume.connect(this.masterBus);
 		this.surfaceBus = context.createGain();
-		this.surfaceBus.connect(context.destination);
+		this.surfaceBus.connect(this.surfaceVolume);
 		this.cabinFilter = context.createBiquadFilter();
 		this.cabinFilter.type = "lowpass";
 		this.cabinFilter.Q.value = 0;

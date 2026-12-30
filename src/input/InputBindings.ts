@@ -3,6 +3,7 @@ export type DrivingControl = "throttle" | "brake" | "left" | "right" | "handbrak
 
 /** Ações discretas, emitidas uma vez ao pressionar (InputManager.on) */
 export type InputAction =
+	| "togglePause"
 	| "toggleDevMode"
 	| "cycleCamera"
 	| "resetCamera"
@@ -15,6 +16,7 @@ export type InputAction =
 	| "toggleAbs";
 
 export const INPUT_ACTIONS: readonly InputAction[] = [
+	"togglePause",
 	"toggleDevMode",
 	"cycleCamera",
 	"resetCamera",
@@ -56,6 +58,7 @@ export interface InputBindings {
 
 export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 	keys: {
+		togglePause: ["escape"],
 		toggleDevMode: ["f2"],
 		cycleCamera: ["c", "v"],
 		resetCamera: [],
@@ -74,6 +77,7 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 		boost: ["shift"],
 	},
 	gamepadButtons: {
+		togglePause: 9, // Start / Options
 		handbrake: 0, // A / X
 		boost: 5, // RB / R1
 		cycleCamera: 3, // Y / Triângulo

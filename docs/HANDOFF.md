@@ -4,7 +4,8 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 
 ## Bloco de 2026-12-30 (2): ABS, tração, estabilidade e novo conta-giros
 
-- **Assistências** (`vehicle/assists/`, ARCHITECTURE §3.3), ligadas por padrão e separadas por carro. Teclas provisórias: T (estabilidade), Y (tração), B (ABS). Ainda não são salvas: é a entrega 4 do [plano](planos/2026-12-30-assistencias-pausa-e-menus.md).
+- **Assistências** (`vehicle/assists/`, ARCHITECTURE §3.3), ligadas por padrão e separadas por carro. Teclas provisórias: T (estabilidade), Y (tração), B (ABS). Salvas por carro no `SettingsStore`.
+- **Pausa e configurações salvas** (ARCHITECTURE §3): entrega 4 do [plano](planos/2026-12-30-assistencias-pausa-e-menus.md). A câmera salva só entra quando o carro completo aparece, para não abrir dentro do carro de luz.
 
 | | M4 com | M4 sem | G63 com | G63 sem |
 | --- | --- | --- | --- | --- |

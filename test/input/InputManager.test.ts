@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { InputAction } from "../../src/input/InputBindings";
+import { DEFAULT_INPUT_BINDINGS, InputAction } from "../../src/input/InputBindings";
 import InputManager from "../../src/input/InputManager";
 
 type Listener = (e: any) => void;
@@ -258,6 +258,73 @@ describe("InputManager — zoom e reset da câmera", () => {
 		expect(reset).not.toHaveBeenCalled();
 		doc.dispatch("mousedown", { button: 1 });
 		expect(reset).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("InputManager — menu e ponteiro", () => {
+	const lock = (locked: boolean) => {
+		doc.pointerLockElement = locked ? doc.body : null;
+		doc.dispatch("pointerlockchange");
+	};
+
+	it("com o menu aberto só a pausa age, no teclado e no controle, e a tecla segurada antes não vale", () => {
+		const pad = createPad();
+		pads = [pad];
+		const input = new InputManager();
+		const pause = vi.fn();
+		const camera = vi.fn();
+		input.on("togglePause", pause);
+		input.on("cycleCamera", camera);
+		press("w");
+		input.menuOpen = true;
+		press("c");
+		pad.buttons[3].pressed = true; // Y: câmera
+		pad.buttons[9].pressed = true; // Start
+		input.update();
+		press("Escape");
+		expect(camera).not.toHaveBeenCalled();
+		expect(pause).toHaveBeenCalledTimes(2);
+
+		input.menuOpen = false;
+		input.update();
+		expect(input.frame.throttle).toBe(0);
+		// o botão que já estava apertado no menu não dispara ao voltar
+		expect(camera).not.toHaveBeenCalled();
+	});
+
+	it("perder o ponteiro avisa uma vez, e o Esc que o soltou não conta como tecla", () => {
+		const input = new InputManager();
+		const pause = vi.fn();
+		input.on("togglePause", pause);
+		input.onPointerLost = vi.fn();
+		lock(true);
+		lock(false);
+		press("Escape");
+		expect(input.onPointerLost).toHaveBeenCalledTimes(1);
+		expect(pause).not.toHaveBeenCalled();
+	});
+
+	it("soltar o ponteiro com um clique não avisa", () => {
+		const input = new InputManager();
+		input.onPointerLost = vi.fn();
+		Object.assign(doc, { exitPointerLock: () => lock(false) });
+		lock(true);
+		doc.dispatch("click");
+		expect(doc.pointerLockElement).toBeNull();
+		expect(input.onPointerLost).not.toHaveBeenCalled();
+	});
+
+	it("sair da janela solta as teclas; trocar as teclas vale na hora", () => {
+		const input = new InputManager();
+		press("w");
+		(window as unknown as FakeTarget).dispatch("blur");
+		input.update();
+		expect(input.frame.throttle).toBe(0);
+
+		input.setKeys({ ...DEFAULT_INPUT_BINDINGS.keys, throttle: ["i"] });
+		press("i");
+		input.update();
+		expect(input.frame.throttle).toBe(1);
 	});
 });
 
