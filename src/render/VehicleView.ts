@@ -10,11 +10,16 @@ import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
 import VehicleDetails from "./VehicleDetails";
 
-/** Deslize da borracha em que a marca começa e fica plena, e em que a fumaça começa e fica plena (m/s) */
+/** Deslize da borracha em que a marca começa e fica plena (m/s) */
 const MARK_SLIDE = [0.6, 4] as const;
-const SMOKE_SLIDE = [3, 12] as const;
-/** Baforadas por segundo e por roda no deslize pleno */
-const SMOKE_RATE = 42;
+/** Calor que sai em vapor numa roda com fumaça densa (W) e fração dele abaixo da qual ela não se vê */
+const DENSE_SMOKE_POWER = 45000;
+const MIN_SMOKE = 0.01;
+/** Baforadas por segundo e por roda: com fumaça densa parado, e o máximo em movimento */
+const SMOKE_RATE = 26;
+const MAX_SMOKE_RATE = 45;
+/** Distância entre baforadas em movimento (m) */
+const SMOKE_SPACING = 0.4;
 
 /** Pose visual de uma roda, interpolada entre os dois últimos passos */
 interface WheelPose {
@@ -264,8 +269,14 @@ export default class VehicleView {
 			const mark = 0.85 * smoothstep(slide, MARK_SLIDE[0], MARK_SLIDE[1]);
 			this.marks.update(i, worldPosition.x, worldPosition.z, forward.x, forward.z, mark);
 
-			const smoke = smoothstep(slide, SMOKE_SLIDE[0], SMOKE_SLIDE[1]);
-			this.smokeDebt[i] = smoke > 0 ? this.smokeDebt[i] + smoke * SMOKE_RATE * deltaTime : 0;
+			const { vaporPower } = telemetry.wheels[i];
+			const smoke = Math.min(1, vaporPower / DENSE_SMOKE_POWER);
+			// em movimento, baforadas próximas o bastante para se fundirem num rastro
+			const rate =
+				smoke > MIN_SMOKE
+					? Math.min(MAX_SMOKE_RATE, Math.max(SMOKE_RATE * Math.sqrt(smoke), telemetry.speed / SMOKE_SPACING))
+					: 0;
+			this.smokeDebt[i] = rate > 0 ? this.smokeDebt[i] + rate * deltaTime : 0;
 			for (; this.smokeDebt[i] >= 1; this.smokeDebt[i]--) {
 				// a banda de rodagem arremessa a fumaça para trás da roda; o carro arrasta um pouco dela
 				const throwSpeed = -0.12 * telemetry.wheels[i].angularVelocity * wheelRadius;
@@ -278,7 +289,7 @@ export default class VehicleView {
 					along * forward.x + (Math.random() - 0.5) * 1.2,
 					0.3 + Math.random() * 0.6,
 					along * forward.z + (Math.random() - 0.5) * 1.2,
-					0.1 + 0.2 * smoke,
+					vaporPower / rate,
 				);
 			}
 		}

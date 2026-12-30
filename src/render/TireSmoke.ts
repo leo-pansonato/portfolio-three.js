@@ -2,7 +2,9 @@ import * as THREE from "three";
 
 const MAX_PUFFS = 256;
 /** Duração de uma baforada (s), entre mínimo e máximo */
-const LIFE = [1.4, 3];
+const LIFE = [3, 5.5];
+/** Brisa (m/s) */
+const WIND = new THREE.Vector3(0.7, 0, 0.45);
 const NOISE_SIZE = 256;
 
 /** Direção do sol e luz recebida pela fumaça, coerentes com o LightingManager e o céu do amanhecer */
@@ -51,7 +53,7 @@ export default class TireSmoke {
 	private readonly origins = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 4), 4);
 	/** Velocidade inicial (m/s) e duração (s) */
 	private readonly motions = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 4), 4);
-	/** Semente (0–1) e opacidade (0–1) */
+	/** Semente (0–1) e calor em vapor (J) */
 	private readonly looks = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 2), 2);
 	private readonly noise = createNoiseTexture();
 	private head = 0;
@@ -75,6 +77,7 @@ export default class TireSmoke {
 				time: { value: 0 },
 				noiseMap: { value: this.noise },
 				sunDirection: { value: SUN_DIRECTION },
+				wind: { value: WIND },
 				sunLight: { value: SUN_LIGHT },
 				skyLight: { value: SKY_LIGHT },
 			},
@@ -84,15 +87,15 @@ export default class TireSmoke {
 				attribute vec2 look;
 				uniform float time;
 				uniform vec3 sunDirection;
+				uniform vec3 wind;
 				varying vec2 vCorner;
-				varying vec4 vPuff; // idade (0–1), semente, opacidade, distância à câmera
+				varying vec4 vPuff; // idade (0–1), semente, profundidade óptica, distância à câmera
 				varying vec2 vHeight; // altura do fragmento e raio (m)
 				varying vec3 vSun; // direção do sol no referencial do quad
 
 				void main() {
 					float elapsed = time - origin.w;
 					float age = elapsed / motion.w;
-					vPuff = vec4(age, look, 0.0);
 					vCorner = position.xy;
 					if (age < 0.0 || age >= 1.0) {
 						gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -100,8 +103,14 @@ export default class TireSmoke {
 					}
 					// o ar freia a baforada em ~1/3 s; depois ela só sobe devagar
 					vec3 center = origin.xyz + motion.xyz * (1.0 - exp(-3.0 * elapsed)) / 3.0;
-					center.y += 0.35 * elapsed + 0.12 * elapsed * elapsed;
-					float radius = mix(0.18, 1.7 + 0.7 * look.x, 1.0 - pow(1.0 - age, 1.8));
+					center += wind * (elapsed - (1.0 - exp(-elapsed)));
+					center.y += 0.18 * elapsed + 0.05 * elapsed * elapsed;
+					// revolve enquanto sobe
+					vec2 swirl = vec2(1.9, 2.3) * elapsed + 40.0 * look.x;
+					center.xz += 0.16 * elapsed * vec2(sin(swirl.x), cos(swirl.y)) / (1.0 + 0.5 * elapsed);
+					float radius = 0.24 + (1.7 + 0.9 * look.x) * (1.0 - exp(-0.62 * elapsed));
+					// o mesmo vapor num volume maior deixa passar mais luz
+					vPuff = vec4(age, look.x, 0.00026 * look.y * pow(radius + 0.35, -1.3) * smoothstep(-0.05, 0.35, elapsed), 0.0);
 
 					float angle = 6.2832 * look.x + (look.x - 0.5) * elapsed;
 					mat2 turn = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
@@ -127,7 +136,8 @@ export default class TireSmoke {
 					float r2 = dot(vCorner, vCorner);
 					if (r2 > 1.0) discard;
 					float age = vPuff.x;
-					vec2 uv = vCorner * 0.27 + vPuff.y * vec2(7.3, 3.1);
+					// o detalhe cresce menos que a baforada
+					vec2 uv = vCorner * (0.15 + 0.1 * vHeight.y) + vPuff.y * vec2(7.3, 3.1);
 					// domínio torcido: fiapos em vez de manchas redondas
 					vec2 warp = vec2(
 						texture2D(noiseMap, uv * 0.5 + age * 0.04).r,
@@ -138,9 +148,10 @@ export default class TireSmoke {
 					float shape = 0.65 * billow + 0.35 * wisp;
 					// a borda se desfaz pelo ruído, cada vez mais com a idade
 					float body = (1.0 - r2) * (1.0 - r2);
-					float density = smoothstep(0.12, 0.95, body * 1.25 + (shape - 0.55) * (0.9 + 0.9 * age) - 0.12 * age);
+					float density = smoothstep(0.12, 0.95, body * 1.25 + (shape - 0.55) * (0.7 + 1.2 * age) - 0.12 * age);
 					density *= smoothstep(1.0, 0.72, r2);
-					float alpha = density * vPuff.z * smoothstep(0.0, 0.06, age) * pow(1.0 - age, 1.4);
+					float fade = smoothstep(0.0, 0.02, age) * smoothstep(1.0, 0.35, age);
+					float alpha = 1.0 - exp(-2.2 * density * vPuff.z * fade);
 					// some ao encostar no piso e na câmera
 					alpha *= smoothstep(0.0, 0.35 * vHeight.y, vHeight.x) * smoothstep(0.4, 1.8, vPuff.w);
 					if (alpha < 0.003) discard;
@@ -166,13 +177,13 @@ export default class TireSmoke {
 		this.mesh.renderOrder = 10;
 	}
 
-	/** Solta uma baforada na posição (m) com velocidade inicial (m/s) */
-	emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, opacity: number): void {
+	/** Solta uma baforada na posição (m) com velocidade inicial (m/s) e o calor que ela leva em vapor (J) */
+	emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, energy: number): void {
 		const slot = this.head++ % MAX_PUFFS;
 		const life = LIFE[0] + Math.random() * (LIFE[1] - LIFE[0]);
 		this.origins.setXYZW(slot, x, y, z, this.time);
 		this.motions.setXYZW(slot, vx, vy, vz, life);
-		this.looks.setXY(slot, Math.random(), opacity);
+		this.looks.setXY(slot, Math.random(), energy);
 		this.origins.needsUpdate = this.motions.needsUpdate = this.looks.needsUpdate = true;
 		this.mesh.geometry.instanceCount = Math.min(this.head, MAX_PUFFS);
 		this.lastDeath = Math.max(this.lastDeath, this.time + life);

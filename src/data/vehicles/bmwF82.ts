@@ -17,6 +17,7 @@ export const bmwF82: VehicleDefinition = {
 		// 52% do peso na dianteira
 		centerOfMass: { x: 0.14, y: -0.27, z: 0 },
 		wheelRadius: 0.33,
+		treadWidth: 0.26,
 		wheelInertia: 1.3,
 		suspensionRestLength: 0.52,
 	},

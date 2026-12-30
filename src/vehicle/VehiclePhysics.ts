@@ -7,6 +7,8 @@ import { RAD_PER_SECOND_TO_RPM } from "./Engine";
 import { gearRatio } from "./Powertrain";
 import Suspension from "./Suspension";
 import Tire from "./Tire";
+import TireHeat from "./TireHeat";
+import { tireSlideSpeed } from "./tireSlide";
 import { VehicleCommands } from "./VehicleControl";
 import { VehicleState } from "./VehicleState";
 import { createVehicleTelemetry, createWheelTelemetry, STANDARD_GRAVITY, VehicleTelemetry } from "./VehicleTelemetry";
@@ -60,6 +62,7 @@ export default class VehiclePhysics {
 	readonly wheelStates: WheelState[] = [];
 	readonly driveline: Driveline;
 
+	private readonly tireHeat: TireHeat[] = [];
 	private readonly wheelDynamics: WheelDynamics;
 	/** Passo de cada roda (preparado e resolvido a cada passo de física) */
 	private readonly wheelSteps: WheelStep[] = [];
@@ -171,6 +174,7 @@ export default class VehiclePhysics {
 			this.wheelForward.push(new THREE.Vector3(1, 0, 0));
 			this.wheelRight.push(new THREE.Vector3(0, 0, 1));
 			this.wheelStates.push(createWheelState());
+			this.tireHeat.push(new TireHeat(physicsData.wheelRadius, physicsData.treadWidth));
 			this.driven.push(this.driveline.isDriven(index));
 			this.steering.push(0);
 			this.brakeTorques.push(0);
@@ -445,6 +449,14 @@ export default class VehiclePhysics {
 				tire.slipRatio / this.tire.peakSlipRatio,
 				tire.slipAngle / this.tire.peakSlipAngle,
 			);
+
+			const heat = this.tireHeat[i];
+			const radius = this.definition.physics.wheelRadius;
+			const friction =
+				Math.hypot(tire.longitudinalForce, tire.lateralForce) * tireSlideSpeed(telemetry, i, radius);
+			if (dt > 0) heat.step(friction, Math.abs(tire.angularVelocity) * radius, telemetry.speed, dt);
+			wheel.surfaceTemperature = heat.surface;
+			wheel.vaporPower = heat.vaporPower;
 		}
 	}
 

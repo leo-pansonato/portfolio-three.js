@@ -30,6 +30,10 @@ export interface WheelTelemetry {
 	driveTorque: number;
 	/** Escorregamento combinado normalizado ao pico: |(κ/κpico, α/αpico)| (adimensional; 1 no pico de aderência) */
 	normalizedSlip: number;
+	/** Temperatura da superfície do pneu em contato (°C) */
+	surfaceTemperature: number;
+	/** Calor que sai do pneu como fumaça (W) */
+	vaporPower: number;
 }
 
 export interface VehicleTelemetry {
@@ -102,5 +106,7 @@ export function createWheelTelemetry(suspensionRestLength: number): WheelTelemet
 		lateralForce: 0,
 		driveTorque: 0,
 		normalizedSlip: 0,
+		surfaceTemperature: 0,
+		vaporPower: 0,
 	};
 }
