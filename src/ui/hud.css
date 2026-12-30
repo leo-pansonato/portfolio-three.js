@@ -83,6 +83,7 @@
 }
 
 .hud-tach__track,
+.hud-tach__segments,
 .hud-tach__redline,
 .hud-tach__fill {
 	fill: none;
@@ -90,32 +91,32 @@
 
 .hud-tach__track {
 	stroke: var(--hud-color-track);
-	stroke-width: 2.5;
+	stroke-width: 1.8;
+}
+
+/* Máscara: o preenchimento só aparece dentro dos segmentos */
+.hud-tach__segments {
+	stroke: #fff;
+	stroke-width: 6;
 }
 
 .hud-tach__redline {
 	stroke: var(--hud-color-redline);
-	stroke-width: 6;
+	stroke-width: 4.4;
 	transition: filter var(--hud-fade-ms) var(--hud-ease-in-out);
 }
 
 .hud-tach__fill {
-	stroke: var(--hud-color-ink-soft);
-	stroke-width: 6;
+	stroke: var(--hud-color-ink);
+	stroke-width: 2.6;
 	stroke-dasharray: 1 1;
 	stroke-dashoffset: 1;
 	transition: stroke var(--hud-fade-ms) var(--hud-ease-in-out);
 }
 
 .hud-tach__tick {
-	stroke: var(--hud-color-ink-faint);
-	stroke-width: 1.4;
-	stroke-linecap: round;
-}
-
-.hud-tach__tick.is-major {
 	stroke: var(--hud-color-ink);
-	stroke-width: 2.4;
+	stroke-width: 1.8;
 }
 
 .hud-tach__tick.is-red {
@@ -124,7 +125,7 @@
 
 .hud-tach__label {
 	fill: var(--hud-color-ink);
-	font-size: 15px;
+	font-size: 13px;
 	font-style: italic;
 	font-weight: var(--hud-weight-bold);
 	text-anchor: middle;
@@ -138,20 +139,12 @@
 	fill: var(--hud-color-redline);
 }
 
-.hud-tach__unit {
-	fill: var(--hud-color-ink-faint);
-	font-size: 8px;
-	font-weight: var(--hud-weight-regular);
-	letter-spacing: 0.08em;
-	text-anchor: middle;
-	text-transform: uppercase;
-}
-
 .hud-tach__needle polygon {
-	fill: var(--hud-color-accent);
-	stroke: rgba(255, 255, 255, 0.85);
-	stroke-width: 0.6;
+	fill: var(--hud-color-ink);
+	stroke: var(--hud-color-shadow);
+	stroke-width: 0.8;
 	stroke-linejoin: round;
+	paint-order: stroke;
 }
 
 .hud-tach.is-shift .hud-tach__fill {
@@ -220,12 +213,11 @@
 /* Velocidade */
 .hud-speed {
 	position: absolute;
-	left: 50%;
-	top: calc(var(--hud-size-tachometer) * 0.66);
-	transform: translateX(-50%);
+	right: calc(var(--hud-u) * -10);
+	top: calc(var(--hud-size-tachometer) * 0.59);
 	display: flex;
 	flex-direction: column;
-	align-items: center;
+	align-items: flex-end;
 	line-height: 1;
 }
 
@@ -248,14 +240,50 @@
 }
 
 .hud-speed__unit {
-	margin-top: calc(var(--hud-u) * -4);
+	margin: 0 calc(var(--hud-u) * 6) calc(var(--hud-u) * -14) 0;
 	font-size: var(--hud-size-unit-text);
 	font-style: italic;
 	font-weight: var(--hud-weight-bold);
-	letter-spacing: 0.12em;
+	letter-spacing: 0.02em;
 	text-transform: uppercase;
-	color: var(--hud-color-ink-soft);
+	color: var(--hud-color-ink);
 	text-shadow: 0 calc(var(--hud-u) * 2) calc(var(--hud-u) * 8) var(--hud-color-shadow);
+}
+
+/* Luzes do painel, em arco acima da marcha */
+.hud-lamps__band {
+	fill: none;
+	stroke: var(--hud-color-lamp-band);
+	stroke-linecap: round;
+}
+
+.hud-lamp {
+	color: var(--hud-color-lamp-amber);
+}
+
+.hud-lamp[data-lamp="parking"] {
+	color: var(--hud-color-lamp-red);
+}
+
+.hud-lamp[data-light="idle"] {
+	color: var(--hud-color-ink);
+	opacity: 0.32;
+}
+
+.hud-lamp[data-light="blink"] {
+	animation: hud-lamp-blink calc(var(--hud-lamp-blink-ms) * 2) steps(1, end) infinite;
+}
+
+.hud-lamp text {
+	fill: currentColor;
+	font-weight: var(--hud-weight-heavy);
+	text-anchor: middle;
+}
+
+@keyframes hud-lamp-blink {
+	50% {
+		opacity: 0.22;
+	}
 }
 
 @keyframes hud-enter {

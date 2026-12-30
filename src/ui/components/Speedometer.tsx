@@ -32,6 +32,7 @@ export default function Speedometer({ store }: { store: HudStore }) {
 
 	return (
 		<div className="hud-speed">
+			<span className="hud-speed__unit">km/h</span>
 			<span className="hud-speed__number">
 				<span className="hud-speed__lead" ref={leadRef}>
 					00
@@ -40,7 +41,6 @@ export default function Speedometer({ store }: { store: HudStore }) {
 					0
 				</span>
 			</span>
-			<span className="hud-speed__unit">km/h</span>
 		</div>
 	);
 }

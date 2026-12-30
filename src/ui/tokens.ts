@@ -7,10 +7,12 @@ export const HUD_TOKENS = {
 		ink: "#ffffff",
 		inkSoft: "rgba(255, 255, 255, 0.72)",
 		inkFaint: "rgba(255, 255, 255, 0.3)",
-		track: "rgba(255, 255, 255, 0.16)",
-		redline: "#ff3b4e",
-		redlineGlow: "rgba(255, 59, 78, 0.55)",
-		accent: "#ff2f8e",
+		track: "rgba(255, 255, 255, 0.42)",
+		redline: "#ff1f7d",
+		redlineGlow: "rgba(255, 31, 125, 0.55)",
+		lampBand: "rgba(8, 10, 16, 0.42)",
+		lampAmber: "#ffb300",
+		lampRed: "#ff3b30",
 		backdrop: "rgba(8, 10, 16, 0.42)",
 		shadow: "rgba(0, 0, 0, 0.5)",
 	},
@@ -24,11 +26,10 @@ export const HUD_TOKENS = {
 	size: {
 		gutter: 56,
 		tachometer: 300,
-		gearDisc: 92,
-		gearText: 64,
-		speedText: 88,
-		unitText: 22,
-		labelText: 15,
+		gearDisc: 72,
+		gearText: 56,
+		speedText: 122,
+		unitText: 27,
 	},
 	motion: {
 		easeOut: "cubic-bezier(0.16, 1, 0.3, 1)",
@@ -37,6 +38,7 @@ export const HUD_TOKENS = {
 		gearMs: 320,
 		fadeMs: 280,
 		shiftBlinkMs: 140,
+		lampBlinkMs: 320,
 	},
 } as const;
 
@@ -67,6 +69,7 @@ export function hudCssVariables(): Record<string, string> {
 	vars["--hud-enter-ms"] = `${HUD_TOKENS.motion.enterMs}ms`;
 	vars["--hud-gear-ms"] = `${HUD_TOKENS.motion.gearMs}ms`;
 	vars["--hud-fade-ms"] = `${HUD_TOKENS.motion.fadeMs}ms`;
+	vars["--hud-lamp-blink-ms"] = `${HUD_TOKENS.motion.lampBlinkMs}ms`;
 	vars["--hud-shift-blink-ms"] = `${HUD_TOKENS.motion.shiftBlinkMs}ms`;
 	return vars;
 }

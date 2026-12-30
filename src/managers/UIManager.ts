@@ -4,11 +4,15 @@ import { VehicleDefinition } from "../data/vehicles";
 import { Replay } from "../replay/Replay";
 import { metersPerSecondToKmh } from "../ui/format";
 import { createHudVehicleSpec } from "../ui/gauge";
+import Telltales, { TelltaleInput } from "../ui/telltales";
+import { createAssistSettings } from "../vehicle/assists/DriverAssists";
 import { MountedHud, mountHud } from "../ui/mountHud";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 import { REVERSE_GEAR } from "../vehicle/VehicleState";
 import { devMode } from "./DevModeManager";
 
+/** Duração de um aviso passageiro (s) */
+const NOTICE_TIME = 2;
 /** Duração da ida e volta do ponteiro na partida (s) */
 const GAUGE_SWEEP_TIME = 1;
 
@@ -48,6 +52,17 @@ export default class UIManager extends GameComponent {
 	/** Tempo da varredura do ponteiro na partida (s) */
 	private gaugeSweep = GAUGE_SWEEP_TIME;
 	private hudVehicle: Readonly<VehicleDefinition> | null = null;
+	private readonly telltales = new Telltales();
+	private readonly telltaleInput: TelltaleInput = {
+		settings: createAssistSettings(),
+		stabilityActing: false,
+		tractionActing: false,
+		absActing: false,
+		handbrake: false,
+	};
+	/** Dica fixa e tempo restante do aviso que a cobre (s) */
+	private hint: string | null = null;
+	private noticeTime = 0;
 
 	public ui: {
 		overlays: { dev: HTMLElement | null };
@@ -187,12 +202,20 @@ export default class UIManager extends GameComponent {
 
 	/** Dica curta no rodapé; null apaga */
 	setHint(hint: string | null): void {
-		this.raceHud?.store.setHint(hint);
+		this.hint = hint;
+		if (this.noticeTime <= 0) this.raceHud?.store.setHint(hint);
 	}
 
-	/** Partida: o ponteiro do conta-giros vai ao fim da escala e volta */
+	/** Aviso passageiro no lugar da dica */
+	notify(text: string): void {
+		this.noticeTime = NOTICE_TIME;
+		this.raceHud?.store.setHint(text);
+	}
+
+	/** Partida: o ponteiro do conta-giros vai ao fim da escala e volta, com o autoteste das luzes */
 	sweepGauges(): void {
 		this.gaugeSweep = 0;
+		this.telltales.startBulbCheck();
 	}
 
 	/** Copia marcha, rotação e velocidade da telemetria para o snapshot do HUD */
@@ -202,7 +225,7 @@ export default class UIManager extends GameComponent {
 		const definition = player.getDefinition();
 		if (definition !== this.hudVehicle) {
 			this.hudVehicle = definition;
-			hud.store.setVehicle(createHudVehicleSpec(definition.powertrain));
+			hud.store.setVehicle(createHudVehicleSpec(definition.powertrain), definition.assists);
 		}
 		const telemetry = player.getTelemetry();
 		const frame = hud.store.frame;
@@ -214,6 +237,18 @@ export default class UIManager extends GameComponent {
 			frame.engineRpm = Math.max(frame.engineRpm, rise * 1.05 * definition.powertrain.revLimitRpm);
 		}
 		frame.gear = telemetry.gear;
+		const assists = player.getAssists();
+		const input = this.telltaleInput;
+		input.settings = assists.settings;
+		input.stabilityActing = assists.stabilityActive;
+		input.tractionActing = assists.tractionActive;
+		input.absActing = assists.absActive;
+		input.handbrake = telemetry.handbrake;
+		hud.store.setLamps(this.telltales.update(input, deltaTime));
+		if (this.noticeTime > 0) {
+			this.noticeTime -= deltaTime;
+			if (this.noticeTime <= 0) hud.store.setHint(this.hint);
+		}
 		hud.store.publish(deltaTime);
 	}
 

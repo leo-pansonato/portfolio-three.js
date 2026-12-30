@@ -16,6 +16,8 @@ import PerformanceManager from "./managers/PerformanceManager";
 import { PhysicsWorld } from "./physics/PhysicsWorld";
 import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
+import { describeAssists } from "./ui/telltales";
+import { AssistSettings, NEXT_STABILITY } from "./vehicle/assists/DriverAssists";
 import AdaptiveResolution from "./render/AdaptiveResolution";
 import LoadProgress from "./loaders/LoadProgress";
 import { compiledFraction, compileMaterials, Priority } from "./render/gpuWarmup";
@@ -250,6 +252,13 @@ class Game {
 		this.opening.frameVehicle();
 	}
 
+	/** Muda uma assistência do carro atual e mostra a escolha */
+	private changeAssists(change: (now: Readonly<AssistSettings>) => Partial<AssistSettings>): void {
+		const next = change(this.player.getAssists().settings);
+		this.player.setAssists(next);
+		this.ui.notify(describeAssists(this.player.getDefinition().assists, next));
+	}
+
 	/** Ações discretas do input tratadas por quem é dono de cada uma */
 	private bindInputActions(): void {
 		const input = this.inputManager;
@@ -260,6 +269,9 @@ class Game {
 		input.on("selectVehicle2", () => this.selectVehicle("mercedes_g63"));
 		input.on("resetVehicle", () => this.player.resetCar());
 		input.on("toggleAudio", () => this.audio.toggleMute());
+		input.on("cycleStability", () => this.changeAssists((now) => ({ stability: NEXT_STABILITY[now.stability] })));
+		input.on("toggleTraction", () => this.changeAssists((now) => ({ traction: !now.traction })));
+		input.on("toggleAbs", () => this.changeAssists((now) => ({ abs: !now.abs })));
 	}
 
 	handleResize(): void {
