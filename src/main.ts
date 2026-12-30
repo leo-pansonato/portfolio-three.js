@@ -221,7 +221,6 @@ class Game {
 		this.audio = new VehicleAudio(this.player, this.physicsManager);
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
-		this.ui.bindReplayControls(this.player);
 		this.ui.mountRaceHud();
 		this.mountMenu();
 		this.applySettings(this.settings.getState());

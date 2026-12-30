@@ -4,7 +4,6 @@ import { createRaycastHit, PhysicsBody, PhysicsWorld, QuatLike, RaycastHit, Vec3
 import { aerodynamicDragImpulse } from "./aerodynamics";
 import Driveline, { DrivelineCommands } from "./Driveline";
 import { RAD_PER_SECOND_TO_RPM } from "./Engine";
-import { gearRatio } from "./Powertrain";
 import Suspension from "./Suspension";
 import Tire from "./Tire";
 import TireHeat from "./TireHeat";
@@ -536,33 +535,6 @@ export default class VehiclePhysics {
 		this.driveline.resetIterationStart();
 	}
 
-	captureChassisState<T extends ChassisState>(out: T): T {
-		this.chassisBody.getPosition(out.position);
-		this.chassisBody.getRotation(out.rotation);
-		this.chassisBody.getLinearVelocity(out.linearVelocity);
-		this.chassisBody.getAngularVelocity(out.angularVelocity);
-		return out;
-	}
-
-	/**
-	 * Escreve o estado no chassi; o motor pode normalizar a rotação, então aplicar o mesmo estado dá o mesmo resultado.
-	 * As rodas passam a rolar sem escorregar na velocidade do chassi no ponto de fixação e o motor gira na rotação da
-	 * marcha `gear` (se dada; senão a do último comando): só depende do estado escrito.
-	 */
-	applyChassisState(state: Readonly<ChassisState & { gear?: number }>): void {
-		this.chassisBody.setPosition(state.position);
-		this.chassisBody.setRotation(state.rotation);
-		this.chassisBody.setLinearVelocity(state.linearVelocity);
-		this.chassisBody.setAngularVelocity(state.angularVelocity);
-		this.suspensionLengthsValid = false;
-		this.syncWheelSpeeds();
-		const ratio =
-			state.gear === undefined
-				? this.drivelineCommands.gearRatio
-				: gearRatio(this.definition.powertrain, state.gear);
-		this.driveline.synchronize(this.wheelStates, ratio);
-	}
-
 	/** Velocidade angular de cada roda = velocidade do chassi no ponto de fixação, ao longo da frente, / raio */
 	private syncWheelSpeeds(): void {
 		const chassis = this.chassisBody;
@@ -577,9 +549,18 @@ export default class VehiclePhysics {
 		}
 	}
 
-	/** Teleporta o chassi para o estado dado, sem interpolar a partir da pose anterior */
-	restoreChassisState(state: Readonly<ChassisState & { gear?: number }>): void {
-		this.applyChassisState(state);
+	/**
+	 * Teleporta o chassi para o estado dado, sem interpolar a partir da pose anterior. As rodas passam a rolar sem
+	 * escorregar na velocidade do chassi no ponto de fixação, e o motor gira na rotação da marcha do último comando.
+	 */
+	restoreChassisState(state: Readonly<ChassisState>): void {
+		this.chassisBody.setPosition(state.position);
+		this.chassisBody.setRotation(state.rotation);
+		this.chassisBody.setLinearVelocity(state.linearVelocity);
+		this.chassisBody.setAngularVelocity(state.angularVelocity);
+		this.suspensionLengthsValid = false;
+		this.syncWheelSpeeds();
+		this.driveline.synchronize(this.wheelStates, this.drivelineCommands.gearRatio);
 		this.physicsWorld.resetInterpolation(this.chassisBody);
 		this.hasPreviousVelocity = false;
 	}
