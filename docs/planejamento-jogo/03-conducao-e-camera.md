@@ -1,0 +1,150 @@
+# 03 — Condução e câmera
+
+## Objetivo
+
+Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estrada infinita.
+
+- **Resultado observável:** uma pista curta em que se sobe, desce, curva inclinado e cai na areia, com os dois carros, sem tranco e com vontade de repetir.
+- **Dependências:** [02](02-fundamentos-da-simulacao.md).
+- **Decisões aplicáveis:** [D01](decisoes.md#d01), [D04](decisoes.md#d04), [D20](decisoes.md#d20).
+
+## Situação
+
+- **Já existe:** aceleração, frenagem, câmbio, ABS, tração, estabilidade, calor do pneu, fumaça, marcas, som por gravação, três câmeras e HUD.
+- **Reaproveita:** tudo.
+- **Muda:** origem do piso, resistência por superfície, pneu parado em rampa, câmera em relevo.
+- **Fica fora:** dano, combustível, desgaste de pneu, câmbio manual obrigatório e clima.
+
+## Comparação das abordagens
+
+| Abordagem | A favor | Contra | Veredito |
+| --- | --- | --- | --- |
+| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Falta piso variado e aderência parada | **Manter** |
+| Controlador de veículo do Rapier | Pronto, pouco código | O projeto já saiu dele (ADR-0003); perde pneu, diferencial e eletrônica | Não |
+| Carro com quatro corpos e juntas | Massa das rodas e contatos completos | Mais caro, mais instável, difícil de calibrar | Não |
+
+**Nível de realismo:** simulação acessível. Números de fábrica com eletrônica ligada no começo, erros recuperáveis e nenhum conhecimento prévio exigido. Quem quer mais desliga as ajudas, que já são separadas por carro.
+
+## Consulta do piso
+
+Contrato único entre o mundo e o carro. A etapa [05](05-estrada-terreno-e-colisoes.md) entrega a versão da estrada; a [02](02-fundamentos-da-simulacao.md#tarefas) entrega a versão plana.
+
+```ts
+/** (novo) src/world/SurfaceProbe.ts — posições locais da bolha (m) */
+interface SurfaceSample {
+	height: number;          // altura do piso (m)
+	normal: Vec3Like;        // unitária
+	surface: SurfaceId;      // material dominante, para som e efeitos
+	grip: number;            // multiplica a carga efetiva do pneu (1 = asfalto seco)
+	rollingCoefficient: number; // resistência adicional ao rolamento (adimensional)
+	onRoad: boolean;         // dentro da área que vale como via
+}
+interface SurfaceProbe {
+	/** Piso mais alto que não passe de `maxY`; false se não houver. Escreve em `out`, sem alocar */
+	sample(x: number, z: number, maxY: number, out: SurfaceSample): boolean;
+}
+```
+
+Por roda e por passo:
+
+1. Partir do ponto de fixação da suspensão e pedir o piso abaixo dele. `maxY` é a altura desse ponto mais 0,3 m, para não escolher a ponte que passa por cima.
+2. Cruzar a linha da suspensão com o plano do piso naquele ponto e repetir uma vez no ponto encontrado. O número de repetições é fixo, para manter a repetibilidade.
+3. Usar a distância e a normal como hoje se usa o resultado do raio.
+4. Multiplicar `grip` pelo fator do eixo já existente em `WheelStepInput.grip`.
+5. Somar `rollingCoefficient × carga × raio` ao torque de resistência da roda.
+
+**Metade do carro na areia** resolve-se sozinho: cada roda recebe seu valor. As duas da areia freiam e seguram menos, o carro puxa para o asfalto na frenagem, e ABS e estabilidade reagem como já fazem hoje.
+
+Entre dois pisos, `grip` e resistência são misturados pelos pesos de [07](07-biomas-e-jornadas.md#superfícies). Os valores de cada superfície moram lá.
+
+## Pneu parado e baixa velocidade
+
+O modelo atual calcula força a partir do escorregamento, então precisa escorregar um pouco para segurar o carro numa subida. Proposta: abaixo de 0,5 m/s, com freio ou marcha engatada, prender cada roda por uma mola e um amortecedor virtuais ao ponto onde parou, limitados pela aderência disponível. A transição de volta ao modelo normal é gradual.
+
+## Pista de prova
+
+Volta fechada de cerca de 1,6 km, desenhada à mão com dados no mesmo formato da estrada gerada. Vira cenário fixo de teste.
+
+| Parte | Testa |
+| --- | --- |
+| Reta de 500 m | Arrancada, frenagem forte |
+| Subida e descida de 12% | Força, freio-motor, parar e segurar |
+| Crista suave e crista curta | Alívio de carga e pequeno salto |
+| Curva de raio 60 m inclinada 6% | Superelevação |
+| Sequência de raio 30 m | Transferência de peso |
+| Asfalto gasto e zebra | Trepidação sem tranco |
+| Areia só do lado direito, depois nos dois | Aderência por roda |
+
+## Testes de condução
+
+| Teste | Referência | Aceite |
+| --- | --- | --- |
+| 0–100 km/h em plano | M4 4,4 s; G63 4,2 s (observado hoje) | mudar no máximo 3% |
+| 100–0 km/h com ABS em plano | M4 33,9 m; G63 36,1 m (observado hoje) | mudar no máximo 3% |
+| Parado em rampa de 20%, freado, 10 s | — | desliza menos de 1 cm |
+| Suspensão em crista a 100 km/h | — | volta ao repouso em até 2 oscilações |
+| Emendas a 250 km/h em piso liso | — | variação de força vertical por roda abaixo de 5% |
+| Curva em regime no plano | valores dos testes atuais | mudar no máximo 3% |
+| Frenagem com lado direito na areia, 80 km/h, ajudas ligadas | — | para com desvio de rumo abaixo de 10° |
+| Derrapagem de 15° a 100 km/h, estabilidade normal, volante solto | — | abaixo de 5° em até 2 s |
+| Reta a 90% da velocidade máxima, ondulação de 1 cm | — | desvio lateral abaixo de 0,5 m em 10 s sem comando |
+
+## Câmera e sensações
+
+- **Externa:** a altura segue o piso sob a câmera, com folga mínima de 0,5 m, e o olhar antecipa subida e descida. A colisão da câmera, que hoje usa raio, passa a consultar também o piso.
+- **Campo de visão:** cresce até 10° entre 80 e 250 km/h, com resposta lenta. O valor base continua por carro.
+- **Velocidade percebida:** referências próximas à via (postes, faixas, vegetação baixa) valem mais que efeito na tela. Tremor leve só em piso áspero e alta velocidade.
+- **Som:** camada de rolagem por superfície e transição pelo peso de cada roda. O motor não muda.
+- **Controle:** vibração por superfície, ABS e perda de aderência, quando o navegador permitir.
+
+| Opção de conforto | Padrão |
+| --- | --- |
+| Campo de visão dinâmico | ligado |
+| Tremor da câmera, 0 a 100% | 40% |
+| Horizonte estável na câmera interna | desligado |
+| Vibração, 0 a 100% | 60% |
+| Movimento reduzido do sistema | desliga campo de visão dinâmico e tremor |
+
+Assistências, volumes e teclas já têm lugar no menu; as opções acima entram em Câmera e Controles.
+
+## Dirigir já é divertido?
+
+Teste sem pontos, sem objetivo e sem explicação além das teclas.
+
+- **Quem:** pelo menos 5 pessoas, das quais 2 que não costumam jogar corrida.
+- **Quanto:** 10 minutos livres na pista de prova.
+- **Observar:** se continuam depois do tempo, se repetem um trecho por vontade, quantas vezes pedem para voltar à pista, onde reclamam.
+- **Perguntar:** de 1 a 5, "eu continuaria dirigindo" e "o carro fez o que eu pedi".
+- **Passa** se as duas médias forem 4 ou mais e ninguém relatar enjoo na câmera externa.
+- **Não passa:** ajustar direção e câmera antes de seguir. Pontuação não conserta condução ruim.
+
+## Tarefas
+
+| Id | Tarefa | Depende de | Esforço | Áreas |
+| --- | --- | --- | --- | --- |
+| T03.1 | Pista de prova como dados, com desenho simples | T02.1 | M | `src/world/` (novo), `src/components/Environment.ts` |
+| T03.2 | **Prova:** comparar função do piso e raio contra malha (montada só no teste) em trancos, custo e fidelidade; fechar D04 | T03.1 | M | `test/physics/`, `src/world/` |
+| T03.3 | Pneu parado em rampa | T03.1 | M | `src/vehicle/WheelDynamics.ts`, `src/vehicle/Tire.ts` |
+| T03.4 | Aderência e resistência por superfície e por roda | T03.2 | M | `src/vehicle/VehiclePhysics.ts` |
+| T03.5 | Câmeras em relevo e opções de conforto | T03.1 | M | `src/camera/ChaseCamera.ts`, `src/components/CameraController.ts`, `src/settings/settings.ts` |
+| T03.6 | Marcas, fumaça e som por superfície em relevo | T03.4 | M | `src/render/TireMarks.ts`, `src/render/TireSmoke.ts`, `src/audio/SurfaceSynth.ts` |
+| T03.7 | Voltar à pista: último ponto seguro, alinhado à via e parado | T03.1 | P | `src/components/Player.ts`, `src/vehicle/VehiclePhysics.ts` |
+| T03.8 | Sessão de teste com pessoas e registro do resultado | T03.3 a T03.7 | P | `docs/` |
+
+## Riscos
+
+| Risco | Resposta |
+| --- | --- |
+| Função do piso e desenho não coincidem e o pneu afunda | Mesma grade para os dois; teste mede diferença máxima de 1 cm sob as rodas |
+| Correção de baixa velocidade muda a arrancada | Testes de 0–100 dos dois carros fazem parte do aceite |
+| Efeitos de câmera causam enjoo | Opções de conforto e respeito a movimento reduzido desde a primeira versão |
+
+## Passagem
+
+Libera a etapa 05 quando T03.2 fechar D04 e a tabela de testes estiver verde. Libera o primeiro protótipo quando T03.8 passar.
+
+## O que a próxima etapa pode assumir
+
+- O carro só conhece [`SurfaceProbe`](#consulta-do-piso).
+- Uma via é boa para dirigir quando passa nos [testes de condução](#testes-de-condução).
+- Existe um retorno à pista que recoloca o carro alinhado e parado.
