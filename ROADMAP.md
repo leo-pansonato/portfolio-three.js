@@ -182,6 +182,7 @@ flowchart LR
 ### [ ] P2-2 — Assistências e sensação de direção
 
 - Assistências opcionais (ABS, TCS, ESC), resposta de volante por velocidade, *force feedback* via Gamepad API se disponível. Depende de P2-1.
+- **Parcial (2026-12-30):** aderência calibrada pelos carros reais e esterço limitado ao pico do pneu. Assistências propostas no [plano de 2026-12-30](docs/planos/2026-12-30-assistencias-pausa-e-menus.md).
 
 ### [ ] P2-3 — Mundo e superfícies
 
@@ -210,7 +211,7 @@ flowchart LR
 ### [ ] P2-6 — UI (ADR-0004)
 
 - Decidir DOM puro × React/Preact sobre o canvas; HUD de corrida, menus, seleção de veículo.
-- **Parcial (2026-11-03):** React 19 (ADR-0004); HUD de corrida (rpm, velocidade, marcha) em `src/ui/`, testes em `test/ui/`. **2026-12-29:** abertura dirigível com anel de carregamento e câmera de inspeção opcional (ARCHITECTURE §3.5). Faltam menus e seleção de veículo.
+- **Parcial (2026-11-03):** React 19 (ADR-0004); HUD de corrida (rpm, velocidade, marcha) em `src/ui/`, testes em `test/ui/`. **2026-12-29:** abertura dirigível com anel de carregamento e câmera de inspeção opcional (ARCHITECTURE §3.5). Faltam menus e seleção de veículo: [plano de 2026-12-30](docs/planos/2026-12-30-assistencias-pausa-e-menus.md).
 
 ### [x] P2-7 — Pipeline de cor e iluminação
 
