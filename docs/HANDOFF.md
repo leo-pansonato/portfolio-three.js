@@ -9,6 +9,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 - **Menus** (entrega 5): as teclas provisórias T, Y e B continuam, agora trocáveis na aba Controles. Fonte Archivo pelo Google Fonts, como a do conta-giros; servir as duas pelo próprio jogo está em aberto.
 - **Contraesterço automático** (`vehicle/assists/counterSteer`, ARCHITECTURE §3.3): liga e desliga por carro; intensidade, rapidez e comando do jogador valem para todos. M4 sem estabilidade nem tração, 72 manobras simuladas: 43 rodadas sem ele, 1 com ele. Não muda a condução sem derrapagem (teste). Com acelerador a fundo e a tecla presa para dentro, a M4 ainda pode rodar.
 - **Câmbio semiautomático** (`vehicle/GearSelector`, ARCHITECTURE §3.3): E sobe, Q reduz (B e X no controle), G alterna o modo, gravado por carro. O som de redução passou a tocar nas trocas pedidas; falta ouvi-lo.
+- **Som sumindo no Edge** (relato de 2026-12-30, noutro PC; no Chrome não): não reproduzido no Edge 159 daqui. Hipótese: segurança reforçada do Edge, que desliga o JIT, com a síntese em JavaScript atrasando a thread de áudio. Forçando 192 kHz sem JIT, o som falha (relógio a 71–80%). Mitigado com 48 kHz fixo e mais folga; confirmar no PC do relato.
 - **Troca de carro** (entrega 6): pelo menu ou pelas teclas 1 e 2, usa o amanhecer (`Game.playVehicleDawn`); o modelo completo espera a onda passar. Fora dele: abertura e movimento reduzido.
 
 | | M4 com | M4 sem | G63 com | G63 sem |

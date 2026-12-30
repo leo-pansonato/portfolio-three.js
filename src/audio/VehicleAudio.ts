@@ -28,6 +28,12 @@ export interface AudioVolumes {
 	surface: number;
 }
 
+/**
+ * Taxa fixa: o custo da síntese cresce com ela, e uma placa a 192 kHz pediria quatro vezes mais. `balanced` dá folga para
+ * um atraso da thread de áudio, que calaria o som inteiro, não só o motor.
+ */
+const CONTEXT_OPTIONS: AudioContextOptions = { sampleRate: 48000, latencyHint: "balanced" };
+
 /** Constante de tempo do volume geral ao calar e voltar (s) e espera até suspender, já em silêncio (ms) */
 const FADE_TIME = 0.025;
 const SUSPEND_DELAY = 150;
@@ -165,7 +171,7 @@ export default class VehicleAudio {
 			this.applySuspension();
 			return;
 		}
-		const context = new AudioContext();
+		const context = new AudioContext(CONTEXT_OPTIONS);
 		this.context = context;
 		window.removeEventListener("pointerdown", this.startBound);
 		this.build(context);

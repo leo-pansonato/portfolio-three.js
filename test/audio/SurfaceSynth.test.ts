@@ -21,6 +21,19 @@ function rms(samples: Float32Array): number {
 	return Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
 }
 
+/** Fração da energia acima de `cutoff` (Hz): passa-alta de primeira ordem aplicado duas vezes */
+function trebleShare(samples: Float32Array, cutoff: number): number {
+	const keep = Math.exp((-2 * Math.PI * cutoff) / RATE);
+	let low1 = 0;
+	let low2 = 0;
+	const treble = samples.map((x) => {
+		low1 += (x - low1) * (1 - keep);
+		low2 += (x - low1 - low2) * (1 - keep);
+		return x - low1 - low2;
+	});
+	return (rms(treble) / rms(samples)) ** 2;
+}
+
 const peak = (samples: Float32Array) => samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
 
 describe("SurfaceSynth", () => {
@@ -38,6 +51,15 @@ describe("SurfaceSynth", () => {
 		const strong = level({ rearSlide: 8, rearLoad: 1 });
 		expect(strong).toBeGreaterThan(2 * light);
 		expect(level({ rearSlide: 8, rearLoad: 0.3 })).toBeLessThan(strong);
+	});
+
+	it("rodas travadas em reta soam como borracha arrastando, sem chiado agudo em alta velocidade", () => {
+		for (const speed of [10, 20, 40]) {
+			const synth = new SurfaceSynth(RATE);
+			Object.assign(synth.target, { rearSlide: speed, rearLoad: 0.75, speed, rolling: 1 });
+			render(synth, 0.3);
+			expect(trebleShare(render(synth, 1), 3000)).toBeLessThan(0.05);
+		}
 	});
 
 	it("batida mais forte soa mais, decai e termina em silêncio", () => {
