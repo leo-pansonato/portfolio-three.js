@@ -16,12 +16,15 @@ const SHIFT_HOLD = 0.5;
 const MIN_INTERVAL = 0.3;
 /** Carga máxima para som de redução: reduzir acelerando (kickdown) não tem blip (0–1) */
 const DOWNSHIFT_MAX_LOAD = 0.3;
+/** Abaixo destas rotações a troca não tem som próprio: as gravações são de giro mais alto (rpm) */
+const UPSHIFT_MIN_RPM = 5000;
+const DOWNSHIFT_MIN_RPM = 3200;
 /** Chance de estalos ao tirar o pé */
 const POPS_CHANCE = 0.5;
 
 /**
- * Eventos do motor pela telemetria do quadro: troca para cima/baixo pela marcha (só à frente; redução só sem
- * acelerador), tirar o pé quando a carga cai de alta a zero em pouco tempo, fora de troca, com estalos sorteados.
+ * Eventos do motor pela telemetria do quadro: troca para cima/baixo pela marcha (só à frente e em giro alto; subida só
+ * com acelerador, redução só sem ele, pela carga de antes da troca, que mexe no acelerador para igualar o giro), tirar o pé quando a carga cai de alta a zero em pouco tempo, fora de troca, com estalos sorteados.
  * Sem alocação.
  */
 export default class EngineEventDetector {
@@ -31,6 +34,7 @@ export default class EngineEventDetector {
 	private lastPressed = -Infinity;
 	private lastEvent = -Infinity;
 	private released = true;
+	private load = 0;
 
 	constructor(private readonly random: () => number = Math.random) {}
 
@@ -53,12 +57,17 @@ export default class EngineEventDetector {
 		this.time += deltaTime;
 		const previousGear = this.gear;
 		this.gear = gear;
+		const previousLoad = this.load;
+		this.load = load;
 		let event: EngineEventName | null = null;
 
 		if (gear !== previousGear) {
 			this.lastShift = this.time;
-			if (previousGear >= 1 && gear > previousGear) event = "upshift";
-			else if (gear >= 1 && gear < previousGear && load <= DOWNSHIFT_MAX_LOAD) event = "downshift";
+			if (previousGear >= 1 && gear > previousGear) {
+				if (rpm >= UPSHIFT_MIN_RPM && previousLoad > RELEASED_LOAD) event = "upshift";
+			} else if (gear >= 1 && gear < previousGear) {
+				if (rpm >= DOWNSHIFT_MIN_RPM && previousLoad <= DOWNSHIFT_MAX_LOAD) event = "downshift";
+			}
 		} else if (load >= PRESSED_LOAD) {
 			this.lastPressed = this.time;
 			this.released = false;
