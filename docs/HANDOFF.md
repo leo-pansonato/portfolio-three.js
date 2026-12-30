@@ -13,7 +13,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 | Acelerador todo em curva, deriva máxima | 5° (MDM 10°) | roda em 1,5 s | 2° | 3° |
 
 - **Pneu:** a curva longitudinal ficou mais pontuda (`shape` 1,5), para a roda travada ou patinando perder cerca de 20% da aderência, e o freio passou a sobrar sobre o pneu. Por isso o 0–100 sem tração ficou mais lento que na tabela do bloco seguinte.
-- **Conta-giros** refeito a pedido, copiando o do Forza Horizon 6: arco em segmentos, ponteiro curto, velocidade no canto e luzes em arco acima da marcha.
+- **Conta-giros** refeito a pedido, copiando o do Forza Horizon 6: arco em segmentos, ponteiro curto, velocidade no canto e luzes em arco acima da marcha. Raios, ângulos e espessuras foram medidos na imagem de referência; o usuário não quer fundo atrás dos símbolos e prefere a semelhança ao contraste.
 - **Diferenças do carro real:** a tração tem luz própria (nos dois carros ela divide a da estabilidade); a do ABS pisca ao agir; e há como desligar o ABS.
 - **Falta sentir ao volante** com uma pessoa e com controle: as tolerâncias ficam em `assists.stability` de cada carro.
 

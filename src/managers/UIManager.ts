@@ -58,7 +58,6 @@ export default class UIManager extends GameComponent {
 		stabilityActing: false,
 		tractionActing: false,
 		absActing: false,
-		handbrake: false,
 	};
 	/** Dica fixa e tempo restante do aviso que a cobre (s) */
 	private hint: string | null = null;
@@ -243,7 +242,6 @@ export default class UIManager extends GameComponent {
 		input.stabilityActing = assists.stabilityActive;
 		input.tractionActing = assists.tractionActive;
 		input.absActing = assists.absActive;
-		input.handbrake = telemetry.handbrake;
 		hud.store.setLamps(this.telltales.update(input, deltaTime));
 		if (this.noticeTime > 0) {
 			this.noticeTime -= deltaTime;

@@ -209,7 +209,6 @@ export default class VehiclePhysics {
 			this.brakeTorques[i] = commands.wheelBrakeTorques[i];
 		}
 		this.telemetry.brake = commands.brake;
-		this.telemetry.handbrake = commands.handbrakeTorque > 0;
 		const driveline = this.drivelineCommands;
 		driveline.throttle = commands.throttle;
 		driveline.torqueMultiplier = commands.torqueMultiplier;

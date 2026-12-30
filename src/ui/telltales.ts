@@ -12,7 +12,6 @@ export interface LampStates {
 	readonly tractionOff: boolean;
 	readonly abs: Light;
 	readonly absOff: boolean;
-	readonly parking: Light;
 }
 
 /** O que as luzes mostram do carro */
@@ -21,7 +20,6 @@ export interface TelltaleInput {
 	stabilityActing: boolean;
 	tractionActing: boolean;
 	absActing: boolean;
-	handbrake: boolean;
 }
 
 /** A luz pisca pelo menos este tempo depois de cada intervenção, para dar tempo de ver (s) */
@@ -36,7 +34,6 @@ export const LAMPS_IDLE: LampStates = {
 	tractionOff: false,
 	abs: "idle",
 	absOff: false,
-	parking: "idle",
 };
 
 /**
@@ -66,7 +63,6 @@ export default class Telltales {
 		const stability = this.light(this.stabilityBlink > 0 && stabilityMode !== "off", stabilityMode !== "normal");
 		const traction = this.light(this.tractionBlink > 0 && tractionOn, !tractionOn);
 		const abs = this.light(this.absBlink > 0 && absOn, !absOn);
-		const parking = this.light(false, input.handbrake);
 		const now = this.lamps;
 		if (
 			stability !== now.stability ||
@@ -74,8 +70,7 @@ export default class Telltales {
 			traction !== now.traction ||
 			tractionOn === now.tractionOff ||
 			abs !== now.abs ||
-			absOn === now.absOff ||
-			parking !== now.parking
+			absOn === now.absOff
 		) {
 			this.lamps = {
 				stability,
@@ -84,7 +79,6 @@ export default class Telltales {
 				tractionOff: !tractionOn,
 				abs,
 				absOff: !absOn,
-				parking,
 			};
 		}
 		return this.lamps;

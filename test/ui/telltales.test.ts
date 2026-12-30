@@ -11,7 +11,6 @@ function inputOf(change: Partial<TelltaleInput> = {}): TelltaleInput {
 		stabilityActing: false,
 		tractionActing: false,
 		absActing: false,
-		handbrake: false,
 		...change,
 	};
 }
@@ -49,23 +48,22 @@ describe("luzes do mostrador", () => {
 		});
 	});
 
-	it("ABS e tração acendem desligados; freio de mão, puxado", () => {
+	it("ABS e tração acendem desligados", () => {
 		const settings = { ...createAssistSettings(), abs: false, traction: false };
-		expect(new Telltales().update(inputOf({ settings, handbrake: true }), DT)).toEqual({
+		expect(new Telltales().update(inputOf({ settings }), DT)).toEqual({
 			...LAMPS_IDLE,
 			abs: "on",
 			absOff: true,
 			traction: "on",
 			tractionOff: true,
-			parking: "on",
 		});
 	});
 
 	it("na partida todas acendem e depois apagam", () => {
 		const telltales = new Telltales();
 		telltales.startBulbCheck();
-		const { stability, traction, abs, parking } = telltales.update(inputOf(), DT);
-		expect([stability, traction, abs, parking]).toEqual(["on", "on", "on", "on"]);
+		const { stability, traction, abs } = telltales.update(inputOf(), DT);
+		expect([stability, traction, abs]).toEqual(["on", "on", "on"]);
 		expect(telltales.update(inputOf(), 3)).toEqual(LAMPS_IDLE);
 	});
 

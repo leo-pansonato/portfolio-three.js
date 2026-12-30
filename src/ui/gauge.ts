@@ -74,16 +74,16 @@ export function arcPath(radius: number, startDeg: number, endDeg: number): strin
 	return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
 }
 
-/** Arcos entre cada par de milhares, com uma folga de `gapDeg` graus depois de cada um */
+/** Arcos entre cada par de milhares, com uma folga de `gapDeg` graus antes de cada número */
 export function dialSegments(spec: HudVehicleSpec, radius: number, gapDeg: number, stepRpm = 1000): string {
 	const segments: string[] = [];
-	for (let rpm = 0; rpm < spec.dialMaxRpm; rpm += stepRpm) {
-		const end = Math.min(rpm + stepRpm, spec.dialMaxRpm);
+	for (let rpm = 0; rpm < spec.redlineRpm; rpm += stepRpm) {
+		const end = Math.min(rpm + stepRpm, spec.redlineRpm);
 		segments.push(
 			arcPath(
 				radius,
 				rpmToAngleDeg(rpm, spec.dialMaxRpm),
-				rpmToAngleDeg(end, spec.dialMaxRpm) - (end < spec.dialMaxRpm ? gapDeg : 0),
+				rpmToAngleDeg(end, spec.dialMaxRpm) - gapDeg * (end < spec.redlineRpm ? 1 : 0.5),
 			),
 		);
 	}
