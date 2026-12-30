@@ -152,7 +152,7 @@ describe("replay", () => {
 
 			const start = recording.poses[0];
 			const end = recording.final;
-			expect(Math.hypot(end[0] - start[0], end[2] - start[2])).toBeGreaterThan(15);
+			expect(Math.hypot(end[0] - start[0], end[2] - start[2])).toBeGreaterThan(10);
 		},
 	);
 

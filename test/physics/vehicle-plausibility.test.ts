@@ -25,16 +25,19 @@ vi.mock("../../src/loaders/ModelLoader", () => ({
 const FRAME_DT = 1 / 60;
 const G = 9.82; // m/s², igual ao mundo (RapierPhysicsWorld)
 
-/** 0–100 km/h (s): referências de fábrica M4 F82 ~4,1 s, G63 W463A ~4,5 s */
+/**
+ * 0–100 km/h (s): M4 F82 4,1 de fábrica; G63 W463A 4,5 de fábrica e 4,3 na Auto Zeitung. A arrancada aqui é sem
+ * controle de tração.
+ */
 const ZERO_TO_HUNDRED: Record<string, [number, number]> = {
-	bmw_f82: [3.8, 5],
-	mercedes_g63: [4.0, 6],
+	bmw_f82: [3.9, 4.4],
+	mercedes_g63: [3.9, 4.6],
 };
 
-/** Aceleração lateral máxima em regime (g): pneu esportivo de rua e SUV pesado */
+/** Aceleração lateral em regime (g): M4 0,94–1,00 na Car and Driver; G63 0,72–0,81 na Edmunds */
 const LATERAL_GRIP: Record<string, [number, number]> = {
-	bmw_f82: [0.85, 1.1],
-	mercedes_g63: [0.7, 0.95],
+	bmw_f82: [0.92, 1.08],
+	mercedes_g63: [0.72, 0.9],
 };
 
 describe.each(Object.keys(ZERO_TO_HUNDRED))("veículo %s — plausibilidade física", (vehicleId) => {
@@ -62,8 +65,8 @@ describe.each(Object.keys(ZERO_TO_HUNDRED))("veículo %s — plausibilidade fís
 		const result = brakingFromHundredScenario(await createRapierSim(vehicleId), FRAME_DT);
 
 		expect(result.nonFinite).toBe(false);
-		// ~0,8–1,1 g: carro de rua em piso seco
-		expect(result.meanDeceleration).toBeGreaterThan(8);
+		// 100–0 em 36–39 m: M4 1,08 g na Car and Driver, G63 1,0 g na Edmunds
+		expect(result.meanDeceleration).toBeGreaterThan(9);
 		expect(result.meanDeceleration).toBeLessThan(11);
 	});
 

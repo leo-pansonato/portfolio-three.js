@@ -7,6 +7,9 @@ const CONFIG: VehicleTireConfig = {
 	longitudinal: { stiffness: 20, shape: 1.4, peakFriction: 1.1, curvature: 0 },
 	lateral: { stiffness: 15, shape: 1.3, peakFriction: 1.0, curvature: 0 },
 	lowSpeedThreshold: 1,
+	referenceLoad: 4000,
+	loadExponent: 1,
+	axleGrip: { front: 1, rear: 1 },
 };
 const LOAD = 4000; // N
 
@@ -156,5 +159,15 @@ describe("Tire — escorregamento com regularização em baixa velocidade", () =
 		expect(slipRatio(0.01, 0, 1)).toBeCloseTo(0.01, 12);
 		expect(slipAngle(0, 0.01, 1)).toBeCloseTo(Math.atan(0.01), 12);
 		expect(Number.isFinite(slipRatio(3, 1e-9, 1))).toBe(true);
+	});
+});
+
+describe("carga efetiva do pneu", () => {
+	it("vale a normal na referência e cresce menos que ela: dobrar a carga não dobra a força", () => {
+		const tire = new Tire({ ...CONFIG, loadExponent: 0.85 });
+		expect(tire.effectiveLoad(4000)).toBeCloseTo(4000, 9);
+		expect(tire.effectiveLoad(8000) / 4000).toBeCloseTo(2 ** 0.85, 9);
+		expect(tire.effectiveLoad(0)).toBe(0);
+		expect(tire.effectiveLoad(-10)).toBe(0);
 	});
 });

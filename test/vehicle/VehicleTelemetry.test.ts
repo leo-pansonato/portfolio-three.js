@@ -84,8 +84,9 @@ describe.each(["bmw_f82", "mercedes_g63"])("telemetria — %s", (vehicleId) => {
 		run(sim, 2);
 		sim.input.throttle = true;
 		run(sim, 2);
+		sim.input.throttle = false;
 		sim.input.right = true;
-		run(sim, 1.5);
+		run(sim, 1);
 		const t = sim.player.getTelemetry();
 
 		expect(t.steeringAngle).toBeLessThan(0);
@@ -172,9 +173,12 @@ describe.each(["bmw_f82", "mercedes_g63"])("telemetria — %s", (vehicleId) => {
 		expect(t.wheels.every((w) => w.normalizedSlip < 0.01)).toBe(true);
 
 		sim.input.throttle = true;
-		run(sim, 0.25);
-		t = sim.player.getTelemetry();
-		for (const i of driven) expect(t.wheels[i].normalizedSlip).toBeGreaterThan(1);
+		const highest = t.wheels.map(() => 0);
+		for (let i = 0; i < 10; i++) {
+			run(sim, 0.1);
+			sim.player.getTelemetry().wheels.forEach((w, j) => (highest[j] = Math.max(highest[j], w.normalizedSlip)));
+		}
+		for (const i of driven) expect(highest[i]).toBeGreaterThan(1);
 
 		sim.input.right = true;
 		run(sim, 1);

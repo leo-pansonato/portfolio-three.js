@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getVehicleDefinition } from "../../src/data/vehicles";
 import { VehicleDefinition, VehicleDrivingConfig } from "../../src/data/vehicles/types";
 import { createInputFrame, InputFrame } from "../../src/input/InputFrame";
+import { peakSlip } from "../../src/vehicle/Tire";
 import VehicleControl from "../../src/vehicle/VehicleControl";
 import { createVehicleState, NEUTRAL_GEAR, REVERSE_GEAR } from "../../src/vehicle/VehicleState";
 
@@ -52,7 +53,26 @@ describe("VehicleControl — volante", () => {
 		const { input, run } = setup();
 		input.steer = -1;
 
-		expect(run(15, 50).steeringAngle).toBeCloseTo(0.75 * CONFIG.steerSpeed * 15 * DT, 10);
+		expect(run(6, 50).steeringAngle).toBeCloseTo(0.75 * CONFIG.steerSpeed * 6 * DT, 10);
+	});
+
+	it("em velocidade para no pico de aderência dianteiro; manobrando usa o esterço todo", () => {
+		const { input, run } = setup();
+		input.steer = -1;
+		const peak = peakSlip(DEFINITION.tire.lateral);
+		expect(run(120, 30).steeringAngle).toBeCloseTo(peak, 10);
+		expect(run(120, 3).steeringAngle).toBe(CONFIG.maxSteerVal);
+	});
+
+	it("o limite acompanha a derrapagem: contraesterço além do pico, e virar para dentro dela não agrava", () => {
+		const control = new VehicleControl(DEFINITION, createVehicleState());
+		const slide = -0.3; // eixo dianteiro andando para a direita do nariz (rad): traseira saindo numa curva à esquerda
+		const hold = (steer: number) => {
+			for (let i = 0; i < 120; i++) control.step(inputOf({ steer }), 25, DT, 25, 3000, slide);
+			return control.commands.steeringAngle;
+		};
+		expect(hold(1)).toBeCloseTo(slide - peakSlip(DEFINITION.tire.lateral), 10);
+		expect(hold(-1)).toBe(0);
 	});
 
 	it("volta ao centro sem passar do zero", () => {
@@ -91,8 +111,8 @@ describe("VehicleControl — motor e freio", () => {
 		expect(state.gear).toBe(REVERSE_GEAR);
 		expect(stopped.gearRatio).toBeLessThan(0);
 		expect(stopped.throttle).toBe(1);
-		expect(stopped.frontBrakeTorque).toBe(0);
-		expect(stopped.rearBrakeTorque).toBe(0);
+		expect(stopped.frontBrakeTorque).toBe(CONFIG.rollingResistanceTorque);
+		expect(stopped.rearBrakeTorque).toBe(CONFIG.rollingResistanceTorque);
 
 		// já em ré (velocidade negativa) continua acelerando para trás, proporcional ao pedal
 		expect(control.step(inputOf({ brake: 0.5 }), -5, DT, -5).throttle).toBe(0.5);
@@ -110,14 +130,14 @@ describe("VehicleControl — motor e freio", () => {
 		const moving = control.step(inputOf({ brake: 1 }), 2, DT);
 		expect(moving.throttle).toBe(0);
 		expect(moving.gearRatio).toBeGreaterThan(0);
-		expect(moving.frontBrakeTorque).toBe(CONFIG.brakeTorque.front);
-		expect(moving.rearBrakeTorque).toBe(CONFIG.brakeTorque.rear);
+		expect(moving.frontBrakeTorque).toBe(CONFIG.brakeTorque.front + CONFIG.rollingResistanceTorque);
+		expect(moving.rearBrakeTorque).toBe(CONFIG.brakeTorque.rear + CONFIG.rollingResistanceTorque);
 
 		// acelerador junto com freio também não engata a ré
 		const both = control.step(inputOf({ throttle: 1, brake: 1 }), 0, DT);
 		expect(both.throttle).toBe(1);
 		expect(both.gearRatio).toBeGreaterThan(0);
-		expect(both.frontBrakeTorque).toBe(CONFIG.brakeTorque.front);
+		expect(both.frontBrakeTorque).toBe(CONFIG.brakeTorque.front + CONFIG.rollingResistanceTorque);
 	});
 
 	it("sem acelerador nem freio aplica a resistência ao rolamento", () => {
@@ -135,8 +155,8 @@ describe("VehicleControl — motor e freio", () => {
 
 		const handbrake = control.step(inputOf({ throttle: 1, handbrake: true }), 15, DT);
 		expect(handbrake.handbrakeTorque).toBe(CONFIG.handbrakeTorque);
-		expect(handbrake.frontBrakeTorque).toBe(0);
-		expect(handbrake.rearBrakeTorque).toBe(0);
+		expect(handbrake.frontBrakeTorque).toBe(CONFIG.rollingResistanceTorque);
+		expect(handbrake.rearBrakeTorque).toBe(CONFIG.rollingResistanceTorque);
 	});
 
 	it("embreagem: aberta parada sem acelerador, fecha com a rotação do motor na arrancada e com a da entrada rodando", () => {

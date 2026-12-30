@@ -51,6 +51,7 @@ function setup(definition: VehicleDefinition) {
 		longitudinalSpeed: 0,
 		lateralSpeed: 0,
 		normalLoad: 0,
+		grip: 1,
 		driveTorque: 0,
 		brakeTorque: 0,
 		inertia: definition.physics.wheelInertia,

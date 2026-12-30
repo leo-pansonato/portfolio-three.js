@@ -28,14 +28,12 @@ vi.mock("../../src/loaders/ModelLoader", () => ({
  */
 
 const FRAME_DT = 1 / 60; // s
-/** Amortecimento linear do chassi em VehiclePhysics (1/s): desacelera c·v */
-const CHASSIS_LINEAR_DAMPING = 0.01;
 /** Meia-largura do chão (m): a velocidade máxima leva ~5 km */
 const LONG_GROUND = 8000;
 
 const LIMITS: Record<string, { zeroToHundred: [number, number]; topSpeedKmh: [number, number] }> = {
-	bmw_f82: { zeroToHundred: [3.8, 5], topSpeedKmh: [250, 300] },
-	mercedes_g63: { zeroToHundred: [4.0, 6], topSpeedKmh: [210, 240] },
+	bmw_f82: { zeroToHundred: [3.9, 4.4], topSpeedKmh: [250, 300] },
+	mercedes_g63: { zeroToHundred: [3.9, 4.6], topSpeedKmh: [210, 240] },
 };
 
 interface FullThrottleRun {
@@ -225,9 +223,8 @@ describe("arrasto aerodinâmico", () => {
 			(aerodynamicDragForce(definition.aerodynamics, fast.speed) -
 				aerodynamicDragForce(definition.aerodynamics, slow.speed)) /
 			definition.physics.mass;
-		const dampingDifference = CHASSIS_LINEAR_DAMPING * (fast.speed - slow.speed);
 
-		expect(fast.decel - slow.decel).toBeCloseTo(dragDifference + dampingDifference, 1);
+		expect(fast.decel - slow.decel).toBeCloseTo(dragDifference, 1);
 		rig.dispose();
 	});
 });

@@ -97,6 +97,7 @@ export default class Player extends Entity {
 			dt,
 			physics.drivenWheelSpeed(),
 			physics.engineRpm(),
+			physics.frontTravelAngle(),
 		);
 		this.physics.applyCommands(commands, dt);
 	}
