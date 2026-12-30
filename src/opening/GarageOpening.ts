@@ -6,6 +6,8 @@ import { ModelEntrance } from "../render/VehicleView";
 
 /** Tempo para os discos de freio esquentarem na tomada da roda (s) */
 const BRAKE_WARM_TIME = 3;
+/** Na tomada da lanterna, a luz de freio acende depois deste tempo (s) */
+const BRAKE_LIGHT_DELAY = 1.4;
 /** Comando a partir do qual o jogador assumiu o volante (0–1) */
 const TAKEOVER_INPUT = 0.05;
 
@@ -16,7 +18,7 @@ interface Controls {
 
 /**
  * Abertura do jogo: a câmera passeia pelos detalhes do carro, primeiro o de luz e depois o real, até o jogador
- * assumir o volante (direção, clique ou C). O cenário e o carro definitivos entram juntos num corte entre tomadas;
+ * assumir o volante (direção, clique ou C). O cenário e o carro definitivos entram juntos num escurecimento;
  * se o jogador já estiver dirigindo quando ficarem prontos, entram pelo amanhecer.
  */
 export default class GarageOpening {
@@ -24,7 +26,8 @@ export default class GarageOpening {
 	private started = false;
 	private playing = false;
 	private brakeHeat = 0;
-	private showingBrakes = false;
+	private shot: string | null = null;
+	private shotTime = 0;
 	private entrance: Promise<ModelEntrance> | null = null;
 	private resolveTakeover!: () => void;
 	private readonly takeover = new Promise<void>((resolve) => (this.resolveTakeover = resolve));
@@ -48,7 +51,8 @@ export default class GarageOpening {
 	frameVehicle(): void {
 		if (!this.playing) return;
 		this.camera.startInspection((shot) => {
-			this.showingBrakes = shot === "roda";
+			this.shot = shot;
+			this.shotTime = 0;
 			this.brakeHeat = 0;
 		});
 	}
@@ -70,7 +74,9 @@ export default class GarageOpening {
 
 	update(deltaTime: number): void {
 		if (!this.playing) return;
-		if (this.showingBrakes) {
+		this.shotTime += deltaTime;
+		this.player.showBrakeLights(this.shot === "lanterna" && this.shotTime > BRAKE_LIGHT_DELAY);
+		if (this.shot === "roda") {
 			this.brakeHeat = Math.min(1, this.brakeHeat + deltaTime / BRAKE_WARM_TIME);
 			this.player.warmBrakes(this.brakeHeat);
 		}
@@ -80,6 +86,7 @@ export default class GarageOpening {
 		// também quando a tecla de câmera encerrou o passeio
 		if (this.camera.isInspecting) return;
 		this.playing = false;
+		this.player.showBrakeLights(false);
 		this.setHint(null);
 		this.resolveTakeover();
 	}
@@ -95,6 +102,8 @@ export default class GarageOpening {
 		while (this.playing && this.camera.isInspecting) {
 			if (!(await this.camera.cutInspection())) continue;
 			this.dawn.drop();
+			// o disco do carro real esquenta desde o começo
+			this.brakeHeat = 0;
 			return "direta";
 		}
 		await this.dawn.reveal();

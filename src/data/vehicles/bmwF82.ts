@@ -11,6 +11,7 @@ export const bmwF82: VehicleDefinition = {
 			speedometer: { restValue: 165, max: 330, radiansPerUnit: 0.0126 },
 			tachometer: { restValue: 4000, max: 8000, radiansPerUnit: 0.00044 },
 		},
+		tailLight: { x: -2.17, y: 0.04, z: 0.62 },
 	},
 	physics: {
 		mass: 1612,

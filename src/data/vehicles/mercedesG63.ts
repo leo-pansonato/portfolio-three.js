@@ -11,6 +11,7 @@ export const mercedesG63: VehicleDefinition = {
 			speedometer: { restValue: 0, max: 300, radiansPerUnit: 0.0147 },
 			tachometer: { restValue: 0, max: 8000, radiansPerUnit: 0.00055 },
 		},
+		tailLight: { x: -2.05, y: -0.28, z: 0.7 },
 	},
 	physics: {
 		mass: 2620,

@@ -24,7 +24,7 @@ function setup() {
 	const dawn = { drop: () => log.push("corte"), reveal: async () => void log.push("amanhecer") };
 	const controls = { frame: createInputFrame(), look: createLookInput() };
 	const hint = vi.fn();
-	const player = { warmBrakes: vi.fn() };
+	const player = { warmBrakes: vi.fn(), showBrakeLights: vi.fn() };
 	const opening = new GarageOpening(camera as never, player as never, controls, dawn as never, hint);
 	let worldReady!: () => void;
 	let carReady!: () => void;
@@ -50,7 +50,7 @@ function setup() {
 }
 
 describe("GarageOpening", () => {
-	it("cenário e carro entram juntos, no preto de um corte", async () => {
+	it("cenário e carro entram juntos, no preto", async () => {
 		const { log, opening, show, world, car, black } = setup();
 		opening.start();
 		show();

@@ -208,6 +208,11 @@ export default class VehicleView {
 		else this.scanTime = 0;
 	}
 
+	/** Luzes de freio acesas mesmo com o pedal solto, só no visual */
+	set showBrakeLights(on: boolean) {
+		if (this.details) this.details.showBrakeLights = on;
+	}
+
 	private hideLight(): void {
 		if (!this.light) return;
 		for (const object of [this.light.body, ...this.light.wheels]) object.removeFromParent();
