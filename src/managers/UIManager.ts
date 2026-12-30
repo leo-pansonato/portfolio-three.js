@@ -62,6 +62,8 @@ export default class UIManager extends GameComponent {
 	/** Dica fixa e tempo restante do aviso que a cobre (s) */
 	private hint: string | null = null;
 	private noticeTime = 0;
+	private notice = "";
+	private paused = false;
 
 	public ui: {
 		overlays: { dev: HTMLElement | null };
@@ -202,13 +204,24 @@ export default class UIManager extends GameComponent {
 	/** Dica curta no rodapé; null apaga */
 	setHint(hint: string | null): void {
 		this.hint = hint;
-		if (this.noticeTime <= 0) this.raceHud?.store.setHint(hint);
+		this.showHint();
+	}
+
+	setPaused(paused: boolean): void {
+		this.paused = paused;
+		this.showHint();
+	}
+
+	private showHint(): void {
+		const hint = this.noticeTime > 0 ? this.notice : this.hint;
+		this.raceHud?.store.setHint(this.paused ? "Pausado. Esc para continuar" : hint);
 	}
 
 	/** Aviso passageiro no lugar da dica */
 	notify(text: string): void {
 		this.noticeTime = NOTICE_TIME;
-		this.raceHud?.store.setHint(text);
+		this.notice = text;
+		this.showHint();
 	}
 
 	/** Partida: o ponteiro do conta-giros vai ao fim da escala e volta, com o autoteste das luzes */
@@ -245,7 +258,7 @@ export default class UIManager extends GameComponent {
 		hud.store.setLamps(this.telltales.update(input, deltaTime));
 		if (this.noticeTime > 0) {
 			this.noticeTime -= deltaTime;
-			if (this.noticeTime <= 0) hud.store.setHint(this.hint);
+			if (this.noticeTime <= 0) this.showHint();
 		}
 		hud.store.publish(deltaTime);
 	}

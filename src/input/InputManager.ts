@@ -3,6 +3,9 @@ import { createInputFrame, createLookInput, InputFrame, LookInput } from "./Inpu
 
 type ActionHandler = () => void;
 
+/** Janela em que o Esc que soltou o ponteiro ainda pode chegar como tecla (ms) */
+const POINTER_ESCAPE_TIME = 200;
+
 /**
  * Lê teclado, mouse e gamepad. Produz um InputFrame e um LookInput por quadro (update)
  * e emite ações discretas para quem as assinou com on(); não conhece quem as trata.
@@ -13,7 +16,14 @@ export default class InputManager {
 	/** Olhar livre (mouse e analógico) deste quadro (reescrito em update) */
 	readonly look: LookInput = createLookInput();
 
-	private readonly bindings: InputBindings;
+	/** O jogador soltou o ponteiro (Esc do navegador), sem ter pedido isso ao jogo */
+	onPointerLost: (() => void) | null = null;
+
+	private bindings: InputBindings;
+	private menu = false;
+	/** O próprio jogo soltou o ponteiro */
+	private releasing = false;
+	private pointerLostAt = -Infinity; // ms
 	private readonly handlers = new Map<InputAction, ActionHandler[]>();
 	private readonly actionByKey = new Map<string, InputAction>();
 	private readonly gamepadActions: ReadonlyArray<readonly [InputAction, number]>;
@@ -39,12 +49,8 @@ export default class InputManager {
 	constructor(bindings: InputBindings = DEFAULT_INPUT_BINDINGS) {
 		this.bindings = bindings;
 
-		for (const action of INPUT_ACTIONS) {
-			this.handlers.set(action, []);
-			for (const key of bindings.keys[action]) {
-				this.actionByKey.set(key.toLowerCase(), action);
-			}
-		}
+		for (const action of INPUT_ACTIONS) this.handlers.set(action, []);
+		this.mapKeys();
 
 		const gamepadActions: [InputAction, number][] = [];
 		for (const [name, button] of Object.entries(bindings.gamepadButtons)) {
@@ -57,12 +63,53 @@ export default class InputManager {
 		this.setupEventListeners();
 	}
 
+	/** Troca as teclas; as demais ligações continuam */
+	setKeys(keys: InputBindings["keys"]): void {
+		this.bindings = { ...this.bindings, keys };
+		this.heldKeys.clear();
+		this.mapKeys();
+	}
+
+	private mapKeys(): void {
+		this.actionByKey.clear();
+		for (const action of INPUT_ACTIONS) {
+			for (const key of this.bindings.keys[action]) this.actionByKey.set(key.toLowerCase(), action);
+		}
+	}
+
+	get isPointerLocked(): boolean {
+		return this.pointerLocked;
+	}
+
+	/** Menu na frente do jogo: só a tecla e o botão de pausa agem, e o mouse volta a ser do navegador */
+	get menuOpen(): boolean {
+		return this.menu;
+	}
+
+	set menuOpen(open: boolean) {
+		this.menu = open;
+		this.heldKeys.clear();
+		if (open) this.releasePointer();
+	}
+
+	lockPointer(): void {
+		// o navegador recusa logo depois de um Esc; o próximo clique resolve
+		(document.body.requestPointerLock() as Promise<void> | undefined)?.catch(() => {});
+	}
+
+	private releasePointer(): void {
+		if (document.pointerLockElement !== document.body) return;
+		this.releasing = true;
+		document.exitPointerLock();
+	}
+
 	/** Assina uma ação discreta; o handler roda uma vez por pressionamento */
 	on(action: InputAction, handler: ActionHandler): void {
 		this.handlers.get(action)!.push(handler);
 	}
 
 	private emit(action: InputAction): void {
+		if (this.menu && action !== "togglePause") return;
 		for (const handler of this.handlers.get(action)!) {
 			handler();
 		}
@@ -77,16 +124,22 @@ export default class InputManager {
 		document.addEventListener("mousedown", (e) => this.handleMouseDown(e));
 
 		document.addEventListener("click", () => {
-			if (document.pointerLockElement !== document.body) {
-				void document.body.requestPointerLock();
-			} else {
-				document.exitPointerLock();
-			}
+			if (this.menu) return;
+			if (document.pointerLockElement !== document.body) this.lockPointer();
+			else this.releasePointer();
 		});
 
 		document.addEventListener("pointerlockchange", () => {
+			const wasLocked = this.pointerLocked;
 			this.pointerLocked = document.pointerLockElement === document.body;
+			if (wasLocked && !this.pointerLocked && !this.releasing) {
+				this.pointerLostAt = performance.now();
+				this.onPointerLost?.();
+			}
+			this.releasing = false;
 		});
+		// as teclas soltas fora da janela não chegam aqui
+		window.addEventListener("blur", () => this.heldKeys.clear());
 
 		window.addEventListener("gamepadconnected", (e: GamepadEvent) => {
 			console.log(`[Gamepad] Conectado: ${e.gamepad.id}`);
@@ -173,12 +226,14 @@ export default class InputManager {
 
 	/** Roda: entalhe de mouse ≈ 1 passo; trackpad soma frações. Limitado a ±1 por evento. */
 	private handleWheel(e: WheelEvent): void {
+		if (this.menu) return;
 		e.preventDefault();
 		const pixels = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY;
 		this.zoomSteps += Math.max(-1, Math.min(1, pixels / 100));
 	}
 
 	private handleMouseDown(e: MouseEvent): void {
+		if (this.menu) return;
 		for (const [action, button] of Object.entries(this.bindings.mouseButtons)) {
 			if (button !== e.button) continue;
 			e.preventDefault(); // sem rolagem automática do clique da roda
@@ -290,6 +345,8 @@ export default class InputManager {
 		this.heldKeys.add(key);
 
 		const action = this.actionByKey.get(key);
+		// alguns navegadores entregam também a tecla que soltou o ponteiro: não pode desfazer a pausa
+		if (action === "togglePause" && performance.now() - this.pointerLostAt < POINTER_ESCAPE_TIME) return;
 		if (action) this.emit(action);
 	}
 

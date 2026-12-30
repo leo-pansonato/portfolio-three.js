@@ -1,17 +1,14 @@
 type DevModeListener = (enabled: boolean) => void;
 
 /**
- * Gerenciador global de Dev Mode
+ * Gerenciador global de Dev Mode; quem o guarda entre as visitas é o SettingsStore
  */
 class DevModeManager {
 	private static instance: DevModeManager;
 	private enabled: boolean = false;
 	private listeners: Map<string, DevModeListener> = new Map();
 
-	private constructor() {
-		const saved = localStorage.getItem("devMode");
-		this.enabled = saved === "true";
-	}
+	private constructor() {}
 
 	/**
 	 * Obtém a instância única do DevModeManager
@@ -31,7 +28,6 @@ class DevModeManager {
 		if (this.enabled === enabled) return;
 
 		this.enabled = enabled;
-		localStorage.setItem("devMode", String(enabled));
 
 		console.log(`[DevMode] ${enabled}`);
 

@@ -189,7 +189,9 @@ Modelo físico do veículo: todo próprio sobre o corpo rígido (ADR-0003): trem
 - Luzes do painel **[Implementado]**: `ui/telltales` decide o estado (espera, acesa, piscando; autoteste de 2 s na partida) e `components/TelltaleArc` desenha os símbolos da ISO 2575 em arco dentro do conta-giros. Piscando = o sistema está agindo; fixa com OFF, MDM ou SPORT = o motorista reduziu. Só há render do React quando uma luz muda.
 
 - `UIManager`: no modo dev, a ~10 Hz, escreve velocidade/posição/rotação/ângulo de roda, aceleração em g e a tabela de telemetria por roda (contato, compressão em mm, suspensão e forças do pneu em kN = impulso/passo); botões gravar/reproduzir replay (`bindReplayControls`, ligado em `main.ts`). Os botões “BMW M4 / MERCEDES G63” do HTML não têm handler.
-- `DevModeManager`: singleton com `localStorage` e assinantes por id.
+- `DevModeManager`: singleton com assinantes por id; quem guarda o valor é o `SettingsStore`.
+- `settings/SettingsStore` **[Implementado]**: fonte única das escolhas do jogador (`GameSettings`, imutável, por seção: jogo, câmera, gráficos, áudio, teclas e eletrônica por carro). Valida cada valor ao ler do `localStorage` (chave `configuracoes`, com versão) e funciona sem gravar se o navegador bloquear. Fluxo em mão única: tecla ou menu → `SettingsStore` → `Game.applySettings`, que leva a cada sistema só a seção que mudou.
+- **Pausa** (`Game.setPaused`): Esc, Start, perder o ponteiro ou o foco da janela (menos no passeio de abertura). O laço só lê a entrada; física, animações e desenho param, e um quadro é redesenhado quando algo muda (`needsRedraw`). O som some em ~0,1 s e o `AudioContext` é suspenso. `InputManager.menuOpen` deixa passar só a ação de pausa.
 - `PerformanceManager`: painel `Stats` (FPS).
 
 ### 3.6.1 Áudio — `src/audio/` [Implementado]

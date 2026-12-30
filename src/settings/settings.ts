@@ -1,0 +1,126 @@
+import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
+import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
+import type { PostQuality } from "../render/PostProcessing";
+import { AssistSettings, createAssistSettings } from "../vehicle/assists/DriverAssists";
+
+export type SpeedUnit = "kmh" | "mph";
+export type BoundControl = DrivingControl | InputAction;
+
+/** Escolhas do jogador, guardadas entre as visitas. Cada mudança gera um objeto novo; não altere no lugar. */
+export interface GameSettings {
+	readonly game: {
+		readonly vehicleId: string;
+		readonly speedUnit: SpeedUnit;
+		readonly devMode: boolean;
+	};
+	readonly camera: {
+		readonly mode: CameraMode;
+		/** Fator sobre a sensibilidade padrão do mouse e do analógico */
+		readonly sensitivity: number;
+		readonly invertY: boolean;
+	};
+	readonly graphics: {
+		readonly quality: PostQuality;
+		readonly adaptiveResolution: boolean;
+	};
+	/** Volumes de 0 a 1 */
+	readonly audio: {
+		readonly muted: boolean;
+		readonly master: number;
+		readonly engine: number;
+		readonly surface: number;
+	};
+	/** Teclas trocadas pelo jogador (`KeyboardEvent.key` em minúsculas); o que falta usa o padrão */
+	readonly keys: Readonly<Partial<Record<BoundControl, string>>>;
+	/** Eletrônica de cada carro do catálogo, por id */
+	readonly vehicles: Readonly<Record<string, Readonly<AssistSettings>>>;
+}
+
+export const SENSITIVITY_RANGE = [0.3, 2] as const;
+
+export const DEFAULT_SETTINGS: GameSettings = {
+	game: { vehicleId: "bmw_f82", speedUnit: "kmh", devMode: false },
+	camera: { mode: CameraMode.THIRD_PERSON, sensitivity: 1, invertY: false },
+	graphics: { quality: "media", adaptiveResolution: true },
+	audio: { muted: false, master: 1, engine: 1, surface: 1 },
+	keys: {},
+	vehicles: Object.fromEntries(Object.keys(VEHICLE_DEFINITIONS).map((id) => [id, createAssistSettings()])),
+};
+
+type Raw = Record<string, unknown>;
+
+/** Converte o que estava guardado em configurações válidas: cada valor estranho ou ausente volta ao padrão */
+export function parseSettings(value: unknown): GameSettings {
+	const raw = section(value);
+	const game = section(raw.game);
+	const camera = section(raw.camera);
+	const graphics = section(raw.graphics);
+	const audio = section(raw.audio);
+	const vehicles = section(raw.vehicles);
+	const base = DEFAULT_SETTINGS;
+	return {
+		game: {
+			vehicleId: oneOf(game.vehicleId, Object.keys(VEHICLE_DEFINITIONS), base.game.vehicleId),
+			speedUnit: oneOf(game.speedUnit, ["kmh", "mph"], base.game.speedUnit),
+			devMode: flag(game.devMode, base.game.devMode),
+		},
+		camera: {
+			mode: oneOf(camera.mode, Object.values(CameraMode), base.camera.mode),
+			sensitivity: ranged(camera.sensitivity, ...SENSITIVITY_RANGE, base.camera.sensitivity),
+			invertY: flag(camera.invertY, base.camera.invertY),
+		},
+		graphics: {
+			quality: oneOf(graphics.quality, ["baixa", "media", "alta"], base.graphics.quality),
+			adaptiveResolution: flag(graphics.adaptiveResolution, base.graphics.adaptiveResolution),
+		},
+		audio: {
+			muted: flag(audio.muted, base.audio.muted),
+			master: ranged(audio.master, 0, 1, base.audio.master),
+			engine: ranged(audio.engine, 0, 1, base.audio.engine),
+			surface: ranged(audio.surface, 0, 1, base.audio.surface),
+		},
+		keys: parseKeys(section(raw.keys)),
+		vehicles: Object.fromEntries(
+			Object.entries(base.vehicles).map(([id, fallback]) => {
+				const assists = section(vehicles[id]);
+				return [
+					id,
+					{
+						abs: flag(assists.abs, fallback.abs),
+						traction: flag(assists.traction, fallback.traction),
+						stability: oneOf(assists.stability, ["normal", "sport", "off"], fallback.stability),
+						steering: flag(assists.steering, fallback.steering),
+					},
+				];
+			}),
+		),
+	};
+}
+
+function parseKeys(raw: Raw): GameSettings["keys"] {
+	const keys: Partial<Record<BoundControl, string>> = {};
+	const taken = new Set<string>();
+	for (const control of Object.keys(DEFAULT_INPUT_BINDINGS.keys) as BoundControl[]) {
+		const key = raw[control];
+		if (typeof key !== "string" || key === "" || key !== key.toLowerCase() || taken.has(key)) continue;
+		taken.add(key);
+		keys[control] = key;
+	}
+	return keys;
+}
+
+function section(value: unknown): Raw {
+	return typeof value === "object" && value !== null ? (value as Raw) : {};
+}
+
+function flag(value: unknown, fallback: boolean): boolean {
+	return typeof value === "boolean" ? value : fallback;
+}
+
+function ranged(value: unknown, min: number, max: number, fallback: number): number {
+	return typeof value === "number" && value >= min && value <= max ? value : fallback;
+}
+
+function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
+	return options.includes(value as T) ? (value as T) : fallback;
+}

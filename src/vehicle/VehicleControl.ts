@@ -48,6 +48,8 @@ export default class VehicleControl {
 		converterCoupling: 0,
 	};
 	readonly powertrain: Powertrain;
+	/** O volante para no limite de aderência das dianteiras; false = segue o comando até o batente */
+	steeringHelp = true;
 
 	/** Ângulo de deriva do pico de aderência lateral (rad) */
 	private readonly peakSlipAngle: number;
@@ -86,7 +88,7 @@ export default class VehicleControl {
 	}
 
 	/**
-	 * Rampa do volante até o alvo. Em velocidade o alvo para no pico de aderência das dianteiras, medido a partir de
+	 * Rampa do volante até o alvo. Com a ajuda ligada, em velocidade o alvo para no pico de aderência das dianteiras, medido a partir de
 	 * para onde o eixo anda: como um motorista, não vira além do ponto em que o pneu só arrasta. O contraesterço
 	 * continua livre, porque o limite acompanha a derrapagem.
 	 */
@@ -95,12 +97,15 @@ export default class VehicleControl {
 		const state = this.state;
 		// no controlador, ângulo positivo (em torno de +Y) vira à esquerda
 		const steerInput = input.steer * -1;
-		const free = 1 - Math.min(1, Math.max(0, (state.forwardSpeed - STEER_LIMIT_SPEED[0]) / STEER_LIMIT_RANGE));
-		const margin = this.peakSlipAngle + free * config.maxSteerVal;
-		const targetSteering = Math.min(
-			Math.max(0, frontTravelAngle + margin),
-			Math.max(Math.min(0, frontTravelAngle - margin), steerInput * config.maxSteerVal),
-		);
+		let targetSteering = steerInput * config.maxSteerVal;
+		if (this.steeringHelp) {
+			const free = 1 - Math.min(1, Math.max(0, (state.forwardSpeed - STEER_LIMIT_SPEED[0]) / STEER_LIMIT_RANGE));
+			const margin = this.peakSlipAngle + free * config.maxSteerVal;
+			targetSteering = Math.min(
+				Math.max(0, frontTravelAngle + margin),
+				Math.max(Math.min(0, frontTravelAngle - margin), targetSteering),
+			);
+		}
 
 		// resposta do volante cai com a velocidade e o retorno acelera
 		const speedFactor = Math.min(Math.abs(state.forwardSpeed) / 100, 1);

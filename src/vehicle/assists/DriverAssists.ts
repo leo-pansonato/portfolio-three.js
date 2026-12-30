@@ -21,10 +21,12 @@ export interface AssistSettings {
 	abs: boolean;
 	traction: boolean;
 	stability: StabilityLevel;
+	/** Volante para no limite de aderência das dianteiras (VehicleControl) */
+	steering: boolean;
 }
 
 export function createAssistSettings(): AssistSettings {
-	return { abs: true, traction: true, stability: "normal" };
+	return { abs: true, traction: true, stability: "normal", steering: true };
 }
 
 /**

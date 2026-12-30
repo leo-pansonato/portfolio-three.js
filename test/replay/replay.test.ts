@@ -169,11 +169,11 @@ describe("replay", () => {
 	it("usa as assistências da gravação e depois devolve as do motorista", async () => {
 		const sim = await createRapierSim("bmw_f82");
 		drive(sim, {}, 1.5, 1 / 60);
-		sim.player.setAssists({ abs: false, stability: "off" });
+		sim.player.setAssists("bmw_f82", { ...createAssistSettings(), abs: false, stability: "off" });
 		sim.player.startRecording();
 		drive(sim, { throttle: true }, 0.5, 1 / 60);
 		const replay = sim.player.stopRecording()!;
-		sim.player.setAssists({ abs: true, stability: "sport" });
+		sim.player.setAssists("bmw_f82", { ...createAssistSettings(), stability: "sport" });
 
 		sim.player.playReplay(replay);
 		expect(sim.player.getAssists().settings).toMatchObject({ abs: false, stability: "off" });

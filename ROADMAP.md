@@ -61,7 +61,7 @@ flowchart LR
 
 ### [x] P0-3 — Harness de testes headless
 
-- **Resultado:** Vitest 5 (`npm test`, `vitest.config.ts`, `test/setup.ts`). O `Player` real roda em Node via `test/support/cannonSim.ts` (hoje `rapierSim.ts`), com `ModelLoader` mockado. Suíte em ~0,5 s.
+- **Resultado:** Vitest 5 (`npm test`, `vitest.config.ts`). O `Player` real roda em Node via `test/support/cannonSim.ts` (hoje `rapierSim.ts`), com `ModelLoader` mockado. Suíte em ~0,5 s.
 
 
 - **Objetivo:** testar física e lógica em Node, sem navegador.

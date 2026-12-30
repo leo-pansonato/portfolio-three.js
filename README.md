@@ -63,6 +63,7 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 | Reposicionar carro | R | Back / Share |
 | Modo dev (telemetria, colisores, cascatas de sombra) | F2 | — |
 | Som liga/desliga (começa no primeiro clique ou tecla) | M | — |
+| Pausa | Esc | Start |
 | Estabilidade: ligada, modo esportivo, desligada | T | — |
 | Controle de tração liga/desliga | Y | — |
 | ABS liga/desliga | B | — |

@@ -13,7 +13,8 @@ export type PostQuality = "baixa" | "media" | "alta";
 /** Pós-processamento ligado/desligado e qualidade, lidos da URL */
 export interface PostSettings {
 	enabled: boolean;
-	quality: PostQuality;
+	/** null = sem escolha na URL */
+	quality: PostQuality | null;
 }
 
 interface QualityPreset {
@@ -33,13 +34,13 @@ const PRESETS: Record<PostQuality, QualityPreset> = {
 /** Bloom sobre a radiância linear antes do tone mapping (mesma escala da cena, sem exposição) */
 const BLOOM = { strength: 0.08, radius: 0.3, threshold: 10 };
 
-/** `?post=0` desliga; `?quality=baixa|media|alta` escolhe o preset (padrão `media`) */
+/** `?post=0` desliga; `?quality=baixa|media|alta` escolhe o preset */
 export function readPostSettings(search: string): PostSettings {
 	const params = new URLSearchParams(search);
 	const quality = params.get("quality");
 	return {
 		enabled: params.get("post") !== "0",
-		quality: quality === "baixa" || quality === "alta" ? quality : "media",
+		quality: quality === "baixa" || quality === "media" || quality === "alta" ? quality : null,
 	};
 }
 
