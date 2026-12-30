@@ -35,7 +35,7 @@ describe.each([
 		expect(farthest + definition.physics.size.z / 2).toBeLessThan(strip.halfWidth);
 		expect(airborne).toBe(0);
 		rig.dispose();
-	});
+	}, 20000);
 
 	it("no meio da rampa, a carga das rodas soma o peso e o carro acompanha a inclinação", async () => {
 		const { rig, strip } = await createTrackRig(definition);

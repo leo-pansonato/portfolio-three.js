@@ -302,6 +302,7 @@ class Game {
 			// na abertura, a câmera escolhida só entra quando o carro completo aparecer
 			if (before) this.cameraController.setMode(now.camera.mode);
 		}
+		this.player.counterSteer = now.counterSteer;
 		if (now.audio !== before?.audio) {
 			this.audio.setMuted(now.audio.muted);
 			this.audio.setVolumes(now.audio);

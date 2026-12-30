@@ -1,6 +1,7 @@
 import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
 import type { PostQuality } from "../render/PostProcessing";
+import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import { AssistSettings, createAssistSettings } from "../vehicle/assists/DriverAssists";
 
 export type SpeedUnit = "kmh" | "mph";
@@ -19,6 +20,8 @@ export interface GameSettings {
 		readonly sensitivity: number;
 		readonly invertY: boolean;
 	};
+	/** Ajuste fino do contraesterço automático; ligar ou não é de cada carro */
+	readonly counterSteer: Readonly<CounterSteerSettings>;
 	readonly graphics: {
 		readonly quality: PostQuality;
 		readonly adaptiveResolution: boolean;
@@ -37,10 +40,12 @@ export interface GameSettings {
 }
 
 export const SENSITIVITY_RANGE = [0.3, 2] as const;
+export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
 
 export const DEFAULT_SETTINGS: GameSettings = {
 	game: { vehicleId: "bmw_f82", speedUnit: "kmh", devMode: false },
 	camera: { mode: CameraMode.THIRD_PERSON, sensitivity: 1, invertY: false },
+	counterSteer: DEFAULT_COUNTER_STEER,
 	graphics: { quality: "media", adaptiveResolution: true },
 	audio: { muted: false, master: 1, engine: 1, surface: 1 },
 	keys: {},
@@ -54,6 +59,7 @@ export function parseSettings(value: unknown): GameSettings {
 	const raw = section(value);
 	const game = section(raw.game);
 	const camera = section(raw.camera);
+	const counterSteer = section(raw.counterSteer);
 	const graphics = section(raw.graphics);
 	const audio = section(raw.audio);
 	const vehicles = section(raw.vehicles);
@@ -68,6 +74,11 @@ export function parseSettings(value: unknown): GameSettings {
 			mode: oneOf(camera.mode, Object.values(CameraMode), base.camera.mode),
 			sensitivity: ranged(camera.sensitivity, ...SENSITIVITY_RANGE, base.camera.sensitivity),
 			invertY: flag(camera.invertY, base.camera.invertY),
+		},
+		counterSteer: {
+			strength: ranged(counterSteer.strength, ...COUNTER_STEER_RANGES.strength, base.counterSteer.strength),
+			speed: ranged(counterSteer.speed, ...COUNTER_STEER_RANGES.speed, base.counterSteer.speed),
+			authority: ranged(counterSteer.authority, ...COUNTER_STEER_RANGES.authority, base.counterSteer.authority),
 		},
 		graphics: {
 			quality: oneOf(graphics.quality, ["baixa", "media", "alta"], base.graphics.quality),
@@ -90,6 +101,7 @@ export function parseSettings(value: unknown): GameSettings {
 						traction: flag(assists.traction, fallback.traction),
 						stability: oneOf(assists.stability, ["normal", "sport", "off"], fallback.stability),
 						steering: flag(assists.steering, fallback.steering),
+						counterSteer: flag(assists.counterSteer, fallback.counterSteer),
 					},
 				];
 			}),

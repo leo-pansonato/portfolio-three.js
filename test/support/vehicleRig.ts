@@ -3,6 +3,7 @@ import { VehicleDefinition } from "../../src/data/vehicles/types";
 import { PhysicsWorld } from "../../src/physics/PhysicsWorld";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import DriverAssists, { createAssistSettings } from "../../src/vehicle/assists/DriverAssists";
+import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../../src/vehicle/assists/counterSteer";
 import VehicleControl from "../../src/vehicle/VehicleControl";
 import VehiclePhysics from "../../src/vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../../src/vehicle/VehicleState";
@@ -23,6 +24,8 @@ export interface VehicleRig extends SimHandle {
 	readonly control: VehicleControl;
 	/** Eletrônica do carro; o teste pode desligar partes em `settings` */
 	readonly assists: DriverAssists;
+	/** Ajustes do contraesterço; o teste pode mudá-los */
+	readonly counterSteer: CounterSteerSettings;
 	/** Avança `steps` passos fixos, chamando `onStep` depois de cada um */
 	steps(count: number, onStep?: () => void): void;
 	dispose(): void;
@@ -50,9 +53,12 @@ export async function createVehicleRig(
 	const control = new VehicleControl(definition, state);
 	const physics = new VehiclePhysics(physicsWorld, surface, definition);
 	const assists = new DriverAssists(definition, createAssistSettings());
+	const counterSteer = { ...DEFAULT_COUNTER_STEER };
 	physicsWorld.addPreStepCallback((dt) => {
 		physics.updateTelemetry(dt, state);
 		physics.savePreviousWheelStates();
+		control.steeringHelp = assists.settings.steering;
+		control.counterSteer = assists.settings.counterSteer ? counterSteer : null;
 		const commands = control.step(
 			scripted,
 			physics.forwardSpeed(),
@@ -60,6 +66,7 @@ export async function createVehicleRig(
 			physics.drivenWheelSpeed(),
 			physics.engineRpm(),
 			physics.frontTravelAngle(),
+			physics.rearTravelAngle(),
 		);
 		assists.step(commands, physics.telemetry, dt);
 		physics.applyCommands(commands, dt);
@@ -74,6 +81,7 @@ export async function createVehicleRig(
 		state,
 		control,
 		assists,
+		counterSteer,
 		frame(deltaTime: number): void {
 			physicsWorld.update(deltaTime);
 		},

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { getVehicleDefinition } from "../../../src/data/vehicles";
-import { AssistSettings } from "../../../src/vehicle/assists/DriverAssists";
+import DriverAssists, { AssistSettings, createAssistSettings } from "../../../src/vehicle/assists/DriverAssists";
+import VehicleControl from "../../../src/vehicle/VehicleControl";
+import { createVehicleState } from "../../../src/vehicle/VehicleState";
+import { createVehicleTelemetry, createWheelTelemetry } from "../../../src/vehicle/VehicleTelemetry";
 import { createVehicleRig } from "../../support/vehicleRig";
 
 vi.mock("../../../src/loaders/ModelLoader", () => ({ default: class {} }));
@@ -160,4 +163,19 @@ describe("estabilidade e tração — bmw_f82", () => {
 		expect(wheels[3].slipRatio).toBeLessThan(-0.8);
 		rig.dispose();
 	});
+});
+
+it("a estabilidade não lê o contraesterço automático como pedido do motorista", () => {
+	const definition = getVehicleDefinition("bmw_f82")!;
+	/** O sistema age com o carro andando reto a 72 km/h e as rodas dianteiras neste ângulo? */
+	const acts = (steeringAngle: number, selfSteering: number) => {
+		const { commands } = new VehicleControl(definition, createVehicleState());
+		const assists = new DriverAssists(definition, createAssistSettings());
+		const wheels = [0, 1, 2, 3].map(createWheelTelemetry);
+		const telemetry = { ...createVehicleTelemetry(), wheels, forwardSpeed: 20, steeringAngle };
+		for (let i = 0; i < 30; i++) assists.step(Object.assign(commands, { selfSteering }), telemetry, DT);
+		return assists.stabilityActive;
+	};
+	expect(acts(-0.2, 0)).toBe(true);
+	expect(acts(-0.2, -0.2)).toBe(false);
 });

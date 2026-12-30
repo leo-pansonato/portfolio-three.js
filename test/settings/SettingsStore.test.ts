@@ -21,9 +21,11 @@ describe("SettingsStore", () => {
 		first.setAssists("bmw_f82", { stability: "off", abs: false });
 		first.set("audio", { engine: 0.4 });
 		first.set("keys", { handbrake: "x" });
+		first.set("counterSteer", { speed: 1.5 });
 
 		const next = new SettingsStore(storage).getState();
-		expect(next.vehicles.bmw_f82).toEqual({ abs: false, traction: true, stability: "off", steering: true });
+		expect(next.vehicles.bmw_f82).toEqual({ ...DEFAULT_SETTINGS.vehicles.bmw_f82, abs: false, stability: "off" });
+		expect(next.counterSteer).toEqual({ ...DEFAULT_SETTINGS.counterSteer, speed: 1.5 });
 		expect(next.vehicles.mercedes_g63).toEqual(DEFAULT_SETTINGS.vehicles.mercedes_g63);
 		expect(next.audio).toEqual({ ...DEFAULT_SETTINGS.audio, engine: 0.4 });
 		expect(next.keys).toEqual({ handbrake: "x" });
@@ -35,6 +37,7 @@ describe("SettingsStore", () => {
 				game: { vehicleId: "fusca", speedUnit: "mph", devMode: "sim" },
 				audio: { master: 7, engine: 0.2, surface: null },
 				camera: 3,
+				counterSteer: { strength: 3, speed: 0.5, authority: "x" },
 				keys: { throttle: "i", brake: "i", left: 4, inventado: "z" },
 				vehicles: { bmw_f82: { stability: "turbo", abs: false }, fusca: { abs: false } },
 			}),
@@ -43,6 +46,7 @@ describe("SettingsStore", () => {
 		expect(state.game).toEqual({ vehicleId: "bmw_f82", speedUnit: "mph", devMode: false });
 		expect(state.audio).toEqual({ muted: false, master: 1, engine: 0.2, surface: 1 });
 		expect(state.camera).toEqual(DEFAULT_SETTINGS.camera);
+		expect(state.counterSteer).toEqual({ ...DEFAULT_SETTINGS.counterSteer, speed: 0.5 });
 		expect(state.keys).toEqual({ throttle: "i" });
 		expect(state.vehicles.bmw_f82).toMatchObject({ stability: "normal", abs: false });
 		expect(Object.keys(state.vehicles)).not.toContain("fusca");
