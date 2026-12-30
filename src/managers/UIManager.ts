@@ -1,7 +1,6 @@
 import GameComponent from "../components/GameComponent";
 import Player from "../components/Player";
 import { VehicleDefinition } from "../data/vehicles";
-import { Replay } from "../replay/Replay";
 import { metersPerSecondToKmh } from "../ui/format";
 import { createHudVehicleSpec } from "../ui/gauge";
 import Telltales, { TelltaleInput } from "../ui/telltales";
@@ -47,10 +46,6 @@ export default class UIManager extends GameComponent {
 	private engineCounter: HTMLElement | null;
 	private wheelCells: Record<WheelColumn, HTMLElement>[] = [];
 	private hudTimer = UIManager.DEV_HUD_INTERVAL;
-	private recordButton: HTMLButtonElement | null;
-	private playButton: HTMLButtonElement | null;
-	private replayStatus: HTMLElement | null;
-	private lastReplay: Replay | null = null;
 	private raceHud: MountedHud | null = null;
 	private menu: MountedMenu | null = null;
 	/** Tempo da varredura do ponteiro na partida (s) */
@@ -82,9 +77,6 @@ export default class UIManager extends GameComponent {
 		this.accelerationCounter = document.getElementById("acceleration");
 		this.engineCounter = document.getElementById("engine");
 		this.createWheelTable(document.getElementById("telemetry-wheels"));
-		this.recordButton = document.getElementById("replay-record") as HTMLButtonElement | null;
-		this.playButton = document.getElementById("replay-play") as HTMLButtonElement | null;
-		this.replayStatus = document.getElementById("replay-status");
 
 		this.ui = {
 			overlays: {
@@ -111,42 +103,6 @@ export default class UIManager extends GameComponent {
 			this.wheelCells.push(cells);
 			body.appendChild(row);
 		}
-	}
-
-	/** Liga os botões de gravar/reproduzir do HUD de dev ao veículo do jogador */
-	bindReplayControls(player: Player): void {
-		this.bindButton(this.recordButton, () => {
-			if (player.isRecording) {
-				this.lastReplay = player.stopRecording();
-			} else {
-				player.startRecording();
-			}
-			this.updateReplayStatus(player);
-		});
-		this.bindButton(this.playButton, () => {
-			if (!this.lastReplay) return;
-			player.playReplay(this.lastReplay);
-			this.updateReplayStatus(player);
-		});
-	}
-
-	private bindButton(button: HTMLButtonElement | null, handler: () => void): void {
-		if (!button) return;
-		button.addEventListener("click", (event) => {
-			event.stopPropagation();
-			button.blur();
-			handler();
-		});
-	}
-
-	private updateReplayStatus(player: Player): void {
-		if (this.recordButton) this.recordButton.textContent = player.isRecording ? "parar" : "gravar";
-		if (this.playButton) this.playButton.disabled = !this.lastReplay || player.isRecording;
-		if (!this.replayStatus) return;
-		if (player.isRecording) this.replayStatus.textContent = `gravando ${player.recordedSteps} passos`;
-		else if (player.isReplaying) this.replayStatus.textContent = "reproduzindo";
-		else if (this.lastReplay) this.replayStatus.textContent = `${this.lastReplay.stepCount} passos`;
-		else this.replayStatus.textContent = "";
 	}
 
 	onChangeDevMode(enabled: boolean): void {
@@ -195,7 +151,6 @@ export default class UIManager extends GameComponent {
 		if (this.wheelAngleCounter) this.wheelAngleCounter.textContent = wheelAngle.toFixed(2) + "°";
 
 		this.updateTelemetry(player.getTelemetry());
-		this.updateReplayStatus(player);
 	}
 
 	/** Dica curta no rodapé; null apaga */

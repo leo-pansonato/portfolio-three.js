@@ -69,7 +69,7 @@ export default class DriverAssists {
 
 	constructor(
 		private readonly definition: Readonly<VehicleDefinition>,
-		/** Escolhas em vigor; trocar o objeto (replay) ou os valores vale a partir do próximo passo */
+		/** Escolhas em vigor; trocar o objeto ou os valores vale a partir do próximo passo */
 		public settings: AssistSettings,
 	) {
 		const { physics, tire, wheels, powertrain, configs } = definition;
@@ -94,7 +94,7 @@ export default class DriverAssists {
 		this.stepBrakes(commands, telemetry, dt);
 	}
 
-	/** Esquece o que estava em curso (reposicionar, gravar ou reproduzir replay) */
+	/** Esquece o que estava em curso (ao reposicionar o carro) */
 	reset(): void {
 		this.abs.reset();
 		this.traction.reset();

@@ -31,7 +31,7 @@ flowchart LR
     P12 --> P13[P1-3 Interface PhysicsWorld]
     P12 --> P14[P1-4 Input desacoplado]
     P12 --> P15[P1-5 Ciclo de vida]
-    P13 --> P16[P1-6 Telemetria e replay]
+    P13 --> P16[P1-6 Telemetria]
     P16 --> P21[P2-1 Dinâmica veicular própria]
     P13 --> P23[P2-3 Mundo e superfícies]
     P27[P2-7 Pipeline de cor] --> P24[P2-4 Renderização]
@@ -147,11 +147,11 @@ flowchart LR
 - **Entregas:** `dispose()` consistente (GPU e WASM); cancelamento de carregamento ao trocar veículo; materiais carregados passam por `LightingManager.setupMaterial`.
 - **Conclusão:** trocar de veículo 20 vezes mantém constantes `renderer.info.memory` e o número de corpos/colisores/controladores (teste ou verificação documentada).
 
-### [x] P1-6 — Telemetria, debug e replay
+### [x] P1-6 — Telemetria e debug
 
-- **Entregas:** HUD de dev com dados por roda (contato, compressão, forças); gravação de `InputFrame` + snapshot inicial; reprodução determinística em teste.
-- **Conclusão:** um replay gravado reproduz a mesma trajetória (tolerância definida) em Node.
-- **Resultado:** `VehicleTelemetry` por passo em `VehiclePhysics` (HUD F2 a 10 Hz); `src/replay/` (gravação por passo em buffers pré-alocados, estado inicial do chassi). `test/replay/`: trajetória igual bit a bit (tolerância zero) em mundo novo, com taxas de quadro diferentes na gravação e na reprodução.
+- **Entregas:** HUD de dev com dados por roda (contato, compressão, forças); prova em teste de que os mesmos comandos repetem a mesma trajetória.
+- **Resultado:** `VehicleTelemetry` por passo em `VehiclePhysics` (HUD F2 a 10 Hz); `test/physics/vehicle-determinism.test.ts`: trajetória igual bit a bit em mundos novos a 30, 60 e 144 FPS.
+- **Removido (2026-12-30):** o replay (`src/replay/` e os botões do HUD de dev) saiu a pedido do usuário; não reintroduzir.
 
 ### [x] P1-7 — Lint e formatação
 
@@ -172,7 +172,7 @@ flowchart LR
 
 ### [x] P2-1 — Dinâmica veicular própria (ADR-0003)
 
-- **Estado:** ADR-0003 (aceito em 2026-11-02) define 4 etapas. **Etapa 1 feita:** `vehicle/Powertrain` (curva de torque, lenta, corte, câmbio automático com histerese, diferencial, ré, limitador, inércia do motor, boost ≤ ×1,5 no torque), arrasto 0,5·ρ·Cd·A·v² por `PhysicsBody.applyImpulse`, limite de tração por roda, rpm e marcha na telemetria/HUD/replay. Medido: 0–100 BMW 4,15 s / G63 5,43 s; máxima 272,7 / 216,7 km/h. **Etapa 2 feita:** `PhysicsWorld.castRayWithNormal`, `applyImpulseAtPoint`, `getVelocityAtPoint`; `vehicle/Suspension` (mola N/m, amortecedor de compressão/extensão N·s/m, batente progressivo, barra estabilizadora por eixo) aplicada no ponto de fixação; controlador Rapier só com pneus (suspensão neutralizada, carga normal injetada). Parâmetros convertidos de por-kg para absolutos (mesma frequência natural). Testes analíticos de carga estática, frequência, amortecimento, batente, rigidez de rolagem. Medido: 0–100 4,22 / 5,37 s, curva 1,08 / 0,86 g, repouso 6–8 mm mais baixo (ADR-0003). **Etapa 3 feita:** `vehicle/Tire` (Pacejka simplificado por direção, atrito combinado por escorregamento normalizado, regularização parado), `vehicle/WheelDynamics` (ω com inércia da roda e do motor refletido, Euler implícito por busca de raiz, freio de Coulomb em N·m), forças das quatro rodas no mesmo estado com impulso no contato; controlador Rapier removido do veículo e do contrato; centro de massa baixo (`ColliderConfig.centerOfMass`); freio por eixo e freio de mão que trava. Medido: 0–100 4,37 / 5,87 s, frenagem 8,6 / 8,3 m/s², skidpad 0,98 / 0,81 g, rolagem igual ao analítico (±0,3%) e a barra reduz 43/41%; custo ~20 µs por passo (antes ~13). **Etapa 4 feita:** `vehicle/Driveline` (motor com inércia e rotação própria, embreagem de Coulomb, conversor com estol e multiplicação no G63, árvore de diferenciais com repartição e bloqueio por torque, pré-carga e viscoso; autoblocante traseiro no BMW, central 40/60 com bloqueio no G63), `vehicle/Engine` (freio-motor, controle de lenta, corte), embreagem progressiva e aceleração na troca; solução implícita no passo de 1/60 s (Newton com as rodas linearizadas, sem subpassos). μx do G63 mantido em 1,0 por decisão do usuário, com a faixa de plausibilidade do G63 em 4,0–6 s. Medido: 0–100 4,40 / 4,27 s, frenagem 8,5 / 8,5 m/s², skidpad 0,99 / 0,83 g; dianteiras do G63 patinam 0,47 contra 0,67; autoblocante reduz a diferença entre as traseiras de 2,23 para 0,13 rad/s; freio-motor 1,38 / 1,22 m/s² contra 0,57 / 0,52 em ponto morto; custo ~24 µs por passo (antes ~19). Controle de tração/ESC no P2-2.
+- **Estado:** ADR-0003 (aceito em 2026-11-02) define 4 etapas. **Etapa 1 feita:** `vehicle/Powertrain` (curva de torque, lenta, corte, câmbio automático com histerese, diferencial, ré, limitador, inércia do motor, boost ≤ ×1,5 no torque), arrasto 0,5·ρ·Cd·A·v² por `PhysicsBody.applyImpulse`, limite de tração por roda, rpm e marcha na telemetria/HUD. Medido: 0–100 BMW 4,15 s / G63 5,43 s; máxima 272,7 / 216,7 km/h. **Etapa 2 feita:** `PhysicsWorld.castRayWithNormal`, `applyImpulseAtPoint`, `getVelocityAtPoint`; `vehicle/Suspension` (mola N/m, amortecedor de compressão/extensão N·s/m, batente progressivo, barra estabilizadora por eixo) aplicada no ponto de fixação; controlador Rapier só com pneus (suspensão neutralizada, carga normal injetada). Parâmetros convertidos de por-kg para absolutos (mesma frequência natural). Testes analíticos de carga estática, frequência, amortecimento, batente, rigidez de rolagem. Medido: 0–100 4,22 / 5,37 s, curva 1,08 / 0,86 g, repouso 6–8 mm mais baixo (ADR-0003). **Etapa 3 feita:** `vehicle/Tire` (Pacejka simplificado por direção, atrito combinado por escorregamento normalizado, regularização parado), `vehicle/WheelDynamics` (ω com inércia da roda e do motor refletido, Euler implícito por busca de raiz, freio de Coulomb em N·m), forças das quatro rodas no mesmo estado com impulso no contato; controlador Rapier removido do veículo e do contrato; centro de massa baixo (`ColliderConfig.centerOfMass`); freio por eixo e freio de mão que trava. Medido: 0–100 4,37 / 5,87 s, frenagem 8,6 / 8,3 m/s², skidpad 0,98 / 0,81 g, rolagem igual ao analítico (±0,3%) e a barra reduz 43/41%; custo ~20 µs por passo (antes ~13). **Etapa 4 feita:** `vehicle/Driveline` (motor com inércia e rotação própria, embreagem de Coulomb, conversor com estol e multiplicação no G63, árvore de diferenciais com repartição e bloqueio por torque, pré-carga e viscoso; autoblocante traseiro no BMW, central 40/60 com bloqueio no G63), `vehicle/Engine` (freio-motor, controle de lenta, corte), embreagem progressiva e aceleração na troca; solução implícita no passo de 1/60 s (Newton com as rodas linearizadas, sem subpassos). μx do G63 mantido em 1,0 por decisão do usuário, com a faixa de plausibilidade do G63 em 4,0–6 s. Medido: 0–100 4,40 / 4,27 s, frenagem 8,5 / 8,5 m/s², skidpad 0,99 / 0,83 g; dianteiras do G63 patinam 0,47 contra 0,67; autoblocante reduz a diferença entre as traseiras de 2,23 para 0,13 rad/s; freio-motor 1,38 / 1,22 m/s² contra 0,57 / 0,52 em ponto morto; custo ~24 µs por passo (antes ~19). Controle de tração/ESC no P2-2.
 - **Objetivo:** substituir o controlador *raycast* embutido por um modelo próprio sobre o corpo rígido.
 - **Entregas, em ordem:** suspensão por roda (mola, amortecedor, *bump stop*, barra estabilizadora) com shape cast; modelo de pneu com escorregamento longitudinal/lateral e atrito combinado; inércia de roda; trem de força (curva de torque, câmbio, diferencial); freios e freio de mão; aerodinâmica; geometria de direção.
 - **Validação:** testes contra resultados analíticos (frequência natural da suspensão, carga estática por roda, força lateral em regime) e cenários de referência; telemetria do P1-6.
@@ -253,7 +253,7 @@ flowchart LR
 
 ### [ ] P2-10 — Simulação em Web Worker (ADR-0005)
 
-**Objetivo:** tirar a simulação (Rapier, `VehicleControl`, trem de força, replay) da thread principal. Assim um passo lento (vários carros de IA, colisores de mundo grande, P2-3) não derruba o FPS, e a thread principal fica com input, renderização, áudio e UI.
+**Objetivo:** tirar a simulação (Rapier, `VehicleControl`, trem de força) da thread principal. Assim um passo lento (vários carros de IA, colisores de mundo grande, P2-3) não derruba o FPS, e a thread principal fica com input, renderização, áudio e UI.
 
 **Diagnóstico de partida:**
 - Hoje o gargalo não é a física. O que já existe:
@@ -270,10 +270,10 @@ flowchart LR
 | Suavidade | **Interpolação** entre os dois últimos snapshots pelo relógio de simulação, como no P1-1. | *Client-side prediction* serve para latência de rede; num jogo local, extrapolar causaria erro visual sem ganho. |
 | Input | `InputFrame` escrito em uma região do mesmo SAB (`Atomics.store` por campo, contador de sequência), lido pelo worker no pré-passo. | Latência ≤ 1 passo, igual à de hoje. |
 | Relógio | A thread principal publica no SAB o tempo-alvo de cada quadro e chama `Atomics.notify`; o worker espera com `Atomics.wait` e avança passos fixos até o alvo. | A simulação do quadro N roda enquanto o quadro N−1 é renderizado. Sem `setInterval` com *jitter*. |
-| Eventos raros | `postMessage` para troca de veículo, reset, gravar/reproduzir replay, telemetria do HUD (~10 Hz) e debug (sob demanda, com `Float32Array` transferível). | Baixa frequência, sem custo relevante. |
+| Eventos raros | `postMessage` para troca de veículo, reset, telemetria do HUD (~10 Hz) e debug (sob demanda, com `Float32Array` transferível). | Baixa frequência, sem custo relevante. |
 | Dependências | Nenhuma: sem Comlink. A API de mensagens fica restrita a poucos comandos tipados. | Princípio 8 do CLAUDE.md; bundle igual. |
 | Fallback | Implementação local (a atual) com o mesmo contrato. É usada quando `crossOriginIsolated` é falso e nos testes em Node. | SAB exige COOP/COEP; GitHub Pages não envia esses cabeçalhos. |
-| Determinismo | Os mesmos módulos de simulação rodam no worker e em Node. Replay e cenários de referência continuam testáveis sem navegador. | Mantém a rede de proteção dos P0-3/P0-4. |
+| Determinismo | Os mesmos módulos de simulação rodam no worker e em Node. Os cenários de referência continuam testáveis sem navegador. | Mantém a rede de proteção dos P0-3/P0-4. |
 
 **Etapas** (cada uma integrada e verde antes da próxima):
 - **W0 — Medir:** tempo de passo, tempo de quadro e GC no modo dev (P3-1). Registrar a linha de base e definir a meta.
