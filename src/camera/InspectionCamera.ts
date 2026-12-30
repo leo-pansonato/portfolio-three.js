@@ -38,8 +38,8 @@ const CUT_TIME = 0.35;
 /** Preto mantido na troca pedida por `cut` (s) */
 const BLACK_TIME = 0.08;
 /** A troca só acontece com a tomada já vista por este tempo e com este tempo ainda pela frente (s) */
-const MIN_TIME_BEFORE_CUT = 2.2;
-const MIN_TIME_AFTER_CUT = 3.5;
+const MIN_TIME_BEFORE_CUT = 1.4;
+const MIN_TIME_AFTER_CUT = 2.5;
 const EXIT_TIME = 1.1;
 /** Raio em que a câmera não encosta no carro ao contorná-lo (m) */
 const ORBIT_CLEARANCE = 3.2;
@@ -57,7 +57,7 @@ export function createInspectionShots({ halfLength, wheel, driver, tailLight }: 
 			lookFrom: [wx, wy, wz],
 			lookTo: [wx, wy, wz],
 			fov: 38,
-			duration: 8,
+			duration: 5,
 		},
 		{
 			name: "lanterna",
@@ -66,7 +66,7 @@ export function createInspectionShots({ halfLength, wheel, driver, tailLight }: 
 			lookFrom: [tx, ty, tz + 0.02],
 			lookTo: [tx, ty, tz - 0.03],
 			fov: 36,
-			duration: 6.5,
+			duration: 4,
 		},
 		{
 			name: "dianteira",
@@ -75,7 +75,7 @@ export function createInspectionShots({ halfLength, wheel, driver, tailLight }: 
 			lookFrom: [halfLength - 0.4, -0.05, -0.55],
 			lookTo: [halfLength - 0.4, -0.05, 0.1],
 			fov: 36,
-			duration: 6,
+			duration: 4,
 		},
 		{
 			name: "pintura",
@@ -84,7 +84,7 @@ export function createInspectionShots({ halfLength, wheel, driver, tailLight }: 
 			lookFrom: [halfLength - 1.3, 0.12, -0.7],
 			lookTo: [-halfLength + 0.5, 0.15, -0.6],
 			fov: 40,
-			duration: 7.5,
+			duration: 5,
 		},
 		{
 			name: "painel",
@@ -93,7 +93,7 @@ export function createInspectionShots({ halfLength, wheel, driver, tailLight }: 
 			lookFrom: [dx + 1, dy - 0.3, dz + 0.12],
 			lookTo: [dx + 1, dy - 0.3, dz],
 			fov: 48,
-			duration: 6,
+			duration: 4,
 			needsModel: true,
 		},
 		{
@@ -103,7 +103,7 @@ export function createInspectionShots({ halfLength, wheel, driver, tailLight }: 
 			lookFrom: [-halfLength + 0.4, 0, 0.4],
 			lookTo: [-halfLength + 0.4, 0, 0],
 			fov: 38,
-			duration: 6.5,
+			duration: 4,
 		},
 	];
 }
