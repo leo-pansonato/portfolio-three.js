@@ -230,6 +230,25 @@ export interface VehicleDrivingConfig {
 	tractionDisplacement: TractionDisplacement;
 }
 
+/** Quanto o controle de estabilidade deixa o carro escapar num modo */
+export interface StabilityMode {
+	/** Nome do modo no carro real */
+	label: string;
+	/** Erro de guinada tolerado (rad/s) */
+	yawTolerance: number;
+	/** Ângulo de deriva do eixo traseiro tolerado (rad) */
+	sideslipTolerance: number;
+	/** Escorregamento das motrizes que a tração permite, em frações do pico de aderência */
+	tractionSlip: number;
+}
+
+/** Eletrônica do carro: os modos que o botão do carro real oferece, além de desligado */
+export interface VehicleAssistsConfig {
+	/** Nome do sistema no carro real */
+	stabilityName: string;
+	stability: { normal: StabilityMode; sport: StabilityMode };
+}
+
 export interface WheelDefinition {
 	/** Conexão da suspensão no chassi (m, eixos locais) */
 	position: Vec3;
@@ -278,6 +297,7 @@ export interface VehicleDefinition {
 	sound: VehicleSoundConfig;
 	cameraSettings: Record<CameraMode, CameraConfig>;
 	configs: VehicleDrivingConfig;
+	assists: VehicleAssistsConfig;
 	wheels: {
 		modelPath: string;
 		scale: Vec3;

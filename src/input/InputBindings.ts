@@ -9,7 +9,10 @@ export type InputAction =
 	| "selectVehicle1"
 	| "selectVehicle2"
 	| "resetVehicle"
-	| "toggleAudio";
+	| "toggleAudio"
+	| "cycleStability"
+	| "toggleTraction"
+	| "toggleAbs";
 
 export const INPUT_ACTIONS: readonly InputAction[] = [
 	"toggleDevMode",
@@ -19,6 +22,9 @@ export const INPUT_ACTIONS: readonly InputAction[] = [
 	"selectVehicle2",
 	"resetVehicle",
 	"toggleAudio",
+	"cycleStability",
+	"toggleTraction",
+	"toggleAbs",
 ];
 
 /** Mapeamento de dispositivos como dados. Teclas em minúsculas, como `KeyboardEvent.key`. */
@@ -57,6 +63,9 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 		selectVehicle2: ["2"],
 		resetVehicle: ["r"],
 		toggleAudio: ["m"],
+		cycleStability: ["t"],
+		toggleTraction: ["y"],
+		toggleAbs: ["b"],
 		throttle: ["arrowup", "w"],
 		brake: ["arrowdown", "s"],
 		left: ["arrowleft", "a"],

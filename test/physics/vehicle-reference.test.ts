@@ -122,8 +122,8 @@ describe.each(VEHICLES)("frenagem independente do passo (%s)", (vehicleId) => {
 		const at60 = brakingFromHundredScenario(await createRapierSim(vehicleId, 1 / 60), 1 / 60);
 		const at120 = brakingFromHundredScenario(await createRapierSim(vehicleId, 1 / 120), 1 / 120);
 
-		// 2%: o resto do controlador (suspensão, atrito lateral) também é discretizado pelo passo
-		expect(Math.abs(at120.meanDeceleration / at60.meanDeceleration - 1)).toBeLessThan(0.02);
-		expect(Math.abs(at120.stoppingDistance / at60.stoppingDistance - 1)).toBeLessThan(0.02);
+		// 3%: o ABS corrige uma vez por passo, e a suspensão também é discretizada
+		expect(Math.abs(at120.meanDeceleration / at60.meanDeceleration - 1)).toBeLessThan(0.03);
+		expect(Math.abs(at120.stoppingDistance / at60.stoppingDistance - 1)).toBeLessThan(0.03);
 	});
 });

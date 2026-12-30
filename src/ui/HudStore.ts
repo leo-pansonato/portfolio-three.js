@@ -1,4 +1,6 @@
+import { VehicleAssistsConfig } from "../data/vehicles/types";
 import { HudVehicleSpec } from "./gauge";
+import { LAMPS_IDLE, LampStates } from "./telltales";
 
 /** Snapshot por quadro escrito pelo jogo e só lido pela UI (reaproveitado, sem alocação) */
 export interface HudFrame {
@@ -15,6 +17,10 @@ export interface HudState {
 	readonly visible: boolean;
 	readonly reducedMotion: boolean;
 	readonly spec: HudVehicleSpec | null;
+	/** Nomes da eletrônica no carro real; null = sem luzes de assistência */
+	readonly assists: Readonly<VehicleAssistsConfig> | null;
+	/** Luzes do painel */
+	readonly lamps: LampStates;
 	/** Dica curta no rodapé; null = nenhuma */
 	readonly hint: string | null;
 	readonly gear: number;
@@ -35,7 +41,16 @@ export default class HudStore {
 	private frameListeners: HudFrameListener[] = [];
 
 	constructor(reducedMotion = false) {
-		this.state = { visible: true, reducedMotion, spec: null, hint: null, gear: 1, previousGear: 1 };
+		this.state = {
+			visible: true,
+			reducedMotion,
+			spec: null,
+			assists: null,
+			lamps: LAMPS_IDLE,
+			hint: null,
+			gear: 1,
+			previousGear: 1,
+		};
 	}
 
 	readonly getState = (): HudState => this.state;
@@ -54,14 +69,19 @@ export default class HudStore {
 		};
 	}
 
-	setVehicle(spec: HudVehicleSpec): void {
+	setVehicle(spec: HudVehicleSpec, assists: Readonly<VehicleAssistsConfig> | null = null): void {
 		if (this.state.spec === spec) return;
-		this.update({ ...this.state, spec });
+		this.update({ ...this.state, spec, assists });
 	}
 
 	setVisible(visible: boolean): void {
 		if (this.state.visible === visible) return;
 		this.update({ ...this.state, visible });
+	}
+
+	setLamps(lamps: LampStates): void {
+		if (this.state.lamps === lamps) return;
+		this.update({ ...this.state, lamps });
 	}
 
 	setHint(hint: string | null): void {

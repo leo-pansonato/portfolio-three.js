@@ -7,6 +7,7 @@ import ReplayPlayback from "../replay/ReplayPlayback";
 import ReplayRecorder from "../replay/ReplayRecorder";
 import LightCar from "../render/LightCar";
 import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
+import DriverAssists, { AssistSettings, createAssistSettings } from "../vehicle/assists/DriverAssists";
 import VehicleControl from "../vehicle/VehicleControl";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../vehicle/VehicleState";
@@ -24,6 +25,9 @@ export default class Player extends Entity {
 	private vehicleData!: VehicleDefinition;
 	private state!: VehicleState;
 	private control!: VehicleControl;
+	private assists!: DriverAssists;
+	/** Escolhas de assistência de cada carro, por id */
+	private readonly assistSettings = new Map<string, AssistSettings>();
 
 	public physics!: VehiclePhysics;
 	private readonly view: VehicleView;
@@ -65,6 +69,7 @@ export default class Player extends Entity {
 		this.state = createVehicleState(definition.powertrain.idleRpm);
 		this.control = new VehicleControl(definition, this.state);
 		this.physics = new VehiclePhysics(this.physicsManager, definition);
+		this.assists = new DriverAssists(definition, this.vehicleAssistSettings());
 
 		// controle por passo: InputFrame do quadro → volante e forças → controlador
 		this.physicsPreStepCallback = (dt: number) => {
@@ -99,13 +104,14 @@ export default class Player extends Entity {
 			physics.engineRpm(),
 			physics.frontTravelAngle(),
 		);
-		this.physics.applyCommands(commands, dt);
+		this.assists.step(commands, physics.telemetry, dt);
+		physics.applyCommands(commands, dt);
 	}
 
 	private nextStepInput(): Readonly<InputFrame> {
 		if (this.playback) {
 			if (this.playback.advance()) return this.playback.frame;
-			this.playback = null;
+			this.cancelReplay();
 		}
 		return this.input;
 	}
@@ -149,6 +155,7 @@ export default class Player extends Entity {
 	resetCar(): void {
 		this.cancelReplay();
 		this.physics.reset();
+		this.assists.reset();
 	}
 
 	/**
@@ -165,9 +172,11 @@ export default class Player extends Entity {
 			steeringAngle: this.state.steeringAngle,
 			gear: this.state.gear,
 			shiftTimeRemaining: this.state.shiftTimeRemaining,
+			assists: { ...this.assists.settings },
 		};
 		this.physics.captureChassisState(initial);
 		this.physics.applyChassisState(initial);
+		this.assists.reset();
 		this.recorder = new ReplayRecorder(capacity);
 		this.recorder.start(initial, this.physicsManager.fixedTimeStep);
 	}
@@ -196,12 +205,32 @@ export default class Player extends Entity {
 		this.state.steeringAngle = replay.initial.steeringAngle;
 		this.state.gear = replay.initial.gear;
 		this.state.shiftTimeRemaining = replay.initial.shiftTimeRemaining;
+		this.assists.settings = { ...replay.initial.assists };
+		this.assists.reset();
 		this.playback = new ReplayPlayback(replay);
 	}
 
 	private cancelReplay(): void {
 		this.recorder = null;
 		this.playback = null;
+		this.assists.settings = this.vehicleAssistSettings();
+	}
+
+	private vehicleAssistSettings(): AssistSettings {
+		let settings = this.assistSettings.get(this.currentVehicleId);
+		if (!settings) this.assistSettings.set(this.currentVehicleId, (settings = createAssistSettings()));
+		return settings;
+	}
+
+	/** Eletrônica do veículo atual: o que está ligado e o que está agindo */
+	getAssists(): Readonly<DriverAssists> {
+		return this.assists;
+	}
+
+	/** Muda as assistências do veículo atual; valem só para ele. Interrompe gravação e replay em curso. */
+	setAssists(change: Partial<AssistSettings>): void {
+		this.cancelReplay();
+		Object.assign(this.assists.settings, change);
 	}
 
 	get isRecording(): boolean {

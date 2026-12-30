@@ -31,7 +31,7 @@ export const mercedesG63: VehicleDefinition = {
 		antiRollStiffness: { front: 30000, rear: 15000 },
 	},
 	tire: {
-		longitudinal: { stiffness: 20, shape: 1.3, peakFriction: 1.06, curvature: 0 },
+		longitudinal: { stiffness: 13.5, shape: 1.5, peakFriction: 1.1, curvature: 0 },
 		lateral: { stiffness: 15, shape: 1.3, peakFriction: 0.95, curvature: 0 },
 		lowSpeedThreshold: 1,
 		referenceLoad: 6430,
@@ -102,13 +102,20 @@ export const mercedesG63: VehicleDefinition = {
 		},
 	},
 	configs: {
-		brakeTorque: { front: 3700, rear: 1150 },
+		brakeTorque: { front: 5200, rear: 2400 },
 		rollingResistanceTorque: 34,
 		handbrakeTorque: 2900,
 		maxSteerVal: 0.5,
 		steerSpeed: 2.0,
 		steerReturn: 2.0,
 		tractionDisplacement: "all",
+	},
+	assists: {
+		stabilityName: "ESP",
+		stability: {
+			normal: { label: "ESP", yawTolerance: 0.1, sideslipTolerance: 0.09, tractionSlip: 1 },
+			sport: { label: "SPORT", yawTolerance: 0.25, sideslipTolerance: 0.2, tractionSlip: 1.6 },
+		},
 	},
 	wheels: {
 		modelPath: "assets/models/wheel.glb",

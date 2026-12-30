@@ -17,7 +17,8 @@ export interface DialArc {
 	sweepDeg: number;
 }
 
-export const TACHOMETER_ARC: DialArc = { startDeg: -125, sweepDeg: 250 };
+/** Termina às 3 h: o canto inferior direito fica livre para a velocidade */
+export const TACHOMETER_ARC: DialArc = { startDeg: -148, sweepDeg: 238 };
 
 /** Antecedência do alerta de troca em relação à faixa vermelha (rpm) */
 export const SHIFT_ALERT_LEAD_RPM = 250;
@@ -71,6 +72,22 @@ export function arcPath(radius: number, startDeg: number, endDeg: number): strin
 	const end = polarPoint(radius, endDeg);
 	const largeArc = endDeg - startDeg > 180 ? 1 : 0;
 	return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
+}
+
+/** Arcos entre cada par de milhares, com uma folga de `gapDeg` graus depois de cada um */
+export function dialSegments(spec: HudVehicleSpec, radius: number, gapDeg: number, stepRpm = 1000): string {
+	const segments: string[] = [];
+	for (let rpm = 0; rpm < spec.dialMaxRpm; rpm += stepRpm) {
+		const end = Math.min(rpm + stepRpm, spec.dialMaxRpm);
+		segments.push(
+			arcPath(
+				radius,
+				rpmToAngleDeg(rpm, spec.dialMaxRpm),
+				rpmToAngleDeg(end, spec.dialMaxRpm) - (end < spec.dialMaxRpm ? gapDeg : 0),
+			),
+		);
+	}
+	return segments.join(" ");
 }
 
 export function buildTicks(spec: HudVehicleSpec, minorStepRpm = 500, majorStepRpm = 1000): DialTick[] {

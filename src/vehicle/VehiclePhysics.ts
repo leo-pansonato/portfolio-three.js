@@ -102,6 +102,7 @@ export default class VehiclePhysics {
 	};
 	private tempVector3 = new THREE.Vector3();
 	private tempVelocity = new THREE.Vector3();
+	private tempAngularVelocity = new THREE.Vector3();
 	private tempQuaternion = new THREE.Quaternion();
 	private tempRight = new THREE.Vector3();
 	private tempImpulse = new THREE.Vector3();
@@ -198,18 +199,17 @@ export default class VehiclePhysics {
 	}
 
 	/**
-	 * Guarda os comandos para as rodas (esterço nas dianteiras, freio de mão substitui o freio nas traseiras) e para
+	 * Guarda os comandos para as rodas (esterço nas dianteiras, freio de cada uma) e para
 	 * o trem de força, e aplica o arrasto ao chassi
 	 * @param dt passo de física (s): o arrasto vira impulso por passo (N·s)
 	 */
 	applyCommands(commands: VehicleCommands, dt: number): void {
-		const rearBrake = commands.handbrakeTorque > 0 ? commands.handbrakeTorque : commands.rearBrakeTorque;
 		for (let i = 0; i < this.steering.length; i++) {
-			const front = i < 2;
-			this.steering[i] = front ? commands.steeringAngle : 0;
-			this.brakeTorques[i] = front ? commands.frontBrakeTorque : rearBrake;
+			this.steering[i] = i < 2 ? commands.steeringAngle : 0;
+			this.brakeTorques[i] = commands.wheelBrakeTorques[i];
 		}
 		this.telemetry.brake = commands.brake;
+		this.telemetry.handbrake = commands.handbrakeTorque > 0;
 		const driveline = this.drivelineCommands;
 		driveline.throttle = commands.throttle;
 		driveline.torqueMultiplier = commands.torqueMultiplier;
@@ -412,6 +412,9 @@ export default class VehiclePhysics {
 		telemetry.speed = velocity.length();
 		telemetry.forwardSpeed = velocity.dot(forward);
 		telemetry.lateralSpeed = velocity.dot(right);
+		const angular = this.chassisBody.getAngularVelocity(this.tempAngularVelocity);
+		const up = this.tempDirection.copy(VehiclePhysics.LOCAL_DOWN).applyQuaternion(this.tempQuaternion);
+		telemetry.yawRate = -angular.dot(up);
 
 		if (this.hasPreviousVelocity && dt > 0) {
 			const previous = this.previousVelocity;

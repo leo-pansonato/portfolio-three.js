@@ -31,7 +31,7 @@ export const bmwF82: VehicleDefinition = {
 		antiRollStiffness: { front: 25000, rear: 12000 },
 	},
 	tire: {
-		longitudinal: { stiffness: 24, shape: 1.3, peakFriction: 1.24, curvature: 0 },
+		longitudinal: { stiffness: 16, shape: 1.5, peakFriction: 1.16, curvature: 0 },
 		lateral: { stiffness: 19, shape: 1.3, peakFriction: 1.13, curvature: 0 },
 		lowSpeedThreshold: 1,
 		referenceLoad: 3950,
@@ -99,13 +99,20 @@ export const bmwF82: VehicleDefinition = {
 		},
 	},
 	configs: {
-		brakeTorque: { front: 1980, rear: 810 },
+		brakeTorque: { front: 2900, rear: 1500 },
 		rollingResistanceTorque: 15.6,
 		handbrakeTorque: 2000,
 		maxSteerVal: 0.5,
 		steerSpeed: 1.3,
 		steerReturn: 2.0,
 		tractionDisplacement: "rear",
+	},
+	assists: {
+		stabilityName: "DSC",
+		stability: {
+			normal: { label: "DSC", yawTolerance: 0.1, sideslipTolerance: 0.09, tractionSlip: 1 },
+			sport: { label: "MDM", yawTolerance: 0.25, sideslipTolerance: 0.2, tractionSlip: 1.6 },
+		},
 	},
 	wheels: {
 		modelPath: "assets/models/wheel.glb",

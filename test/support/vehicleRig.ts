@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { VehicleDefinition } from "../../src/data/vehicles/types";
 import { PhysicsWorld } from "../../src/physics/PhysicsWorld";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
+import DriverAssists, { createAssistSettings } from "../../src/vehicle/assists/DriverAssists";
 import VehicleControl from "../../src/vehicle/VehicleControl";
 import VehiclePhysics from "../../src/vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../../src/vehicle/VehicleState";
@@ -18,6 +19,8 @@ export interface VehicleRig extends SimHandle {
 	/** Estado do controle (marcha, troca); o teste pode escrever nele entre passos */
 	readonly state: VehicleState;
 	readonly control: VehicleControl;
+	/** Eletrônica do carro; o teste pode desligar partes em `settings` */
+	readonly assists: DriverAssists;
 	/** Avança `steps` passos fixos, chamando `onStep` depois de cada um */
 	steps(count: number, onStep?: () => void): void;
 	dispose(): void;
@@ -36,20 +39,20 @@ export async function createVehicleRig(
 	const state = createVehicleState(definition.powertrain.idleRpm);
 	const control = new VehicleControl(definition, state);
 	const physics = new VehiclePhysics(physicsWorld, definition);
+	const assists = new DriverAssists(definition, createAssistSettings());
 	physicsWorld.addPreStepCallback((dt) => {
 		physics.updateTelemetry(dt, state);
 		physics.savePreviousWheelStates();
-		physics.applyCommands(
-			control.step(
-				scripted,
-				physics.forwardSpeed(),
-				dt,
-				physics.drivenWheelSpeed(),
-				physics.engineRpm(),
-				physics.frontTravelAngle(),
-			),
+		const commands = control.step(
+			scripted,
+			physics.forwardSpeed(),
 			dt,
+			physics.drivenWheelSpeed(),
+			physics.engineRpm(),
+			physics.frontTravelAngle(),
 		);
+		assists.step(commands, physics.telemetry, dt);
+		physics.applyCommands(commands, dt);
 		physics.updateVehicle(dt);
 	});
 
@@ -60,6 +63,7 @@ export async function createVehicleRig(
 		physicsWorld,
 		state,
 		control,
+		assists,
 		frame(deltaTime: number): void {
 			physicsWorld.update(deltaTime);
 		},

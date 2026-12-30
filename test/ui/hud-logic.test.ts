@@ -7,6 +7,7 @@ import {
 	arcPath,
 	buildTicks,
 	createHudVehicleSpec,
+	dialSegments,
 	polarPoint,
 	rpmFraction,
 	rpmToAngleDeg,
@@ -40,7 +41,7 @@ describe("conta-giros: rpm → ângulo", () => {
 		const end = TACHOMETER_ARC.startDeg + TACHOMETER_ARC.sweepDeg;
 		expect(rpmToAngleDeg(0, 8000)).toBe(TACHOMETER_ARC.startDeg);
 		expect(rpmToAngleDeg(8000, 8000)).toBe(end);
-		expect(rpmToAngleDeg(4000, 8000)).toBeCloseTo(0, 9);
+		expect(rpmToAngleDeg(4000, 8000)).toBeCloseTo((TACHOMETER_ARC.startDeg + end) / 2, 9);
 		expect(rpmToAngleDeg(-500, 8000)).toBe(TACHOMETER_ARC.startDeg);
 		expect(rpmToAngleDeg(12000, 8000)).toBe(end);
 		expect(rpmFraction(Number.NaN, 8000)).toBe(0);
@@ -53,6 +54,11 @@ describe("conta-giros: rpm → ângulo", () => {
 		expect(polarPoint(10, 180)).toEqual({ x: 0, y: 10 });
 		expect(arcPath(10, -135, 135)).toContain(" 0 1 1 ");
 		expect(arcPath(10, 100, 135)).toContain(" 0 0 1 ");
+	});
+
+	it("um segmento do arco por milhar", () => {
+		expect(dialSegments(bmw, 92, 2.4).match(/M/g)).toHaveLength(8);
+		expect(dialSegments(g63, 92, 2.4).match(/M/g)).toHaveLength(7);
 	});
 
 	it("traços a cada 500 rpm, rótulos por milhar, vermelhos a partir da faixa", () => {

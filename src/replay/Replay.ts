@@ -1,3 +1,4 @@
+import { AssistSettings } from "../vehicle/assists/DriverAssists";
 import { QuatLike, Vec3Like } from "../physics/PhysicsWorld";
 
 /**
@@ -19,6 +20,8 @@ export interface ReplayInitialState {
 	gear: number;
 	/** Tempo restante da troca de marcha em curso (s) */
 	shiftTimeRemaining: number;
+	/** Assistências em vigor na gravação */
+	assists: Readonly<AssistSettings>;
 }
 
 /**

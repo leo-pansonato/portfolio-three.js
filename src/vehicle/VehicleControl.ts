@@ -24,6 +24,8 @@ export interface VehicleCommands extends DrivelineCommands {
 	rearBrakeTorque: number;
 	/** Torque do freio de mão por roda traseira (N·m) */
 	handbrakeTorque: number;
+	/** Torque de freio em cada roda (N·m; 0/1 dianteiras, 2/3 traseiras): o pedido do motorista, que as assistências corrigem */
+	wheelBrakeTorques: number[];
 }
 
 /**
@@ -38,6 +40,7 @@ export default class VehicleControl {
 		frontBrakeTorque: 0,
 		rearBrakeTorque: 0,
 		handbrakeTorque: 0,
+		wheelBrakeTorques: [0, 0, 0, 0],
 		throttle: 0,
 		torqueMultiplier: 1,
 		gearRatio: 0,
@@ -169,5 +172,8 @@ export default class VehicleControl {
 		this.commands.frontBrakeTorque = frontBrakeTorque;
 		this.commands.rearBrakeTorque = rearBrakeTorque;
 		this.commands.handbrakeTorque = handbrakeTorque;
+		const torques = this.commands.wheelBrakeTorques;
+		torques[0] = torques[1] = frontBrakeTorque;
+		torques[2] = torques[3] = Math.max(rearBrakeTorque, handbrakeTorque);
 	}
 }

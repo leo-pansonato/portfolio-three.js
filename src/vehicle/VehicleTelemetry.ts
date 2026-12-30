@@ -45,6 +45,8 @@ export interface VehicleTelemetry {
 	forwardSpeed: number;
 	/** Velocidade ao longo de +Z local (m/s) */
 	lateralSpeed: number;
+	/** Velocidade de guinada (rad/s; positiva à esquerda) */
+	yawRate: number;
 	/** Aceleração ao longo de +X local no último passo (g) */
 	longitudinalAccelerationG: number;
 	/** Aceleração ao longo de +Z local no último passo (g) */
@@ -53,6 +55,8 @@ export interface VehicleTelemetry {
 	steeringAngle: number;
 	/** Pedal de freio aplicado (0–1), sem o freio de mão */
 	brake: number;
+	/** Freio de mão puxado */
+	handbrake: boolean;
 	/** Rotação do motor (rpm) */
 	engineRpm: number;
 	/** Marcha engatada: 1…n à frente, 0 ponto morto, −1 ré */
@@ -76,10 +80,12 @@ export function createVehicleTelemetry(): VehicleTelemetry {
 		speed: 0,
 		forwardSpeed: 0,
 		lateralSpeed: 0,
+		yawRate: 0,
 		longitudinalAccelerationG: 0,
 		lateralAccelerationG: 0,
 		steeringAngle: 0,
 		brake: 0,
+		handbrake: false,
 		engineRpm: 0,
 		gear: 1,
 		clutchSlipRpm: 0,
