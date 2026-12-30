@@ -106,7 +106,8 @@ describe("TireSmoke", () => {
 		smoke.emit(0, 0.1, 0, 0, 0, 0, 0.3);
 		smoke.update(0.1);
 		expect(smoke.mesh.visible).toBe(true);
-		smoke.update(5);
+		// a baforada mais longa dura 5,5 s (sorteada)
+		smoke.update(5.6);
 		expect(smoke.mesh.visible).toBe(false);
 	});
 });

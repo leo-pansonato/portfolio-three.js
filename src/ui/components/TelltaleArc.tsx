@@ -8,8 +8,8 @@ const RADIUS = 43.5;
 const CAPTION_RADIUS = 57.5;
 /** Os símbolos são desenhados com 14 unidades de altura */
 const SYMBOL_SCALE = 1.16;
-/** Ângulo entre luzes vizinhas (graus); a do meio fica às 12 h */
-const SPACING = 37;
+/** Ângulo entre luzes vizinhas (graus); a do meio fica às 12 h e o eixo de cada uma passa pelo centro da marcha */
+const SPACING = 30;
 
 interface TelltaleArcProps {
 	lamps: LampStates;
