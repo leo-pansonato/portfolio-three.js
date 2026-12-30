@@ -144,6 +144,11 @@ export interface PhysicsWorld {
 	createCollider(config: ColliderConfig, body: PhysicsBody): void;
 	/** Chão: cuboid fino com a superfície em y = 0, de −halfSize a +halfSize (m) em X e Z */
 	createGroundCollider(body: PhysicsBody, friction?: number, halfSize?: number): void;
+	/**
+	 * Malha de triângulos, para corpos estáticos; só a face para onde a ordem anti-horária aponta empurra
+	 * @param vertices x, y, z (m) em eixos do corpo
+	 */
+	createTrimeshCollider(body: PhysicsBody, vertices: Float32Array, indices: Uint32Array, friction?: number): void;
 
 	/** Registra o corpo para interpolação; corpos não estáticos têm a pose aplicada ao alvo a cada update */
 	addEntity(body: PhysicsBody, target: PoseTarget): void;

@@ -115,7 +115,7 @@ Ordem de prioridade quando há mais de um piso no mesmo ponto: nó, via, terreno
 | T05.2 | Eixo: pontos, curva, `s`, raio, perfil e superelevação | T05.1 | G | `src/world/road/` (novo) |
 | T05.3 | Consulta do piso da estrada | T05.2, T03.2 | M | `src/world/road/` (novo) |
 | T05.4 | Terreno moldado à via, superfícies e arredondamento | T05.2 | G | `src/world/terrain/` (novo) |
-| T05.5 | Malha estática e campo de altura no contrato da física | T05.4 | M | `src/physics/PhysicsWorld.ts`, `src/physics/RapierPhysicsWorld.ts` |
+| T05.5 | Campo de altura no contrato da física (a malha estática entrou na T03.1) | T05.4 | M | `src/physics/PhysicsWorld.ts`, `src/physics/RapierPhysicsWorld.ts` |
 | T05.6 | Pontes, túneis, defensas e nós | T05.4, T05.5 | G | `src/world/structures/` (novo) |
 | T05.7 | Malhas e materiais da pista e do terreno | T05.4 | G | `src/render/Ground.ts`, `src/render/world/` (novo) |
 | T05.8 | Avaliar 10 seeds com pessoas e ajustar regras de qualidade | T05.7, T06.3 | M | `src/world/road/` |

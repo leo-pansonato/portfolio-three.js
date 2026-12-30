@@ -6,6 +6,7 @@ import { CameraMode } from "./data/vehicles/types";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
 import Environment from "./components/Environment";
+import { testTrack } from "./data/world/testTrack";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
 import GarageOpening from "./opening/GarageOpening";
@@ -169,7 +170,9 @@ class Game {
 		// criando componentes do jogo
 		this.ui = new UIManager();
 		this.inputManager = new InputManager();
-		this.environment = new Environment(this.scene, this.physicsManager, this.renderer);
+		// ?pista=prova: volta de teste com relevo
+		const road = this.url.get("pista") === "prova" ? testTrack : null;
+		this.environment = new Environment(this.scene, this.physicsManager, this.renderer, road);
 		this.lightingManager = new LightingManager(this.scene, this.camera);
 		if (postSettings.enabled) {
 			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, this.quality);
@@ -185,6 +188,7 @@ class Game {
 		const lightCar = new LightCar();
 		const night = new NightStage(this.scene);
 		for (const box of this.environment.boxes) night.cover(box);
+		if (this.environment.road) night.coverRoad(this.environment.road);
 		this.dawn = new DawnTransition(night, this.camera);
 		this.dawn.cover(() => this.progress.value);
 

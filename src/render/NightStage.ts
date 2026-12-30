@@ -69,6 +69,9 @@ export default class NightStage {
 	};
 	private readonly group = new THREE.Group();
 	private readonly boxes: THREE.Mesh[] = [];
+	private readonly road: THREE.Mesh;
+	/** Vias com relevo, cobertas pela mesma pista escura; a geometria é de quem as criou */
+	private readonly roadCovers: THREE.Mesh[] = [];
 	private readonly wave = {
 		waveOrigin: { value: new THREE.Vector3() },
 		waveRadius: { value: 0 },
@@ -82,7 +85,8 @@ export default class NightStage {
 
 	constructor(scene: THREE.Scene) {
 		this.group.name = "madrugada";
-		this.group.add(this.createSky(), this.createRoad());
+		this.road = this.createRoad();
+		this.group.add(this.createSky(), this.road);
 		this.group.traverse((object) => object.layers.set(NIGHT_LAYER));
 		scene.add(this.group);
 	}
@@ -101,8 +105,17 @@ export default class NightStage {
 		this.boxes.push(box);
 	}
 
+	/** Cobre uma via com relevo com a pista escura, iluminada pelos faróis */
+	coverRoad(mesh: THREE.Mesh): void {
+		const cover = new THREE.Mesh(mesh.geometry, this.road.material);
+		cover.layers.set(NIGHT_LAYER);
+		mesh.add(cover);
+		this.roadCovers.push(cover);
+	}
+
 	set visible(visible: boolean) {
 		this.group.visible = visible;
+		for (const cover of this.roadCovers) cover.visible = visible;
 		for (const box of this.boxes) box.visible = visible;
 	}
 
@@ -308,6 +321,8 @@ export default class NightStage {
 			box.removeFromParent();
 			(box.children[0] as THREE.LineSegments).geometry.dispose();
 		}
+		for (const cover of this.roadCovers) cover.removeFromParent();
+		this.roadCovers.length = 0;
 		for (const material of this.materials) material.dispose();
 		this.boxes.length = 0;
 	}

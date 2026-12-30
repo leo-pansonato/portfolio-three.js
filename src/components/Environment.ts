@@ -6,6 +6,10 @@ import GroundTextures from "../render/GroundTextures";
 import EnvironmentFilter from "../render/EnvironmentFilter";
 import Sky, { ENVIRONMENT_WIDTH } from "../render/Sky";
 import FlatSurface from "../world/FlatSurface";
+import { RoadLayout } from "../world/road/RoadLayout";
+import { buildRoadCollider, buildRoadMesh } from "../world/road/roadMesh";
+import { buildRoadStrip } from "../world/road/RoadStrip";
+import RoadSurface from "../world/road/RoadSurface";
 import { SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
 
@@ -13,6 +17,8 @@ import GameComponent from "./GameComponent";
 const OBSTACLE_SIZE = 3;
 /** Metade do lado do piso (m) */
 const GROUND_HALF_SIZE = 1000;
+/** Vãos desenhados entre duas linhas da grade da via: a malha fica a poucos milímetros da curva que as rodas seguem */
+const ROAD_SUBDIVISIONS = 2;
 
 /**
  * Ambiente de jogo: dono do plano, das caixas (meshes e corpos) e do céu
@@ -24,7 +30,7 @@ export default class Environment extends GameComponent {
 	private readonly ground = new Ground();
 	private obstacles: THREE.Mesh[] = [];
 	/** Piso que as rodas consultam; o colisor do plano segura o chassi e os objetos */
-	readonly surface: SurfaceProbe = new FlatSurface(GROUND_HALF_SIZE);
+	surface: SurfaceProbe = new FlatSurface(GROUND_HALF_SIZE);
 	private sky: Sky | null = new Sky();
 	private fallbackLight: THREE.HemisphereLight | null = null;
 	/** Dono do mapa de iluminação da cena */
@@ -33,17 +39,21 @@ export default class Environment extends GameComponent {
 	/** Resolve com a iluminação e o piso definitivos na cena: false se faltou arquivo e os shaders mudaram; não rejeita */
 	readonly ready: Promise<boolean>;
 
+	/** @param road via com relevo no lugar da pista pintada e das caixas */
 	constructor(
 		scene: THREE.Scene,
 		physicsWorld: PhysicsWorld,
 		private readonly renderer: THREE.WebGLRenderer | null = null,
+		road: RoadLayout | null = null,
 	) {
 		super();
 		this.scene = scene;
 		this.physicsWorld = physicsWorld;
 
 		this.createPlane();
-		this.createObstacles();
+		// as caixas ficam onde a via passa
+		if (road) this.createRoad(road);
+		else this.createObstacles();
 		this.scene.add(this.sky!.mesh);
 		if (renderer) {
 			// tudo o que entra na chave dos shaders já na forma final: eles compilam enquanto os arquivos baixam
@@ -74,6 +84,22 @@ export default class Environment extends GameComponent {
 		});
 		this.physicsWorld.createGroundCollider(groundBody, 0.8, GROUND_HALF_SIZE);
 		this.bodies.push(groundBody);
+	}
+
+	/** Via com relevo: desenho, piso das rodas e malha que segura o chassi, da mesma grade */
+	private createRoad(layout: RoadLayout): void {
+		const strip = buildRoadStrip(layout);
+		this.surface = new RoadSurface(strip, this.surface);
+		this.scene.add(this.ground.setRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS)));
+		const collider = buildRoadCollider(strip);
+		const body = this.physicsWorld.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
+		this.physicsWorld.createTrimeshCollider(body, collider.positions, collider.indices);
+		this.bodies.push(body);
+	}
+
+	/** Malha da via com relevo, se houver */
+	get road(): THREE.Mesh | null {
+		return this.ground.road;
 	}
 
 	/**

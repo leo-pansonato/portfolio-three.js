@@ -374,6 +374,21 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 		this.debugRenderer?.invalidate();
 	}
 
+	createTrimeshCollider(
+		body: PhysicsBody,
+		vertices: Float32Array,
+		indices: Uint32Array,
+		friction: number = 0.8,
+	): void {
+		// sem a correção de arestas, um corpo que desliza bate nas divisas entre triângulos
+		const colliderDesc = RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
+			.setFriction(friction)
+			.setRestitution(0.0);
+
+		this.world.createCollider(colliderDesc, rapierBody(body).raw);
+		this.debugRenderer?.invalidate();
+	}
+
 	addEntity(body: PhysicsBody, target: PoseTarget): void {
 		const entity = {
 			body: rapierBody(body),
