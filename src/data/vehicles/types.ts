@@ -290,6 +290,8 @@ export interface VehicleDefinition {
 		/** Ajuste de rotação do modelo visual (rad) */
 		rotation: Vec3;
 		gauges: VehicleGaugesConfig;
+		/** Centro da lanterna traseira direita (m, eixos do chassi) */
+		tailLight: Vec3;
 	};
 	physics: VehiclePhysicsConfig;
 	suspension: VehicleSuspensionConfig;

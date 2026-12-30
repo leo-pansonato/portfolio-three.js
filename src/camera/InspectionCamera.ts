@@ -29,18 +29,26 @@ export interface InspectionSubject {
 	readonly wheel: Point;
 	/** Olhos do motorista */
 	readonly driver: Point;
+	/** Centro da lanterna traseira direita */
+	readonly tailLight: Point;
 }
 
 /** Escurecimento de cada lado do corte entre tomadas e volta à câmera do jogo (s) */
 const CUT_TIME = 0.35;
+/** Preto mantido na troca pedida por `cut` (s) */
+const BLACK_TIME = 0.08;
+/** A troca só acontece com a tomada já vista por este tempo e com este tempo ainda pela frente (s) */
+const MIN_TIME_BEFORE_CUT = 2.2;
+const MIN_TIME_AFTER_CUT = 3.5;
 const EXIT_TIME = 1.1;
 /** Raio em que a câmera não encosta no carro ao contorná-lo (m) */
 const ORBIT_CLEARANCE = 3.2;
 
-/** Passeio pelos detalhes: roda e disco, suspensão, dianteira, pintura, painel e traseira */
-export function createInspectionShots({ halfLength, wheel, driver }: InspectionSubject): InspectionShot[] {
+/** Passeio pelos detalhes: roda e disco, lanterna, dianteira, pintura, painel e traseira */
+export function createInspectionShots({ halfLength, wheel, driver, tailLight }: InspectionSubject): InspectionShot[] {
 	const [wx, wy, wz] = wheel;
 	const [dx, dy, dz] = driver;
+	const [tx, ty, tz] = tailLight;
 	return [
 		{
 			name: "roda",
@@ -49,16 +57,16 @@ export function createInspectionShots({ halfLength, wheel, driver }: InspectionS
 			lookFrom: [wx, wy, wz],
 			lookTo: [wx, wy, wz],
 			fov: 38,
-			duration: 6,
+			duration: 8,
 		},
 		{
-			name: "suspensao",
-			from: [wx + 0.62, wy - 0.2, wz - 0.75],
-			to: [wx + 0.52, wy - 0.2, wz - 0.45],
-			lookFrom: [wx - 0.1, wy + 0.1, wz - 0.2],
-			lookTo: [wx - 0.1, wy + 0.16, wz - 0.25],
-			fov: 62,
-			duration: 5.5,
+			name: "lanterna",
+			from: [tx - 0.5, ty + 0.14, tz + 0.5],
+			to: [tx - 0.56, ty + 0.04, tz - 0.12],
+			lookFrom: [tx, ty, tz + 0.02],
+			lookTo: [tx, ty, tz - 0.03],
+			fov: 36,
+			duration: 6.5,
 		},
 		{
 			name: "dianteira",
@@ -110,6 +118,8 @@ export default class InspectionCamera {
 	private index = 0;
 	private time = 0;
 	private exitTime: number | null = null;
+	/** Andamento do escurecimento pedido por `cut` (s); null = nenhum */
+	private dip: number | null = null;
 	/** Quem espera o corte pedido por `cut`: recebe se a imagem chegou ao preto */
 	private onCut: ((black: boolean) => void) | null = null;
 	private readonly position = new THREE.Vector3();
@@ -138,14 +148,12 @@ export default class InspectionCamera {
 	}
 
 	/**
-	 * Escurece já e passa à próxima tomada. Resolve `true` com a imagem preta, a hora de trocar o que está em cena
-	 * sem ninguém ver, ou `false` se o passeio acabou antes.
+	 * Escurece assim que a tomada tiver sido vista, sem interromper o movimento dela; perto do fim, aproveita o corte
+	 * para a próxima. Resolve `true` com a imagem preta, a hora de trocar o que está em cena sem ninguém ver, ou
+	 * `false` se o passeio acabou antes.
 	 */
 	cut(): Promise<boolean> {
 		if (this.leaving) return Promise.resolve(false);
-		// entra na descida do escurecimento, na altura em que a luz está agora
-		const { duration } = this.shots[this.index];
-		this.time = Math.max(this.time, duration - Math.min(this.time, CUT_TIME));
 		return new Promise((resolve) => (this.onCut = resolve));
 	}
 
@@ -197,11 +205,26 @@ export default class InspectionCamera {
 			do this.index = (this.index + 1) % this.shots.length;
 			while (this.shots[this.index].needsModel && !complete);
 			this.time = 0;
+			this.dip = null;
 			this.finishCut(true);
 			this.onShot(this.shots[this.index].name);
 		}
-		const { duration } = this.shots[this.index];
-		this.fade = THREE.MathUtils.smoothstep(Math.min(this.time, duration - this.time), 0, CUT_TIME);
+		const remaining = this.shots[this.index].duration - this.time;
+		if (this.dip !== null) this.advanceDip(this.dip, deltaTime);
+		else if (this.onCut && this.time >= MIN_TIME_BEFORE_CUT && remaining >= MIN_TIME_AFTER_CUT) this.dip = 0;
+		const fromBlack =
+			this.dip === null ? CUT_TIME : Math.abs(this.dip - CUT_TIME - BLACK_TIME / 2) - BLACK_TIME / 2;
+		this.fade = THREE.MathUtils.smoothstep(Math.min(this.time, remaining, fromBlack), 0, CUT_TIME);
+	}
+
+	private advanceDip(before: number, deltaTime: number): void {
+		const now = before + deltaTime;
+		if (before < CUT_TIME && now >= CUT_TIME) {
+			this.dip = CUT_TIME;
+			this.finishCut(true);
+		} else {
+			this.dip = now < 2 * CUT_TIME + BLACK_TIME ? now : null;
+		}
 	}
 
 	private pose(vehicle: VehiclePose): void {

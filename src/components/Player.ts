@@ -287,6 +287,11 @@ export default class Player extends Entity {
 		this.view.brakes?.warmTo(heat);
 	}
 
+	/** Acende as luzes de freio com o pedal solto, só no visual */
+	showBrakeLights(on: boolean): void {
+		this.view.showBrakeLights = on;
+	}
+
 	/** Pose do chassi no quadro (+X à frente) */
 	get chassisPose(): Pose {
 		return this.view.chassisPose;

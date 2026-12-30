@@ -13,6 +13,8 @@ const NEEDLE_TIME = 0.05;
 const LIGHTS = {
 	tail: 0.12,
 	brake: 2.6,
+	/** Em close, a intensidade de frenagem estoura o vermelho */
+	brakeCloseUp: 0.7,
 	brakeCenter: 2.6,
 	reverse: 3,
 	daytime: 2,
@@ -35,6 +37,8 @@ export default class VehicleDetails {
 	private readonly brakeCenter: THREE.MeshStandardMaterial | null;
 	private readonly reverse: THREE.MeshStandardMaterial | null;
 	private readonly daytime: THREE.MeshStandardMaterial | null;
+	/** Acende as luzes de freio mesmo com o pedal solto (abertura) */
+	showBrakeLights = false;
 	/** Tempo desde a partida (s); null = apagado */
 	private ignitionTime: number | null = null;
 	private speedKmh = 0;
@@ -70,7 +74,8 @@ export default class VehicleDetails {
 		this.turn(this.tachometer, -needleAngle(this.gauges.tachometer, this.rpm));
 
 		const braking = telemetry.brake > 0;
-		if (this.tail) this.tail.emissiveIntensity = braking ? LIGHTS.brake : LIGHTS.tail;
+		const tail = this.showBrakeLights ? LIGHTS.brakeCloseUp : LIGHTS.tail;
+		if (this.tail) this.tail.emissiveIntensity = braking ? LIGHTS.brake : tail;
 		if (this.brakeCenter) this.brakeCenter.emissiveIntensity = braking ? LIGHTS.brakeCenter : 0;
 		if (this.ignitionTime !== null) this.ignitionTime += deltaTime;
 		if (this.daytime) this.daytime.emissiveIntensity = LIGHTS.daytime * ignitionLevel(this.ignitionTime);

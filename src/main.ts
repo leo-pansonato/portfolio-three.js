@@ -188,9 +188,8 @@ class Game {
 		this.dawn = new DawnTransition(night, this.camera);
 		this.dawn.cover(() => this.progress.value);
 
-		const worldReady = this.prepareFirstImage([...night.materials, ...lightCar.materials]).then(() =>
-			this.prepareWorld(warmup),
-		);
+		const firstImage = this.prepareFirstImage([...night.materials, ...lightCar.materials]);
+		const worldReady = firstImage.then(() => this.prepareWorld(warmup));
 		this.worldReady = worldReady;
 		let carReady!: () => void;
 		const firstCar = new Promise<void>((resolve) => (carReady = resolve));
@@ -248,7 +247,8 @@ class Game {
 			// o jogador acabou de assumir o volante
 			if (hint === null) this.ui.notify("Esc abre o menu e os comandos");
 		});
-		if (!this.reducedMotion) this.opening.start();
+		// antes da primeira imagem, o tempo da primeira tomada correria sem ninguém ver
+		if (!this.reducedMotion) void firstImage.then(() => this.opening.start());
 		this.opening.showWorld(worldReady, firstCar);
 
 		// redimensionamento de tela

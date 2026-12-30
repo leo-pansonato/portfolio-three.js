@@ -2,7 +2,12 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import InspectionCamera, { createInspectionShots } from "../../src/camera/InspectionCamera";
 
-const shots = createInspectionShots({ halfLength: 2.3, wheel: [1.5, -0.5, 0.8], driver: [0.1, 0.4, -0.36] });
+const shots = createInspectionShots({
+	halfLength: 2.3,
+	wheel: [1.5, -0.5, 0.8],
+	driver: [0.1, 0.4, -0.36],
+	tailLight: [-2.2, 0, 0.6],
+});
 const vehicle = {
 	position: new THREE.Vector3(10, 1, -4),
 	quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7),
@@ -55,20 +60,36 @@ describe("InspectionCamera", () => {
 		expect(inspection.fade).toBeLessThan(0.1);
 	});
 
-	it("`cut` escurece em seguida, sem salto de luz, e resolve no preto, já na próxima tomada", async () => {
+	it("`cut` pedido cedo espera a tomada ser vista, escurece sem salto e segue nela até o fim", async () => {
 		const { inspection, seen, run } = setup();
-		run(2, true);
+		run(0.5, true);
 		let black: boolean | null = null;
 		void inspection.cut().then((value) => (black = value));
 		let light = inspection.fade;
-		for (let i = 0; i < 20 && black === null; i++) {
+		let waited = 0;
+		for (; waited < 90 && black === null; waited++) {
 			run(1 / 30, true);
-			expect(light - inspection.fade).toBeLessThan(0.25);
+			expect(Math.abs(light - inspection.fade)).toBeLessThan(0.25);
 			light = inspection.fade;
 			await Promise.resolve();
 		}
 		expect(black).toBe(true);
 		expect(inspection.fade).toBe(0);
+		expect(waited / 30).toBeGreaterThan(1.5);
+		run(1, true);
+		expect(inspection.fade).toBe(1);
+		run(2.4, true);
+		expect(seen).toEqual([shots[0].name]);
+	});
+
+	it("`cut` pedido perto do fim aproveita o corte para a próxima tomada", async () => {
+		const { inspection, seen, run } = setup();
+		run(shots[0].duration - 2, true);
+		const cut = inspection.cut();
+		run(1, true);
+		expect(inspection.fade).toBe(1);
+		run(1.1, true);
+		expect(await cut).toBe(true);
 		expect(seen).toEqual([shots[0].name, shots[1].name]);
 	});
 

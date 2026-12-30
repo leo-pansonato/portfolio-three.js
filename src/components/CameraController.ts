@@ -112,25 +112,22 @@ export default class CameraController extends GameComponent {
 
 	/** Passeia pelos detalhes do veículo até `stopInspection`; `onShot` recebe o nome de cada tomada */
 	startInspection(onShot?: (name: string) => void): void {
-		const { physics, wheels, cameraSettings } = this.target.getDefinition();
+		const { physics, wheels, cameraSettings, body } = this.target.getDefinition();
 		const wheel = wheels.adjustments[1].position;
 		const { offset } = cameraSettings[CameraMode.FIRST_PERSON];
 		const shots = createInspectionShots({
 			halfLength: physics.size.x / 2,
 			wheel: [wheel.x, wheel.y - physics.suspensionRestLength, wheel.z],
 			// os olhos são dados nos eixos do modelo (frente em +Z, esquerda em +X)
-			driver: [
-				offset!.z + this.target.getDefinition().body.position.x,
-				offset!.y + this.target.getDefinition().body.position.y,
-				-offset!.x,
-			],
+			driver: [offset!.z + body.position.x, offset!.y + body.position.y, -offset!.x],
+			tailLight: [body.tailLight.x, body.tailLight.y, body.tailLight.z],
 		});
 		// quem esperava um corte do passeio anterior não pode ficar esperando
 		this.inspection?.leave();
 		this.inspection = new InspectionCamera(shots, onShot);
 	}
 
-	/** Corta para a próxima tomada; resolve `true` com a imagem preta, `false` se o passeio acabou */
+	/** Escurece a imagem sem mudar de tomada; resolve `true` com a imagem preta, `false` se o passeio acabou */
 	cutInspection(): Promise<boolean> {
 		return this.inspection?.cut() ?? Promise.resolve(false);
 	}
