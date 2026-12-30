@@ -28,6 +28,8 @@ export interface WheelStepInput {
 	lateralSpeed: number;
 	/** Carga normal (N; 0 sem contato) */
 	normalLoad: number;
+	/** Multiplicador da aderência e da rigidez do pneu (adimensional; eixo) */
+	grip: number;
 	/** Torque de tração na roda (N·m; positivo para a frente) */
 	driveTorque: number;
 	/** Torque máximo do freio (N·m, ≥ 0): se opõe ao giro e pode travar a roda, nunca a inverte */
@@ -51,7 +53,7 @@ export interface WheelStep {
 	initialAngularVelocity: number;
 	/** Velocidade do contato ao longo da frente da roda (m/s) */
 	longitudinalSpeed: number;
-	/** Carga normal (N, ≥ 0) */
+	/** Carga efetiva do pneu (N, ≥ 0; `Tire.effectiveLoad`) */
 	load: number;
 	/** max(|vx|, vMín) (m/s) */
 	denominator: number;
@@ -145,7 +147,7 @@ export default class WheelDynamics {
 	/** Prepara o passo: escorregamentos do início e força lateral, que não dependem do torque de tração */
 	prepare(wheel: Readonly<WheelState>, input: Readonly<WheelStepInput>, dt: number, step: WheelStep): void {
 		const lowSpeed = this.tire.config.lowSpeedThreshold;
-		const load = Math.max(0, input.normalLoad);
+		const load = this.tire.effectiveLoad(input.normalLoad) * input.grip;
 		const inverseLateralMass = input.lateralContactMass > 0 ? 1 / input.lateralContactMass : 0;
 		const vx = input.longitudinalSpeed;
 		const vy = input.lateralSpeed;

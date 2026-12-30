@@ -12,15 +12,16 @@ export const mercedesG63: VehicleDefinition = {
 		},
 	},
 	physics: {
-		mass: 2500,
+		mass: 2620,
 		size: { x: 4.6, y: 1.2, z: 1.8 },
-		centerOfMass: { x: 0, y: -0.28, z: 0 },
+		// 53% do peso na dianteira
+		centerOfMass: { x: 0.18, y: -0.28, z: 0 },
 		wheelRadius: 0.38,
 		wheelInertia: 2.3,
 		suspensionRestLength: 0.8,
 	},
 	suspension: {
-		springRate: 62500,
+		springRate: 65500,
 		compressionDamping: 8000,
 		reboundDamping: 4000,
 		maxCompression: 0.25,
@@ -29,9 +30,12 @@ export const mercedesG63: VehicleDefinition = {
 		antiRollStiffness: { front: 30000, rear: 15000 },
 	},
 	tire: {
-		longitudinal: { stiffness: 20, shape: 1.3, peakFriction: 1.0, curvature: 0 },
-		lateral: { stiffness: 15, shape: 1.3, peakFriction: 0.9, curvature: 0 },
+		longitudinal: { stiffness: 20, shape: 1.3, peakFriction: 1.06, curvature: 0 },
+		lateral: { stiffness: 15, shape: 1.3, peakFriction: 0.95, curvature: 0 },
 		lowSpeedThreshold: 1,
+		referenceLoad: 6430,
+		loadExponent: 0.85,
+		axleGrip: { front: 1, rear: 1.12 },
 	},
 	powertrain: {
 		torqueCurve: [
@@ -49,14 +53,14 @@ export const mercedesG63: VehicleDefinition = {
 		gearRatios: [5.35, 3.24, 2.25, 1.64, 1.21, 1.0, 0.87, 0.72, 0.6],
 		reverseRatio: 4.8,
 		finalDriveRatio: 3.27,
-		efficiency: 0.85,
-		engineInertia: 0.25,
-		shiftTime: 0.2,
+		efficiency: 0.9,
+		engineInertia: 0.4,
+		shiftTime: 0.12,
 		topSpeed: 220 / 3.6,
 		boostTorqueMultiplier: 1.3,
 		friction: { idleTorque: 30, revLimitTorque: 100 },
 		clutch: { maxTorque: 1300, engagementStartRpm: 1800, engagementRpm: 2500 },
-		torqueConverter: { stallRpm: 2500, stallTorqueRatio: 1.9, couplingSpeedRatio: 0.85 },
+		torqueConverter: { stallRpm: 2500, stallTorqueRatio: 1.5, couplingSpeedRatio: 0.85 },
 		differentials: {
 			front: { torqueSplit: 0.5, preloadTorque: 0, powerLocking: 0, coastLocking: 0, viscousCoupling: 0 },
 			rear: { torqueSplit: 0.5, preloadTorque: 0, powerLocking: 0, coastLocking: 0, viscousCoupling: 0 },
@@ -65,7 +69,7 @@ export const mercedesG63: VehicleDefinition = {
 	},
 	aerodynamics: {
 		dragCoefficient: 0.54,
-		frontalArea: 3.3,
+		frontalArea: 2.95,
 	},
 	sound: {
 		// G63 provisoriamente com o banco do S55 até haver gravação do M177
@@ -97,8 +101,8 @@ export const mercedesG63: VehicleDefinition = {
 		},
 	},
 	configs: {
-		brakeTorque: { front: 2900, rear: 1200 },
-		rollingResistanceTorque: 28.5,
+		brakeTorque: { front: 3700, rear: 1150 },
+		rollingResistanceTorque: 34,
 		handbrakeTorque: 2900,
 		maxSteerVal: 0.5,
 		steerSpeed: 2.0,

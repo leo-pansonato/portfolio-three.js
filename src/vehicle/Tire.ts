@@ -62,7 +62,7 @@ export function slipAngle(longitudinalSpeed: number, lateralSpeed: number, lowSp
  * Pneu com curva de Pacejka simplificada por direção e atrito combinado por escorregamento normalizado:
  * com sx = κ/κpico, sy = α/αpico e s = |(sx, sy)|, cada força usa a sua curva em s (no pico de cada uma quando
  * s = 1) e a fração sx/s ou sy/s. Assim a força fica dentro da elipse de atrito (μx·Fz, μy·Fz).
- * Força proporcional à carga normal. Sem estado nem alocação.
+ * Força proporcional à carga efetiva (`effectiveLoad`), que cresce menos que a normal. Sem estado nem alocação.
  */
 export default class Tire {
 	/** Escorregamento longitudinal do pico (adimensional) */
@@ -76,10 +76,20 @@ export default class Tire {
 	}
 
 	/**
+	 * Carga que o atrito enxerga (N): F0·(Fz/F0)^n. A roda mais carregada perde coeficiente, então a transferência de
+	 * carga reduz a aderência do eixo.
+	 */
+	effectiveLoad(normalLoad: number): number {
+		if (normalLoad <= 0) return 0;
+		const { referenceLoad, loadExponent } = this.config;
+		return referenceLoad * Math.pow(normalLoad / referenceLoad, loadExponent);
+	}
+
+	/**
 	 * Forças combinadas (N): longitudinal com o sinal de κ, lateral oposta a α
 	 * @param ratio escorregamento longitudinal κ (adimensional)
 	 * @param angle ângulo de deriva α (rad)
-	 * @param normalLoad carga normal Fz (N); sem carga, sem força
+	 * @param normalLoad carga efetiva (N, `effectiveLoad`); sem carga, sem força
 	 */
 	computeForces(ratio: number, angle: number, normalLoad: number, out: TireForces): TireForces {
 		const sx = ratio / this.peakSlipRatio;

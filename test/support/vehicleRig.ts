@@ -40,7 +40,14 @@ export async function createVehicleRig(
 		physics.updateTelemetry(dt, state);
 		physics.savePreviousWheelStates();
 		physics.applyCommands(
-			control.step(scripted, physics.forwardSpeed(), dt, physics.drivenWheelSpeed(), physics.engineRpm()),
+			control.step(
+				scripted,
+				physics.forwardSpeed(),
+				dt,
+				physics.drivenWheelSpeed(),
+				physics.engineRpm(),
+				physics.frontTravelAngle(),
+			),
 			dt,
 		);
 		physics.updateVehicle(dt);

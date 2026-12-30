@@ -17,6 +17,9 @@ const CONFIG: VehicleTireConfig = {
 	longitudinal: { stiffness: 24, shape: 1.3, peakFriction: 1.1, curvature: 0 },
 	lateral: { stiffness: 19, shape: 1.3, peakFriction: 1.0, curvature: 0 },
 	lowSpeedThreshold: 1,
+	referenceLoad: 4000,
+	loadExponent: 1,
+	axleGrip: { front: 1, rear: 1 },
 };
 const tire = new Tire(CONFIG);
 const dynamics = new WheelDynamics(tire, RADIUS);
@@ -26,6 +29,7 @@ function input(values: Partial<WheelStepInput>): WheelStepInput {
 		longitudinalSpeed: 0,
 		lateralSpeed: 0,
 		normalLoad: LOAD,
+		grip: 1,
 		driveTorque: 0,
 		brakeTorque: 0,
 		inertia: INERTIA,

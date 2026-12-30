@@ -64,8 +64,9 @@ describe.each(VEHICLES)("suspensão própria — %s", (id) => {
 		const frontX = catalog.wheels.adjustments[0].position.x;
 		const rearX = -catalog.wheels.adjustments[2].position.x;
 		const wheelbase = frontX + rearX;
-		const expectedFront = (mass * G * (rearX / wheelbase)) / 2;
-		const expectedRear = (mass * G * (frontX / wheelbase)) / 2;
+		const cgX = catalog.physics.centerOfMass.x;
+		const expectedFront = (mass * G * ((rearX + cgX) / wheelbase)) / 2;
+		const expectedRear = (mass * G * ((frontX - cgX) / wheelbase)) / 2;
 		const wheels = rig.physics.suspension.wheels;
 
 		expect(wheels.every((w) => w.inContact)).toBe(true);
@@ -118,6 +119,7 @@ describe.each(VEHICLES)("suspensão própria — %s", (id) => {
 			definition(id, (d) => {
 				d.suspension.compressionDamping = c;
 				d.suspension.reboundDamping = c;
+				d.physics.centerOfMass.x = 0;
 				for (const wheel of d.wheels.adjustments) wheel.position.x = Math.sign(wheel.position.x) * 1.4;
 			}),
 		);

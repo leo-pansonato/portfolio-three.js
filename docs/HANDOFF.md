@@ -2,6 +2,22 @@
 
 Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar ao fim de cada bloco de trabalho.
 
+## Bloco de 2026-12-30: aderência real, fumaça e plano dos próximos passos
+
+- **Aderência e desempenho medidos contra testes publicados** (mesma pista plana, 1/60 s, sem controle de tração nem ABS):
+
+| | M4 antes | M4 agora | M4 real | G63 antes | G63 agora | G63 real |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0–100 km/h | 4,40 s | 4,13 s | 4,1 s (fábrica) | 4,27 s | 4,03 s | 4,3 s (Auto Zeitung), 4,5 s (fábrica) |
+| 0–200 km/h | 13,7 s | 13,2 s | 13,5–13,7 s (Sport Auto e fórum) | 22,1 s | 16,8 s | 16,5 s (Auto Zeitung) |
+| 402 m | 12,4 s a 119 mph | 12,2 s a 120 mph | 12,1 s a 119 mph (Car and Driver) | 12,7 s a 106 mph | 12,4 s a 111 mph | 12,3–12,5 s a 108–111 mph |
+| 100–0 km/h | 40,5 m | 36,3 m | 36 m (Car and Driver, convertido de 70–0 mph) | 42,7 m | 38,9 m | 36 m (Auto Zeitung), 39 m (Edmunds, convertido) |
+| Curva de 91 m | 0,96 g | 1,00 g | 0,94–1,00 g (Car and Driver) | 0,82 g | 0,82 g | 0,72–0,81 g (Edmunds) |
+
+- **O que segurava os carros:** freio fraco demais para o pneu; `linearDamping` do chassi (0,5 m/s² a 180 km/h); centro de massa no meio do carro; e, no teclado, esterço de 28° a qualquer velocidade, que passava 3 a 4 vezes do pico e só arrastava a dianteira.
+- **Centro de massa** (52% e 53% na dianteira), `axleGrip` e expoente de carga são estimativas: as fontes abertas não trazem esses números para estes carros.
+- **Sem controle de estabilidade** a M4 ainda roda com acelerador todo em curva, como a real com o DSC desligado.
+
 ## Bloco de 2026-12-29 (2): abertura "Antes do amanhecer"
 
 PRs 9 a 15. Desenho em ARCHITECTURE §3.5.
@@ -70,8 +86,8 @@ Ler antes: [ADR-0007](decisions/ADR-0007-audio-veicular.md), ROADMAP P2-11, ARCH
 - G63 0–100 em 4,27 s e BMW 4,40 s, sem controle de tração; μx do G63 em 1,0 por decisão do usuário (faixa do teste 4,0–6 s).
 - Sem controle de tração: BMW roda com acelerador pleno em curva fechada e patina na 2ª (P2-2).
 - Pneu sem estado de deformação: parado em rampa deve deslizar ~g·sinθ·dt por passo, mesmo freado (não medido, sem cenário de rampa).
-- `linearDamping` 0,01 do chassi redundante com o arrasto (removê-lo muda a linha de base). Ponto morto existe no estado, mas o jogador não o seleciona.
-- Sem massa não suspensa nem sensibilidade do pneu à carga; reação da suspensão e do pneu não vai ao corpo atingido.
+- Ponto morto existe no estado, mas o jogador não o seleciona.
+- Sem massa não suspensa; reação da suspensão e do pneu não vai ao corpo atingido.
 - Intensidade das luzes não revista para AgX.
 - Pasta `.claude/worktrees/` pode sobrar no disco (ignorada pelo Git).
 - Caixas do cenário com 5 kg num cubo de 3 m (mais leves que o ar); rever no P2-3.

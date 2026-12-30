@@ -2,7 +2,15 @@ import { VehicleDefinition, VehicleDrivingConfig } from "../data/vehicles/types"
 import { InputFrame } from "../input/InputFrame";
 import { DrivelineCommands } from "./Driveline";
 import Powertrain, { PowertrainRequest } from "./Powertrain";
+import { peakSlip } from "./Tire";
 import { VehicleState } from "./VehicleState";
+
+/**
+ * Velocidades entre as quais o volante passa a respeitar o pico de aderência dianteiro (m/s): manobrando, vale o
+ * esterço todo
+ */
+const STEER_LIMIT_SPEED = [4, 10] as const;
+const STEER_LIMIT_RANGE = STEER_LIMIT_SPEED[1] - STEER_LIMIT_SPEED[0];
 
 /** Saída do controle para a física do veículo: esterço, freios e comandos do trem de força */
 export interface VehicleCommands extends DrivelineCommands {
@@ -38,6 +46,8 @@ export default class VehicleControl {
 	};
 	readonly powertrain: Powertrain;
 
+	/** Ângulo de deriva do pico de aderência lateral (rad) */
+	private readonly peakSlipAngle: number;
 	private readonly config: VehicleDrivingConfig;
 	private readonly powertrainRequest: PowertrainRequest = { throttle: 0, reverse: false, boost: false };
 
@@ -46,6 +56,7 @@ export default class VehicleControl {
 		private readonly state: VehicleState,
 	) {
 		this.config = definition.configs;
+		this.peakSlipAngle = peakSlip(definition.tire.lateral);
 		this.powertrain = new Powertrain(definition.powertrain, definition.physics.wheelRadius, state);
 	}
 
@@ -54,6 +65,7 @@ export default class VehicleControl {
 	 * @param dt passo de física (s)
 	 * @param drivelineSpeed velocidade da saída do câmbio em unidades de banda de rodagem ω·r (m/s), para a embreagem
 	 * @param engineRpm rotação do motor no início do passo (rpm), do trem de força
+	 * @param frontTravelAngle direção em que o eixo dianteiro anda (rad; positiva à esquerda)
 	 */
 	step(
 		input: InputFrame,
@@ -61,20 +73,31 @@ export default class VehicleControl {
 		dt: number,
 		drivelineSpeed: number = forwardSpeed,
 		engineRpm: number = this.state.engineRpm,
+		frontTravelAngle: number = 0,
 	): VehicleCommands {
 		this.state.forwardSpeed = forwardSpeed;
 		this.state.engineRpm = engineRpm;
-		this.updateSteering(input, dt);
+		this.updateSteering(input, dt, frontTravelAngle);
 		this.updateDriving(input, dt, drivelineSpeed);
 		return this.commands;
 	}
 
-	private updateSteering(input: InputFrame, timeStep: number): void {
+	/**
+	 * Rampa do volante até o alvo. Em velocidade o alvo para no pico de aderência das dianteiras, medido a partir de
+	 * para onde o eixo anda: como um motorista, não vira além do ponto em que o pneu só arrasta. O contraesterço
+	 * continua livre, porque o limite acompanha a derrapagem.
+	 */
+	private updateSteering(input: InputFrame, timeStep: number, frontTravelAngle: number): void {
 		const config = this.config;
 		const state = this.state;
 		// no controlador, ângulo positivo (em torno de +Y) vira à esquerda
 		const steerInput = input.steer * -1;
-		const targetSteering = steerInput * config.maxSteerVal;
+		const free = 1 - Math.min(1, Math.max(0, (state.forwardSpeed - STEER_LIMIT_SPEED[0]) / STEER_LIMIT_RANGE));
+		const margin = this.peakSlipAngle + free * config.maxSteerVal;
+		const targetSteering = Math.min(
+			Math.max(0, frontTravelAngle + margin),
+			Math.max(Math.min(0, frontTravelAngle - margin), steerInput * config.maxSteerVal),
+		);
 
 		// resposta do volante cai com a velocidade e o retorno acelera
 		const speedFactor = Math.min(Math.abs(state.forwardSpeed) / 100, 1);
@@ -114,8 +137,8 @@ export default class VehicleControl {
 		const brakeValue = input.brake;
 		const request = this.powertrainRequest;
 
-		let frontBrakeTorque = 0;
-		let rearBrakeTorque = 0;
+		let frontBrakeTorque = config.rollingResistanceTorque;
+		let rearBrakeTorque = config.rollingResistanceTorque;
 		let handbrakeTorque = 0;
 
 		const reversing = brakeValue > 0 && isAlmostStopped && throttleValue === 0;
@@ -132,17 +155,12 @@ export default class VehicleControl {
 		}
 
 		if (brakeValue > 0 && !reversing) {
-			frontBrakeTorque = config.brakeTorque.front * brakeValue;
-			rearBrakeTorque = config.brakeTorque.rear * brakeValue;
+			frontBrakeTorque += config.brakeTorque.front * brakeValue;
+			rearBrakeTorque += config.brakeTorque.rear * brakeValue;
 		}
 
 		if (input.handbrake) {
 			handbrakeTorque = config.handbrakeTorque;
-		}
-
-		if (throttleValue === 0 && brakeValue === 0) {
-			frontBrakeTorque = config.rollingResistanceTorque;
-			rearBrakeTorque = config.rollingResistanceTorque;
 		}
 
 		this.powertrain.step(request, this.state.forwardSpeed, dt, drivelineSpeed, this.commands);

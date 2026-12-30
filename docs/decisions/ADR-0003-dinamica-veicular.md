@@ -244,3 +244,5 @@ Limitações:
 - `tractionFriction` saiu na etapa 3 com o controlador da Rapier; o pneu limita tração e atrito lateral juntos.
 - Contrato `PhysicsWorld` ganha `PhysicsBody.applyImpulse`; `VehicleDefinition` ganha `powertrain`, `aerodynamics` e `physics.tractionFriction`; `VehicleState`/`VehicleTelemetry`/`ReplayInitialState` ganham marcha (e rpm/troca, conforme o caso).
 - Etapas 2 e 3 feitas (seções acima). Contrato: `PhysicsWorld` perdeu `RaycastVehicle`/`createVehicleController` e ganhou `ColliderConfig.centerOfMass`; `VehicleDefinition` ganhou `tire`, `physics.wheelInertia`, `physics.centerOfMass` e freio por eixo em N·m; `VehicleCommands` passou a torques. Etapa 4: `VehicleCommands` passou a comandos do trem de força (`DrivelineCommands`), `VehicleDefinition.powertrain` ganhou `friction`, `clutch`, `torqueConverter` e `differentials`, e a rotação do motor passou a ser estado da física. Próximo item: controle de tração e ESC (P2-2).
+
+> **2026-12-30:** a resistência ao rolamento passou a valer sempre (15,6 e 34 N·m), o `linearDamping` do chassi foi zerado e o pneu ganhou sensibilidade à carga e aderência por eixo (ARCHITECTURE §3.3; números no HANDOFF).

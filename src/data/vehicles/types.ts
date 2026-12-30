@@ -85,6 +85,15 @@ export interface VehicleTireConfig {
 	lateral: PacejkaCurve;
 	/** Velocidade mínima no denominador do escorregamento (m/s): evita a singularidade parado */
 	lowSpeedThreshold: number;
+	/** Carga por roda em que `peakFriction` vale (N): a estática média */
+	referenceLoad: number;
+	/** Sensibilidade à carga: a força cresce com a carga elevada a este expoente (0,7–0,9 em pneu real; 1 = Coulomb) */
+	loadExponent: number;
+	/**
+	 * Aderência e rigidez de cada eixo em relação às curvas (adimensional): largura do pneu e geometria da suspensão.
+	 * Traseira acima da dianteira dá o subesterço dos carros de rua.
+	 */
+	axleGrip: { front: number; rear: number };
 }
 
 export type TractionDisplacement = "rear" | "front" | "all";
@@ -206,7 +215,7 @@ export interface VehicleAerodynamicsConfig {
 export interface VehicleDrivingConfig {
 	/** Torque de freio por roda com o pedal no fundo, por eixo (N·m) */
 	brakeTorque: { front: number; rear: number };
-	/** Torque de freio sem acelerador nem freio, por roda (N·m) */
+	/** Resistência ao rolamento por roda, sempre presente (N·m): Crr·m·g·r/4, com Crr ≈ 0,012–0,014 */
 	rollingResistanceTorque: number;
 	/** Torque do freio de mão por roda traseira (N·m) */
 	handbrakeTorque: number;

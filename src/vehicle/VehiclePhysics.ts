@@ -90,6 +90,7 @@ export default class VehiclePhysics {
 		longitudinalSpeed: 0,
 		lateralSpeed: 0,
 		normalLoad: 0,
+		grip: 1,
 		driveTorque: 0,
 		brakeTorque: 0,
 		inertia: 0,
@@ -140,7 +141,8 @@ export default class VehiclePhysics {
 		this.chassisBody = physicsWorld.createRigidBody({
 			type: "dynamic",
 			position: { x: 0, y: 1, z: 3 },
-			linearDamping: 0.01,
+			// as resistências são o arrasto e o rolamento
+			linearDamping: 0,
 			angularDamping: 0.01,
 			canSleep: false,
 			ccdEnabled: true,
@@ -323,6 +325,7 @@ export default class VehiclePhysics {
 			.add(chassis.getPosition(this.tempPosition));
 		const up = this.tempDirection.set(0, 1, 0).applyQuaternion(rotation);
 		const wheelInertia = this.definition.physics.wheelInertia;
+		const axleGrip = this.definition.tire.axleGrip;
 		const input = this.stepInput;
 
 		let totalLoad = 0;
@@ -334,6 +337,7 @@ export default class VehiclePhysics {
 			input.driveTorque = 0;
 			input.brakeTorque = this.brakeTorques[i];
 			input.inertia = wheelInertia;
+			input.grip = i < 2 ? axleGrip.front : axleGrip.rear;
 			input.normalLoad = load;
 			input.longitudinalContactMass = 0;
 			input.lateralContactMass = 0;
@@ -450,6 +454,26 @@ export default class VehiclePhysics {
 		this.chassisBody.getRotation(this.tempQuaternion);
 		const forward = this.tempVector3.copy(VehiclePhysics.LOCAL_FORWARD).applyQuaternion(this.tempQuaternion);
 		return velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
+	}
+
+	/**
+	 * Direção em que o eixo dianteiro anda em relação à frente do chassi (rad; positiva à esquerda, como o esterço):
+	 * com o volante neste ângulo as rodas dianteiras não derivam. Zero de ré.
+	 */
+	frontTravelAngle(): number {
+		const rotation = this.chassisBody.getRotation(this.tempQuaternion);
+		const point = this.tempHardPoint
+			.addVectors(this.connectionPoints[0], this.connectionPoints[1])
+			.multiplyScalar(0.5)
+			.applyQuaternion(rotation)
+			.add(this.chassisBody.getPosition(this.tempPosition));
+		const velocity = this.chassisBody.getVelocityAtPoint(point, this.tempPointVelocity);
+		const forward = velocity.dot(this.tempVector3.copy(VehiclePhysics.LOCAL_FORWARD).applyQuaternion(rotation));
+		if (forward <= 0) return 0;
+		return Math.atan2(
+			-velocity.dot(this.tempRight.copy(VehiclePhysics.LOCAL_RIGHT).applyQuaternion(rotation)),
+			forward,
+		);
 	}
 
 	/**

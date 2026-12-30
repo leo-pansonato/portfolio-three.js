@@ -12,15 +12,16 @@ export const bmwF82: VehicleDefinition = {
 		},
 	},
 	physics: {
-		mass: 1550,
+		mass: 1612,
 		size: { x: 4.6, y: 1.2, z: 1.8 },
-		centerOfMass: { x: 0, y: -0.27, z: 0 },
+		// 52% do peso na dianteira
+		centerOfMass: { x: 0.14, y: -0.27, z: 0 },
 		wheelRadius: 0.33,
 		wheelInertia: 1.3,
 		suspensionRestLength: 0.52,
 	},
 	suspension: {
-		springRate: 46500,
+		springRate: 48400,
 		compressionDamping: 4960,
 		reboundDamping: 2480,
 		maxCompression: 0.2,
@@ -29,9 +30,13 @@ export const bmwF82: VehicleDefinition = {
 		antiRollStiffness: { front: 25000, rear: 12000 },
 	},
 	tire: {
-		longitudinal: { stiffness: 24, shape: 1.3, peakFriction: 1.15, curvature: 0 },
-		lateral: { stiffness: 19, shape: 1.3, peakFriction: 1.05, curvature: 0 },
+		longitudinal: { stiffness: 24, shape: 1.3, peakFriction: 1.24, curvature: 0 },
+		lateral: { stiffness: 19, shape: 1.3, peakFriction: 1.13, curvature: 0 },
 		lowSpeedThreshold: 1,
+		referenceLoad: 3950,
+		loadExponent: 0.85,
+		// 255 mm na frente, 275 mm atrás
+		axleGrip: { front: 1, rear: 1.12 },
 	},
 	powertrain: {
 		torqueCurve: [
@@ -49,7 +54,7 @@ export const bmwF82: VehicleDefinition = {
 		gearRatios: [4.806, 2.593, 1.701, 1.277, 1.0, 0.844, 0.671],
 		reverseRatio: 4.172,
 		finalDriveRatio: 3.462,
-		efficiency: 0.9,
+		efficiency: 0.86,
 		engineInertia: 0.2,
 		shiftTime: 0.1,
 		topSpeed: 280 / 3.6,
@@ -93,8 +98,8 @@ export const bmwF82: VehicleDefinition = {
 		},
 	},
 	configs: {
-		brakeTorque: { front: 1616, rear: 760 },
-		rollingResistanceTorque: 30.69,
+		brakeTorque: { front: 1980, rear: 810 },
+		rollingResistanceTorque: 15.6,
 		handbrakeTorque: 2000,
 		maxSteerVal: 0.5,
 		steerSpeed: 1.3,
