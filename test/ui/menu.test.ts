@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createAssistSettings } from "../../src/vehicle/assists/DriverAssists";
+import { createVehicleSettings, VehicleSettings } from "../../src/vehicle/VehicleSettings";
 import { DRIVE_PRESETS, findPreset } from "../../src/ui/menu/drivePresets";
 import { Box, findNeighbour } from "../../src/ui/menu/focusNavigation";
 
@@ -40,5 +41,11 @@ describe("modos prontos da eletrônica", () => {
 	it("o de rua é o carro de fábrica; combinação fora da lista não é nenhum", () => {
 		expect(findPreset(createAssistSettings())).toBe(DRIVE_PRESETS[0]);
 		expect(findPreset({ ...createAssistSettings(), abs: false })).toBeNull();
+	});
+
+	it("o câmbio é escolha à parte: não muda o modo pronto, nem o modo pronto o muda", () => {
+		const manual: VehicleSettings = { ...createVehicleSettings(), transmission: "manual" };
+		expect(findPreset(manual)).toBe(DRIVE_PRESETS[0]);
+		for (const { settings } of DRIVE_PRESETS) expect({ ...manual, ...settings }.transmission).toBe("manual");
 	});
 });

@@ -25,9 +25,15 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
 	end: "End",
 };
 
-/** Teclas em vigor: a escolhida pelo jogador substitui as do padrão */
+/**
+ * Teclas em vigor: a escolhida pelo jogador substitui as do padrão e sai das dos outros comandos (um comando criado
+ * depois da escolha pode ter a mesma tecla de padrão)
+ */
 export function resolveKeys(chosen: ChosenKeys): Keys {
-	const keys: Record<string, readonly string[]> = { ...DEFAULT_INPUT_BINDINGS.keys };
+	const taken = new Set(Object.values(chosen));
+	const keys: Record<string, readonly string[]> = {};
+	for (const [control, defaults] of Object.entries(DEFAULT_INPUT_BINDINGS.keys))
+		keys[control] = defaults.filter((key) => !taken.has(key));
 	for (const [control, key] of Object.entries(chosen)) keys[control] = [key];
 	return keys as Keys;
 }
@@ -39,14 +45,16 @@ export function isAssignable(key: string): boolean {
 
 /**
  * Teclas escolhidas depois de dar `key` a um comando. Quem a usava fica com a outra tecla que tinha ou, se era a
- * única, com a que o comando largou: nenhum comando fica sem tecla.
+ * única, com a que o comando largou.
  */
 export function assignKey(chosen: ChosenKeys, control: BoundControl, key: string): ChosenKeys {
 	const current = resolveKeys(chosen);
 	const next: Partial<Record<BoundControl, string>> = { ...chosen, [control]: key };
 	for (const other of Object.keys(current) as BoundControl[]) {
 		if (other === control || !current[other].includes(key)) continue;
-		next[other] = current[other].find((name) => name !== key) ?? current[control][0];
+		const spare = current[other].find((name) => name !== key) ?? current[control][0];
+		if (spare) next[other] = spare;
+		else delete next[other];
 	}
 	return next;
 }

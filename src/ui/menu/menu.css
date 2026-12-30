@@ -244,6 +244,12 @@
 	border-top: 1px solid var(--menu-line);
 }
 
+/* Seis escolhas e os ajustes cabem sem rolar em 16:9 */
+.menu-rows--compact .menu-row {
+	min-height: calc(var(--u) * 61);
+	padding: calc(var(--u) * 7) 0;
+}
+
 .menu-row__icon {
 	width: calc(var(--u) * 48);
 	color: var(--menu-soft);

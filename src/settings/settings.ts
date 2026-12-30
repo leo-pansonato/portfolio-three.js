@@ -2,7 +2,8 @@ import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
 import type { PostQuality } from "../render/PostProcessing";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
-import { AssistSettings, createAssistSettings } from "../vehicle/assists/DriverAssists";
+import { TRANSMISSION_MODES } from "../vehicle/GearSelector";
+import { createVehicleSettings, VehicleSettings } from "../vehicle/VehicleSettings";
 
 export type SpeedUnit = "kmh" | "mph";
 export type BoundControl = DrivingControl | InputAction;
@@ -35,8 +36,8 @@ export interface GameSettings {
 	};
 	/** Teclas trocadas pelo jogador (`KeyboardEvent.key` em minúsculas); o que falta usa o padrão */
 	readonly keys: Readonly<Partial<Record<BoundControl, string>>>;
-	/** Eletrônica de cada carro do catálogo, por id */
-	readonly vehicles: Readonly<Record<string, Readonly<AssistSettings>>>;
+	/** Eletrônica e câmbio de cada carro do catálogo, por id */
+	readonly vehicles: Readonly<Record<string, Readonly<VehicleSettings>>>;
 }
 
 export const SENSITIVITY_RANGE = [0.3, 2] as const;
@@ -49,7 +50,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 	graphics: { quality: "media", adaptiveResolution: true },
 	audio: { muted: false, master: 1, engine: 1, surface: 1 },
 	keys: {},
-	vehicles: Object.fromEntries(Object.keys(VEHICLE_DEFINITIONS).map((id) => [id, createAssistSettings()])),
+	vehicles: Object.fromEntries(Object.keys(VEHICLE_DEFINITIONS).map((id) => [id, createVehicleSettings()])),
 };
 
 type Raw = Record<string, unknown>;
@@ -93,15 +94,16 @@ export function parseSettings(value: unknown): GameSettings {
 		keys: parseKeys(section(raw.keys)),
 		vehicles: Object.fromEntries(
 			Object.entries(base.vehicles).map(([id, fallback]) => {
-				const assists = section(vehicles[id]);
+				const vehicle = section(vehicles[id]);
 				return [
 					id,
 					{
-						abs: flag(assists.abs, fallback.abs),
-						traction: flag(assists.traction, fallback.traction),
-						stability: oneOf(assists.stability, ["normal", "sport", "off"], fallback.stability),
-						steering: flag(assists.steering, fallback.steering),
-						counterSteer: flag(assists.counterSteer, fallback.counterSteer),
+						abs: flag(vehicle.abs, fallback.abs),
+						traction: flag(vehicle.traction, fallback.traction),
+						stability: oneOf(vehicle.stability, ["normal", "sport", "off"], fallback.stability),
+						steering: flag(vehicle.steering, fallback.steering),
+						counterSteer: flag(vehicle.counterSteer, fallback.counterSteer),
+						transmission: oneOf(vehicle.transmission, TRANSMISSION_MODES, fallback.transmission),
 					},
 				];
 			}),

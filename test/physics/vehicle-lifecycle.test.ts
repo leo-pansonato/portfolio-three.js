@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import Player from "../../src/components/Player";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
+import { gearRatio } from "../../src/vehicle/GearSelector";
+import { createVehicleSettings } from "../../src/vehicle/VehicleSettings";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { ScriptedInput } from "../support/sim";
 import { NO_SURFACE } from "../support/surface";
@@ -50,6 +52,43 @@ describe("ciclo de vida do veículo", () => {
 		// cada troca descarta o placeholder e o modelo anterior (chassi + rodas)
 		expect(disposeSpy.mock.calls.length).toBeGreaterThanOrEqual(20 * 2);
 		disposeSpy.mockRestore();
+	});
+
+	it("o semiautomático escolhido vale ao voltar para o carro, e os pedidos chegam ao câmbio", async () => {
+		const { physics, player } = await createPlayer();
+		await player.changeVehicle("mercedes_g63");
+		player.setSettings("bmw_f82", { ...createVehicleSettings(), transmission: "manual" });
+		await player.changeVehicle("bmw_f82");
+		const { powertrain, physics: body } = player.getDefinition();
+		// entre o giro de troca, em que o automático subiria, e o corte
+		const rpm = (powertrain.upshiftRpm + powertrain.revLimitRpm) / 2;
+		const speed = (rpm * Math.PI * body.wheelRadius) / (30 * gearRatio(powertrain, 1));
+		const zero = { x: 0, y: 0, z: 0 };
+		player.physics.restoreChassisState({
+			position: { x: 0, y: 50, z: 0 },
+			rotation: { ...zero, w: 1 },
+			linearVelocity: { x: speed, y: 0, z: 0 },
+			angularVelocity: zero,
+		});
+		const gearAfter = (steps: number) => {
+			for (let i = 0; i < steps; i++) physics.update(1 / 60);
+			return player.getTelemetry().gear;
+		};
+		expect(gearAfter(10)).toBe(1);
+		player.shiftGear(1);
+		expect(gearAfter(10)).toBe(2);
+		player.shiftGear(-1);
+		expect(gearAfter(3)).toBe(2);
+		expect(player.refusedShifts).toBe(1);
+
+		player.setSettings("bmw_f82", createVehicleSettings());
+		player.physics.restoreChassisState({
+			position: { x: 0, y: 50, z: 0 },
+			rotation: { ...zero, w: 1 },
+			linearVelocity: { x: speed * 2, y: 0, z: 0 },
+			angularVelocity: zero,
+		});
+		expect(gearAfter(30)).toBeGreaterThan(2);
 	});
 
 	it("um carregamento antigo que termina depois não substitui o veículo atual", async () => {

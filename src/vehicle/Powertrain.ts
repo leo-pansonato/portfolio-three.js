@@ -61,7 +61,7 @@ export default class Powertrain {
 		const config = this.config;
 		const state = this.state;
 
-		this.gears.step(request.reverse, request.throttle, forwardSpeed, dt);
+		this.gears.step(request.reverse, request.throttle, forwardSpeed, drivelineSpeed, dt);
 		const ratio = this.overallRatio(state.gear);
 		state.boostMultiplier = request.boost ? config.boostTorqueMultiplier : 1;
 		out.gearRatio = ratio;

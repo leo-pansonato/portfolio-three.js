@@ -21,7 +21,11 @@ export default function Hud({ store }: { store: HudStore }) {
 					reducedMotion={state.reducedMotion}
 					telltales={state.assists && <TelltaleArc lamps={state.lamps} assists={state.assists} />}
 				>
-					<GearIndicator gear={state.gear} previousGear={state.previousGear} />
+					<GearIndicator
+						gear={state.gear}
+						previousGear={state.previousGear}
+						refusedShifts={state.refusedShifts}
+					/>
 				</Tachometer>
 				<Speedometer store={store} unit={state.speedUnit} />
 			</div>

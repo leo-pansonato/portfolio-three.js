@@ -18,15 +18,17 @@ const OPTICAL_SHIFT: Readonly<Record<string, number>> = {
 interface GearIndicatorProps {
 	gear: number;
 	previousGear: number;
+	refusedShifts: number;
 }
 
-/** Marcha num círculo; cada troca remonta o valor e dispara a animação de entrada (CSS) */
-export default function GearIndicator({ gear, previousGear }: GearIndicatorProps) {
+/** Marcha num círculo; cada troca remonta o valor e dispara a animação de entrada (CSS), e cada recusa acende o aro */
+export default function GearIndicator({ gear, previousGear, refusedShifts }: GearIndicatorProps) {
 	const direction = gear > previousGear ? "up" : gear < previousGear ? "down" : "none";
 	const text = formatGear(gear);
 	return (
 		<div className="hud-gear" data-direction={direction} data-gear={text}>
 			<span key={`p${gear}`} className="hud-gear__pulse" />
+			{refusedShifts > 0 && <span key={`r${refusedShifts}`} className="hud-gear__refusal" />}
 			<span key={gear} className="hud-gear__value" style={{ left: `${OPTICAL_SHIFT[text] ?? 0}em` }}>
 				{text}
 			</span>

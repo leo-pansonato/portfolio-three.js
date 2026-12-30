@@ -55,6 +55,8 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 | Acelerar / frear e ré | W, ↑ / S, ↓ | RT / LT (analógico) |
 | Direção | A, ← / D, → | Analógico esquerdo |
 | Freio de mão | Espaço | A / X |
+| Subir / reduzir marcha | E / Q | B / X |
+| Câmbio automático ou semiautomático | G | — |
 | Boost | Shift | RB / R1 |
 | Trocar câmera (3ª pessoa → capô → 1ª pessoa) | C, V | Y / Triângulo |
 | Olhar em volta (clique trava o mouse) | Mouse | Analógico direito |
@@ -110,7 +112,7 @@ Os testes montam o veículo real sem navegador e comparam repouso, aceleração,
 
 Funcional: carro dirigível (teclado e gamepad), dois veículos, três câmeras, obstáculos dinâmicos, CSM, modo dev. Física em Rapier, migrada da cannon-es com comportamento equivalente medido pelos cenários de referência ([ADR-0001](docs/decisions/ADR-0001-motor-de-fisica.md)).
 
-Limitações principais (detalhes em [ARCHITECTURE.md](ARCHITECTURE.md)): o modelo de pneu é o atrito simplificado do *raycast vehicle* e não há interpolação entre passos de física, nem arrasto ou câmbio (a velocidade não tem teto).
+Limitações principais (detalhes em [ARCHITECTURE.md](ARCHITECTURE.md)): o modelo de pneu é o atrito simplificado do *raycast vehicle* e não há interpolação entre passos de física.
 
 ## Licença
 

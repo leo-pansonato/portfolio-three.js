@@ -36,7 +36,7 @@ Antes de comboio, praça ou convite: dois navegadores, uma rota, carros que se a
 
 1. O cliente aplica o comando na hora e guarda comandos e estado de cada passo, por 1 s.
 2. O relógio do cliente anda à frente do servidor por metade da ida e volta mais 2 a 3 passos de folga.
-3. O servidor usa o comando do passo certo. Se não chegou, repete o último por até 10 passos e depois solta o acelerador.
+3. O servidor usa o comando do passo certo. Se não chegou, repete o último por até 10 passos, menos as trocas de marcha, e depois solta o acelerador.
 4. Dez vezes por segundo, devolve o estado completo do carro e o último passo processado.
 5. Se for diferente do guardado, o cliente volta àquele passo, corrige e refaz os seguintes. Refazer 10 passos custa cerca de 0,4 ms.
 6. A imagem absorve a correção em até 150 ms, sem salto. Acima de 3 m, corrige de uma vez, com breve transição.

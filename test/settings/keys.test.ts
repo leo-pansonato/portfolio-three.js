@@ -25,6 +25,16 @@ describe("troca de teclas", () => {
 		expect(chosen).toEqual({ handbrake: "w", throttle: "arrowup" });
 	});
 
+	it("comando criado depois da escolha não divide a tecla que o jogador já usava", () => {
+		// quem pôs o freio de mão no E antes de existir a troca de marcha
+		const chosen: GameSettings["keys"] = { handbrake: "e" };
+		expect(usedBy(chosen, "e")).toEqual(["handbrake"]);
+		expect(resolveKeys(chosen).shiftUp).toEqual([]);
+		expect(assignKey(chosen, "shiftUp", "x")).toEqual({ handbrake: "e", shiftUp: "x" });
+		// tomar a única tecla de outro sem ter uma para devolver o deixa sem tecla, não com uma inválida
+		expect(assignKey(chosen, "shiftUp", "r")).toEqual({ handbrake: "e", shiftUp: "r" });
+	});
+
 	it("depois de muitas trocas, nenhuma tecla serve a dois comandos nem falta a algum", () => {
 		let chosen: GameSettings["keys"] = {};
 		const swaps: [BoundControl, string][] = [

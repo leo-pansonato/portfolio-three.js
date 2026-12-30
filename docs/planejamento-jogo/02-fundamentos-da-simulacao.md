@@ -65,7 +65,7 @@ flowchart TB
 
 - **Passo:** 1/60 s, fixo. Contador `tick` inteiro por mundo físico.
 - **Interpolação:** a que já existe; a imagem fica até um passo atrás.
-- **Entrada:** uma amostra por passo. Hoje o `InputFrame` vale para todos os passos do quadro; ao gravar uma tentativa, guarda-se o valor usado em cada passo.
+- **Entrada:** uma amostra por passo. Hoje o `InputFrame` vale para todos os passos do quadro; ao gravar uma tentativa, guarda-se o valor usado em cada passo. A troca de marcha não está no `InputFrame`: é um evento (`GearSelector.request`), gravado no passo em que é atendido.
 - **Regras de jogo** (pontos, tentativa, multiplicador) avançam por passo, nunca por quadro.
 - **Quadro muito longo:** o limite atual de 0,1 s continua no passeio. Em tentativa, tempo descartado invalida a comparação e a tentativa é encerrada como interrompida.
 

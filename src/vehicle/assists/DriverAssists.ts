@@ -16,7 +16,7 @@ export const NEXT_STABILITY: Readonly<Record<StabilityLevel, StabilityLevel>> = 
 	off: "normal",
 };
 
-/** Escolhas do motorista para um carro */
+/** Escolhas da eletrônica de um carro (com o câmbio, VehicleSettings) */
 export interface AssistSettings {
 	abs: boolean;
 	traction: boolean;
@@ -72,7 +72,7 @@ export default class DriverAssists {
 	constructor(
 		private readonly definition: Readonly<VehicleDefinition>,
 		/** Escolhas em vigor; trocar o objeto ou os valores vale a partir do próximo passo */
-		public settings: AssistSettings,
+		public settings: Readonly<AssistSettings>,
 	) {
 		const { physics, tire, wheels, powertrain, configs } = definition;
 		const traction = configs.tractionDisplacement;

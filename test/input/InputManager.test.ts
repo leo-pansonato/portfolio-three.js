@@ -188,6 +188,8 @@ describe("InputManager — ações discretas", () => {
 			"selectVehicle1",
 			"selectVehicle2",
 			"resetVehicle",
+			"shiftUp",
+			"shiftDown",
 		] as const) {
 			input.on(action, () => fired.push(action));
 		}
@@ -229,7 +231,11 @@ describe("InputManager — ações discretas", () => {
 		pad.buttons[8].pressed = true;
 		pad.buttons[14].pressed = true;
 		input.update();
-		expect(fired).toEqual(["cycleCamera", "resetVehicle", "selectVehicle1"]);
+		pad.buttons[1].pressed = true;
+		input.update();
+		pad.buttons[2].pressed = true;
+		input.update();
+		expect(fired).toEqual(["cycleCamera", "resetVehicle", "selectVehicle1", "shiftUp", "shiftDown"]);
 	});
 });
 

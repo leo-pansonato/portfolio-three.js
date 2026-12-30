@@ -5,10 +5,11 @@ import { InputFrame } from "../input/InputFrame";
 import LightCar from "../render/LightCar";
 import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
-import DriverAssists, { AssistSettings, createAssistSettings } from "../vehicle/assists/DriverAssists";
+import DriverAssists from "../vehicle/assists/DriverAssists";
 import VehicleControl from "../vehicle/VehicleControl";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../vehicle/VehicleState";
+import { createVehicleSettings, VehicleSettings } from "../vehicle/VehicleSettings";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 import Entity from "./Entity";
 import { SurfaceProbe } from "../world/SurfaceProbe";
@@ -25,8 +26,8 @@ export default class Player extends Entity {
 	private state!: VehicleState;
 	private control!: VehicleControl;
 	private assists!: DriverAssists;
-	/** Escolhas de assistência de cada carro, por id */
-	private readonly assistSettings = new Map<string, AssistSettings>();
+	/** Escolhas do motorista para cada carro, por id */
+	private readonly vehicleSettings = new Map<string, Readonly<VehicleSettings>>();
 	/** Ajuste fino do contraesterço automático, comum a todos os veículos */
 	counterSteer: Readonly<CounterSteerSettings> = DEFAULT_COUNTER_STEER;
 
@@ -69,7 +70,8 @@ export default class Player extends Entity {
 		this.state = createVehicleState(definition.powertrain.idleRpm);
 		this.control = new VehicleControl(definition, this.state);
 		this.physics = new VehiclePhysics(this.physicsManager, this.surface, definition);
-		this.assists = new DriverAssists(definition, this.vehicleAssistSettings());
+		this.assists = new DriverAssists(definition, this.settings);
+		this.control.powertrain.gears.mode = this.settings.transmission;
 
 		// controle por passo: InputFrame do quadro → volante e forças → controlador
 		this.physicsPreStepCallback = (dt: number) => {
@@ -150,10 +152,16 @@ export default class Player extends Entity {
 		this.assists.reset();
 	}
 
-	private vehicleAssistSettings(): AssistSettings {
-		let settings = this.assistSettings.get(this.currentVehicleId);
-		if (!settings) this.assistSettings.set(this.currentVehicleId, (settings = createAssistSettings()));
+	/** Escolhas do motorista para o veículo atual */
+	get settings(): Readonly<VehicleSettings> {
+		let settings = this.vehicleSettings.get(this.currentVehicleId);
+		if (!settings) this.vehicleSettings.set(this.currentVehicleId, (settings = createVehicleSettings()));
 		return settings;
+	}
+
+	/** Pede uma marcha acima (+1) ou abaixo (−1) */
+	shiftGear(direction: 1 | -1): void {
+		this.control.powertrain.gears.request(direction);
 	}
 
 	/** Eletrônica do veículo atual: o que está ligado e o que está agindo */
@@ -166,10 +174,17 @@ export default class Player extends Entity {
 		return this.currentVehicleId;
 	}
 
-	/** Define a eletrônica de um veículo; se for o atual, vale a partir do próximo passo */
-	setAssists(vehicleId: string, settings: Readonly<AssistSettings>): void {
-		this.assistSettings.set(vehicleId, { ...settings });
-		if (vehicleId === this.currentVehicleId) this.assists.settings = this.vehicleAssistSettings();
+	/** Trocas pedidas que o câmbio atual recusou: passariam do giro ou deixariam o motor lento demais */
+	get refusedShifts(): number {
+		return this.control.powertrain.gears.refusals;
+	}
+
+	/** Define a eletrônica e o câmbio de um veículo; se for o atual, vale a partir do próximo passo */
+	setSettings(vehicleId: string, settings: Readonly<VehicleSettings>): void {
+		this.vehicleSettings.set(vehicleId, settings);
+		if (vehicleId !== this.currentVehicleId) return;
+		this.assists.settings = settings;
+		this.control.powertrain.gears.mode = settings.transmission;
 	}
 
 	override getPosition(): THREE.Vector3 {

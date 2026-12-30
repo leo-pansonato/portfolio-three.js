@@ -11,6 +11,8 @@ export interface HudFrame {
 	engineRpm: number;
 	/** Marcha: 1…n à frente, 0 ponto morto, −1 ré */
 	gear: number;
+	/** Trocas recusadas pelo câmbio desde que o veículo entrou */
+	refusedShifts: number;
 }
 
 /** Estado discreto: cada mudança gera um objeto novo e um render do React */
@@ -28,6 +30,7 @@ export interface HudState {
 	readonly gear: number;
 	/** Marcha anterior à última troca (direção da animação) */
 	readonly previousGear: number;
+	readonly refusedShifts: number;
 }
 
 export type HudFrameListener = (frame: Readonly<HudFrame>, dt: number) => void;
@@ -37,7 +40,7 @@ export type HudFrameListener = (frame: Readonly<HudFrame>, dt: number) => void;
  * os valores contínuos chegam aos componentes por `onFrame`, sem render.
  */
 export default class HudStore {
-	readonly frame: HudFrame = { speedKmh: 0, engineRpm: 0, gear: 1 };
+	readonly frame: HudFrame = { speedKmh: 0, engineRpm: 0, gear: 1, refusedShifts: 0 };
 	private state: HudState;
 	private listeners: (() => void)[] = [];
 	private frameListeners: HudFrameListener[] = [];
@@ -53,6 +56,7 @@ export default class HudStore {
 			hint: null,
 			gear: 1,
 			previousGear: 1,
+			refusedShifts: 0,
 		};
 	}
 
@@ -102,10 +106,12 @@ export default class HudStore {
 		this.update({ ...this.state, reducedMotion });
 	}
 
-	/** Publica o `frame` do quadro: atualiza o estado discreto se a marcha mudou e chama os ouvintes de quadro */
+	/** Publica o `frame` do quadro: atualiza o estado discreto da marcha e chama os ouvintes de quadro */
 	publish(dt: number): void {
 		if (this.frame.gear !== this.state.gear)
 			this.update({ ...this.state, gear: this.frame.gear, previousGear: this.state.gear });
+		if (this.frame.refusedShifts !== this.state.refusedShifts)
+			this.update({ ...this.state, refusedShifts: this.frame.refusedShifts });
 		const listeners = this.frameListeners;
 		for (let i = 0; i < listeners.length; i++) listeners[i](this.frame, dt);
 	}

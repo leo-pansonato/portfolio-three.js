@@ -11,16 +11,19 @@ const CONTROLS: readonly { control: BoundControl; label: string; pad?: string }[
 	{ control: "brake", label: "Frear e ré", pad: "LT" },
 	{ control: "left", label: "Esquerda", pad: "Analógico" },
 	{ control: "right", label: "Direita", pad: "Analógico" },
+	{ control: "shiftUp", label: "Subir marcha", pad: "B" },
+	{ control: "shiftDown", label: "Reduzir marcha", pad: "X" },
 	{ control: "handbrake", label: "Freio de mão", pad: "A" },
 	{ control: "boost", label: "Impulso", pad: "RB" },
 	{ control: "cycleCamera", label: "Trocar câmera", pad: "Y" },
 	{ control: "resetVehicle", label: "Reposicionar o carro", pad: "Back" },
+	{ control: "toggleTransmission", label: "Câmbio" },
 	{ control: "cycleStability", label: "Estabilidade" },
 	{ control: "toggleTraction", label: "Controle de tração" },
 	{ control: "toggleAbs", label: "ABS" },
-	{ control: "toggleAudio", label: "Som" },
 	{ control: "selectVehicle1", label: "BMW M4", pad: "Direcional ←" },
 	{ control: "selectVehicle2", label: "Mercedes G63", pad: "Direcional →" },
+	{ control: "toggleAudio", label: "Som" },
 ];
 
 export default function ControlsTab({ settings, state }: TabProps) {

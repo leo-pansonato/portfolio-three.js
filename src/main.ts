@@ -18,7 +18,9 @@ import { PhysicsWorld } from "./physics/PhysicsWorld";
 import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
 import type MenuStore from "./ui/menu/MenuStore";
+import { TRANSMISSION_NAMES } from "./ui/format";
 import { describeAssists } from "./ui/telltales";
+import { TRANSMISSION_MODES } from "./vehicle/GearSelector";
 import { AssistSettings, NEXT_STABILITY } from "./vehicle/assists/DriverAssists";
 import AdaptiveResolution from "./render/AdaptiveResolution";
 import LoadProgress from "./loaders/LoadProgress";
@@ -317,8 +319,8 @@ class Game {
 			if (before && quality !== before.graphics.quality) void this.changeQuality(quality);
 		}
 		if (now.keys !== before?.keys) this.inputManager.setKeys(resolveKeys(now.keys));
-		for (const [id, assists] of Object.entries(now.vehicles)) {
-			if (assists !== before?.vehicles[id]) this.player.setAssists(id, assists);
+		for (const [id, vehicle] of Object.entries(now.vehicles)) {
+			if (vehicle !== before?.vehicles[id]) this.player.setSettings(id, vehicle);
 		}
 		this.needsRedraw = true;
 	}
@@ -402,9 +404,16 @@ class Game {
 
 	/** Muda uma assistência do carro atual e mostra a escolha */
 	private changeAssists(change: (now: Readonly<AssistSettings>) => Partial<AssistSettings>): void {
-		const next = change(this.player.getAssists().settings);
-		this.settings.setAssists(this.player.vehicleId, next);
+		const next = change(this.player.settings);
+		this.settings.setVehicle(this.player.vehicleId, next);
 		this.ui.notify(describeAssists(this.player.getDefinition().assists, next));
+	}
+
+	private toggleTransmission(): void {
+		const now = TRANSMISSION_MODES.indexOf(this.player.settings.transmission);
+		const transmission = TRANSMISSION_MODES[(now + 1) % TRANSMISSION_MODES.length];
+		this.settings.setVehicle(this.player.vehicleId, { transmission });
+		this.ui.notify(`Câmbio ${TRANSMISSION_NAMES[transmission].toLowerCase()}`);
 	}
 
 	/** Ações discretas do input tratadas por quem é dono de cada uma */
@@ -422,6 +431,9 @@ class Game {
 		input.on("selectVehicle1", () => this.selectVehicle("bmw_f82"));
 		input.on("selectVehicle2", () => this.selectVehicle("mercedes_g63"));
 		input.on("resetVehicle", () => this.player.resetCar());
+		input.on("shiftUp", () => this.player.shiftGear(1));
+		input.on("shiftDown", () => this.player.shiftGear(-1));
+		input.on("toggleTransmission", () => this.toggleTransmission());
 		input.on("toggleAudio", () => settings.set("audio", { muted: !settings.getState().audio.muted }));
 		input.on("cycleStability", () => this.changeAssists((now) => ({ stability: NEXT_STABILITY[now.stability] })));
 		input.on("toggleTraction", () => this.changeAssists((now) => ({ traction: !now.traction })));

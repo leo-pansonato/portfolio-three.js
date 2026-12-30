@@ -18,13 +18,18 @@ describe("SettingsStore", () => {
 	it("o que foi escolhido volta na próxima visita, separado por carro", () => {
 		const storage = memory();
 		const first = new SettingsStore(storage);
-		first.setAssists("bmw_f82", { stability: "off", abs: false });
+		first.setVehicle("bmw_f82", { stability: "off", abs: false, transmission: "manual" });
 		first.set("audio", { engine: 0.4 });
 		first.set("keys", { handbrake: "x" });
 		first.set("counterSteer", { speed: 1.5 });
 
 		const next = new SettingsStore(storage).getState();
-		expect(next.vehicles.bmw_f82).toEqual({ ...DEFAULT_SETTINGS.vehicles.bmw_f82, abs: false, stability: "off" });
+		expect(next.vehicles.bmw_f82).toEqual({
+			...DEFAULT_SETTINGS.vehicles.bmw_f82,
+			abs: false,
+			stability: "off",
+			transmission: "manual",
+		});
 		expect(next.counterSteer).toEqual({ ...DEFAULT_SETTINGS.counterSteer, speed: 1.5 });
 		expect(next.vehicles.mercedes_g63).toEqual(DEFAULT_SETTINGS.vehicles.mercedes_g63);
 		expect(next.audio).toEqual({ ...DEFAULT_SETTINGS.audio, engine: 0.4 });
@@ -39,7 +44,7 @@ describe("SettingsStore", () => {
 				camera: 3,
 				counterSteer: { strength: 3, speed: 0.5, authority: "x" },
 				keys: { throttle: "i", brake: "i", left: 4, inventado: "z" },
-				vehicles: { bmw_f82: { stability: "turbo", abs: false }, fusca: { abs: false } },
+				vehicles: { bmw_f82: { stability: "turbo", abs: false, transmission: 3 }, fusca: { abs: false } },
 			}),
 		);
 		const state = getState();
@@ -48,7 +53,7 @@ describe("SettingsStore", () => {
 		expect(state.camera).toEqual(DEFAULT_SETTINGS.camera);
 		expect(state.counterSteer).toEqual({ ...DEFAULT_SETTINGS.counterSteer, speed: 0.5 });
 		expect(state.keys).toEqual({ throttle: "i" });
-		expect(state.vehicles.bmw_f82).toMatchObject({ stability: "normal", abs: false });
+		expect(state.vehicles.bmw_f82).toMatchObject({ stability: "normal", abs: false, transmission: "automatic" });
 		expect(Object.keys(state.vehicles)).not.toContain("fusca");
 	});
 
@@ -77,7 +82,7 @@ describe("SettingsStore", () => {
 		const listener = vi.fn();
 		store.subscribe(listener);
 		store.set("audio", { master: 1 });
-		store.setAssists("bmw_f82", { abs: true });
+		store.setVehicle("bmw_f82", { abs: true });
 		expect(listener).not.toHaveBeenCalled();
 		store.set("audio", { master: 0.3 });
 		expect(listener).toHaveBeenCalledOnce();
