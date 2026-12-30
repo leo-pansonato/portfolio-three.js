@@ -6,7 +6,7 @@ const BLOCK = 128;
 const PARAM_TIME = 0.03;
 
 /** Nível de cada som na saída, no máximo do parâmetro */
-const LEVEL = { squeal: 0.17, scrub: 0.9, wind: 0.8, road: 1.1, impact: 0.5 };
+const LEVEL = { squeal: 0.17, scrub: 0.75, wind: 0.8, road: 1.1, impact: 0.5 };
 
 /** Frequência do canto de cada pneu com carga estática (Hz): próximas e diferentes, como um conjunto real */
 const SQUEAL_HZ = [
@@ -16,6 +16,8 @@ const SQUEAL_HZ = [
 /** Quanto o canto desce com o deslize (fração) e a velocidade em que isso acontece por inteiro (m/s) */
 const SQUEAL_DROP = 0.25;
 const SQUEAL_DROP_SPEED = 18;
+/** Centro do raspar da borracha (Hz): sobe um pouco com o deslize (Hz por m/s) e para no teto, para não virar chiado */
+const SCRUB_HZ = { base: 380, perSpeed: 14, max: 700 };
 
 /**
  * Modos da carroceria numa batida: frequência (Hz), decaimento (s), nível e quanto o nível depende da força.
@@ -38,8 +40,11 @@ const IMPACT_VOICES = 3;
 function stickSlipWave(phase: number): number {
 	return Math.tanh(2.4 * Math.sin(2 * Math.PI * phase) + 0.7);
 }
-/** Média da onda, descontada para não haver corrente contínua */
-const WAVE_MEAN = Array.from({ length: 256 }, (_, i) => stickSlipWave(i / 256) / 256).reduce((a, b) => a + b, 0);
+/** A onda em tabela, sem a média (corrente contínua): por amostra e por pneu, calculá-la pesa na thread de áudio */
+const WAVE_SIZE = 2048;
+const WAVE = Float32Array.from({ length: WAVE_SIZE }, (_, i) => stickSlipWave(i / WAVE_SIZE));
+const WAVE_MEAN = WAVE.reduce((sum, x) => sum + x, 0) / WAVE_SIZE;
+for (let i = 0; i < WAVE_SIZE; i++) WAVE[i] -= WAVE_MEAN;
 
 interface Squeal {
 	phase: number;
@@ -71,6 +76,8 @@ class StateFilter {
 class AxleVoice {
 	readonly squeals: Squeal[] = [];
 	readonly scrub = new StateFilter(1.1);
+	/** Tira o resto de agudo que a passa-faixa deixa no raspar */
+	readonly rubber = new StateFilter(1.2);
 	squealGain = 0;
 	scrubGain = 0;
 
@@ -207,7 +214,9 @@ export default class SurfaceSynth {
 		const driftStep = 1 - Math.exp((-2 * Math.PI * 5) / sampleRate);
 		const jitterStep = 1 - Math.exp((-2 * Math.PI * 70) / sampleRate);
 		const flutterStep = 1 - Math.exp((-2 * Math.PI * 28) / sampleRate);
-		axle.scrub.tune(420 + 45 * slide, sampleRate);
+		const scrubHz = Math.min(SCRUB_HZ.max, SCRUB_HZ.base + SCRUB_HZ.perSpeed * slide);
+		axle.scrub.tune(scrubHz, sampleRate);
+		axle.rubber.tune(1.5 * scrubHz, sampleRate);
 		for (let i = 0; i < count; i++) {
 			const t = (i + 1) / count;
 			let tone = 0;
@@ -218,12 +227,13 @@ export default class SurfaceSynth {
 				squeal.flutter += (this.noise() - squeal.flutter) * flutterStep;
 				const frequency = SQUEAL_HZ[index][s] * pitch * (1 + 3 * squeal.drift + 0.35 * squeal.jitter);
 				squeal.phase = (squeal.phase + frequency / sampleRate) % 1;
-				tone += (stickSlipWave(squeal.phase) - WAVE_MEAN) * Math.max(0, 1 + 14 * squeal.flutter);
+				tone += WAVE[(squeal.phase * WAVE_SIZE) & (WAVE_SIZE - 1)] * Math.max(0, 1 + 14 * squeal.flutter);
 			}
 			axle.scrub.step(this.noise());
+			axle.rubber.step(axle.scrub.band);
 			out[start + i] +=
 				tone * (axle.squealGain + (squealTo - axle.squealGain) * t) +
-				axle.scrub.band * (axle.scrubGain + (scrubTo - axle.scrubGain) * t);
+				axle.rubber.low * (axle.scrubGain + (scrubTo - axle.scrubGain) * t);
 		}
 		axle.squealGain = squealTo;
 		axle.scrubGain = scrubTo;
