@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { applyLightHalo, LightHalo } from "./lightHalo";
 import { applyVertexOcclusion } from "./vertexOcclusion";
 
 /** Textura de 1×1 que não altera nada; compartilhada por todos os materiais e nunca liberada */
@@ -16,10 +17,22 @@ export function isNeutralTexture(resource: unknown): boolean {
 	return resource === WHITE || resource === FLAT_NORMAL;
 }
 
-/** Cópia de um material de veículo: `clone` não leva o gancho do shader */
-export function cloneVehicleMaterial<T extends THREE.MeshStandardMaterial>(source: T): T {
+/** O mesmo código para todo material opaco de veículo; o halo é um valor de cada um */
+function vehicleShader(halo?: LightHalo): THREE.Material["onBeforeCompile"] {
+	return (shader, renderer) => {
+		applyVertexOcclusion(shader, renderer);
+		applyLightHalo(shader, halo);
+	};
+}
+
+/**
+ * Cópia de um material de veículo: `clone` não leva o gancho do shader.
+ * @param halo brilho que o bloom espalha em volta do material, se for uma luz (mesmo shader; muda só o valor)
+ */
+export function cloneVehicleMaterial<T extends THREE.MeshStandardMaterial>(source: T, halo?: LightHalo): T {
 	const copy = source.clone();
 	unifyShaderVariant(copy);
+	if (halo && !copy.transparent) copy.onBeforeCompile = vehicleShader(halo);
 	return copy;
 }
 
@@ -41,7 +54,7 @@ export function unifyShaderVariant(material: THREE.Material): void {
 	material.forceSinglePass = true;
 	// vidro fica de fora: a oclusão apagaria o reflexo dele
 	if (!material.transparent) {
-		material.onBeforeCompile = applyVertexOcclusion;
+		material.onBeforeCompile = vehicleShader();
 		material.customProgramCacheKey = () => "vehicle";
 	}
 	material.needsUpdate = true;

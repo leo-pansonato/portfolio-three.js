@@ -7,6 +7,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { compileMaterials, Priority } from "./gpuWarmup";
+import { acceptLightHalos } from "./lightHalo";
 
 export type PostQuality = "baixa" | "media" | "alta";
 
@@ -45,7 +46,7 @@ export function readPostSettings(search: string): PostSettings {
 }
 
 /**
- * Cadeia de pós-processamento WebGL2: cena em alvo HDR linear → bloom → OutputPass
+ * Cadeia de pós-processamento WebGL2: cena em alvo HDR linear → bloom (brilho alto e luzes de `lightHalo`) → OutputPass
  * (tone mapping e espaço de cor do renderer, aplicados só aqui), com MSAA 4× no alvo da cena
  * (como o canvas antes do pós) e SMAA/FXAA opcionais.
  * Acompanha o tamanho do renderer a cada quadro; dono dos alvos e materiais dos passes.
@@ -76,7 +77,9 @@ export default class PostProcessing {
 
 		this.addPass(new RenderPass(scene, camera));
 		if (preset.bloom) {
-			this.addPass(new UnrealBloomPass(this.size, BLOOM.strength, BLOOM.radius, BLOOM.threshold));
+			const bloom = new UnrealBloomPass(this.size, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+			acceptLightHalos(bloom);
+			this.addPass(bloom);
 		}
 		this.addPass(new OutputPass());
 		if (preset.antialias === "smaa") this.addPass(new SMAAPass());

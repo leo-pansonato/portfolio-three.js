@@ -35,11 +35,9 @@ export interface InspectionSubject {
 
 /** Escurecimento de cada lado do corte entre tomadas e volta à câmera do jogo (s) */
 const CUT_TIME = 0.35;
-/** Preto mantido na troca pedida por `cut` (s) */
-const BLACK_TIME = 0.08;
-/** A troca só acontece com a tomada já vista por este tempo e com este tempo ainda pela frente (s) */
-const MIN_TIME_BEFORE_CUT = 1.4;
-const MIN_TIME_AFTER_CUT = 2.5;
+/** O carro só é revelado com a tomada já vista por este tempo e com este tempo ainda pela frente (s) */
+const MIN_TIME_BEFORE_REVEAL = 1;
+const MIN_TIME_AFTER_REVEAL = 2.6;
 const EXIT_TIME = 1.1;
 /** Raio em que a câmera não encosta no carro ao contorná-lo (m) */
 const ORBIT_CLEARANCE = 3.2;
@@ -118,10 +116,8 @@ export default class InspectionCamera {
 	private index = 0;
 	private time = 0;
 	private exitTime: number | null = null;
-	/** Andamento do escurecimento pedido por `cut` (s); null = nenhum */
-	private dip: number | null = null;
-	/** Quem espera o corte pedido por `cut`: recebe se a imagem chegou ao preto */
-	private onCut: ((black: boolean) => void) | null = null;
+	/** Quem espera `revealTime`: recebe se a hora chegou */
+	private onRevealTime: ((arrived: boolean) => void) | null = null;
 	private readonly position = new THREE.Vector3();
 	private readonly rotation = new THREE.Quaternion();
 	private readonly target = new THREE.Quaternion();
@@ -148,24 +144,23 @@ export default class InspectionCamera {
 	}
 
 	/**
-	 * Escurece assim que a tomada tiver sido vista, sem interromper o movimento dela; perto do fim, aproveita o corte
-	 * para a próxima. Resolve `true` com a imagem preta, a hora de trocar o que está em cena sem ninguém ver, ou
-	 * `false` se o passeio acabou antes.
+	 * Resolve `true` quando a tomada em cena já foi vista e ainda dura o bastante para uma revelação caber nela (perto
+	 * do fim, espera a próxima), ou `false` se o passeio acabou antes.
 	 */
-	cut(): Promise<boolean> {
+	revealTime(): Promise<boolean> {
 		if (this.leaving) return Promise.resolve(false);
-		return new Promise((resolve) => (this.onCut = resolve));
+		return new Promise((resolve) => (this.onRevealTime = resolve));
 	}
 
 	/** Devolve a imagem à câmera do jogo */
 	leave(): void {
 		this.exitTime ??= 0;
-		this.finishCut(false);
+		this.finishRevealWait(false);
 	}
 
-	private finishCut(black: boolean): void {
-		this.onCut?.(black);
-		this.onCut = null;
+	private finishRevealWait(arrived: boolean): void {
+		this.onRevealTime?.(arrived);
+		this.onRevealTime = null;
 	}
 
 	/**
@@ -205,26 +200,11 @@ export default class InspectionCamera {
 			do this.index = (this.index + 1) % this.shots.length;
 			while (this.shots[this.index].needsModel && !complete);
 			this.time = 0;
-			this.dip = null;
-			this.finishCut(true);
 			this.onShot(this.shots[this.index].name);
 		}
 		const remaining = this.shots[this.index].duration - this.time;
-		if (this.dip !== null) this.advanceDip(this.dip, deltaTime);
-		else if (this.onCut && this.time >= MIN_TIME_BEFORE_CUT && remaining >= MIN_TIME_AFTER_CUT) this.dip = 0;
-		const fromBlack =
-			this.dip === null ? CUT_TIME : Math.abs(this.dip - CUT_TIME - BLACK_TIME / 2) - BLACK_TIME / 2;
-		this.fade = THREE.MathUtils.smoothstep(Math.min(this.time, remaining, fromBlack), 0, CUT_TIME);
-	}
-
-	private advanceDip(before: number, deltaTime: number): void {
-		const now = before + deltaTime;
-		if (before < CUT_TIME && now >= CUT_TIME) {
-			this.dip = CUT_TIME;
-			this.finishCut(true);
-		} else {
-			this.dip = now < 2 * CUT_TIME + BLACK_TIME ? now : null;
-		}
+		if (this.time >= MIN_TIME_BEFORE_REVEAL && remaining >= MIN_TIME_AFTER_REVEAL) this.finishRevealWait(true);
+		this.fade = THREE.MathUtils.smoothstep(Math.min(this.time, remaining), 0, CUT_TIME);
 	}
 
 	private pose(vehicle: VehiclePose): void {

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GaugeScale, VehicleGaugesConfig } from "../data/vehicles/types";
+import { LightHalo } from "./lightHalo";
 import { cloneVehicleMaterial } from "./shaderVariants";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 
@@ -12,13 +13,16 @@ const NEEDLE_TIME = 0.05;
 /** Intensidade emissiva das lanternas na escala de luz da cena */
 const LIGHTS = {
 	tail: 0.12,
-	brake: 2.6,
+	brake: 1.3,
 	/** Em close, a intensidade de frenagem estoura o vermelho */
-	brakeCloseUp: 0.7,
-	brakeCenter: 2.6,
+	brakeCloseUp: 0.42,
+	brakeCenter: 1.3,
 	reverse: 3,
 	daytime: 2,
 };
+
+/** Halo da luz de freio acesa: dirigindo e no close da abertura, em que ela ocupa mais da tela */
+const HALO = { brake: 12, brakeCloseUp: 5 };
 
 interface MovingPart {
 	node: THREE.Object3D;
@@ -37,8 +41,10 @@ export default class VehicleDetails {
 	private readonly brakeCenter: THREE.MeshStandardMaterial | null;
 	private readonly reverse: THREE.MeshStandardMaterial | null;
 	private readonly daytime: THREE.MeshStandardMaterial | null;
-	/** Acende as luzes de freio mesmo com o pedal solto (abertura) */
-	showBrakeLights = false;
+	/** Luzes de freio acesas para o close da abertura, com o pedal solto (0–1) */
+	brakeLightShow = 0;
+	private readonly tailHalo: LightHalo = { value: 0 };
+	private readonly brakeCenterHalo: LightHalo = { value: 0 };
 	/** Tempo desde a partida (s); null = apagado */
 	private ignitionTime: number | null = null;
 	private speedKmh = 0;
@@ -52,8 +58,8 @@ export default class VehicleDetails {
 		this.steering = findPart(model, "part_steering");
 		this.speedometer = findPart(model, "part_needle_speedo");
 		this.tachometer = findPart(model, "part_needle_tacho");
-		this.tail = ownLight(model, "brake_light", 0xff0010);
-		this.brakeCenter = ownLight(model, "brake_light_center", 0xff0010);
+		this.tail = ownLight(model, "brake_light", 0xff0010, this.tailHalo);
+		this.brakeCenter = ownLight(model, "brake_light_center", 0xff0010, this.brakeCenterHalo);
 		this.reverse = ownLight(model, "reverse_light", 0xfff2e0);
 		this.daytime = ownLight(model, "daytime_light", 0xffffff);
 	}
@@ -74,7 +80,9 @@ export default class VehicleDetails {
 		this.turn(this.tachometer, -needleAngle(this.gauges.tachometer, this.rpm));
 
 		const braking = telemetry.brake > 0;
-		const tail = this.showBrakeLights ? LIGHTS.brakeCloseUp : LIGHTS.tail;
+		const tail = THREE.MathUtils.lerp(LIGHTS.tail, LIGHTS.brakeCloseUp, this.brakeLightShow);
+		this.tailHalo.value = braking ? HALO.brake : HALO.brakeCloseUp * this.brakeLightShow;
+		this.brakeCenterHalo.value = braking ? HALO.brake : 0;
 		if (this.tail) this.tail.emissiveIntensity = braking ? LIGHTS.brake : tail;
 		if (this.brakeCenter) this.brakeCenter.emissiveIntensity = braking ? LIGHTS.brakeCenter : 0;
 		if (this.ignitionTime !== null) this.ignitionTime += deltaTime;
@@ -111,14 +119,19 @@ function findPart(model: THREE.Object3D, name: string): MovingPart | null {
 }
 
 /** Troca o material `name` por uma cópia emissiva própria desta instância do modelo */
-function ownLight(model: THREE.Object3D, name: string, color: number): THREE.MeshStandardMaterial | null {
+function ownLight(
+	model: THREE.Object3D,
+	name: string,
+	color: number,
+	halo?: LightHalo,
+): THREE.MeshStandardMaterial | null {
 	let own: THREE.MeshStandardMaterial | null = null;
 	model.traverse((object) => {
 		if (!(object instanceof THREE.Mesh)) return;
 		const material = object.material as THREE.Material;
 		if (material.name !== name || !(material instanceof THREE.MeshStandardMaterial)) return;
 		if (!own) {
-			own = cloneVehicleMaterial(material);
+			own = cloneVehicleMaterial(material, halo);
 			// lente escura: a cor vem da luz, não do reflexo difuso
 			own.color.multiplyScalar(0.35);
 			own.emissive.set(color);

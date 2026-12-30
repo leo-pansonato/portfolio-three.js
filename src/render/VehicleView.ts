@@ -39,14 +39,36 @@ interface WheelPose {
 /** Varredura que troca o carro de luz pelo modelo: duração (s) e folga além dos para-choques (m) */
 const SCAN_DURATION = 1.1;
 const SCAN_MARGIN = 0.35;
+/** Duração da varredura vista de perto (s) */
+const CLOSE_UP_SCAN_DURATION = 3.2;
 
 export interface Pose {
 	readonly position: Readonly<THREE.Vector3>;
 	readonly quaternion: Readonly<THREE.Quaternion>;
 }
 
-/** O modelo completo toma o lugar do carro de luz por uma varredura ou, num corte de câmera, de uma vez */
-export type ModelEntrance = "varredura" | "direta";
+/**
+ * O modelo completo toma o lugar do carro de luz por uma varredura ou de uma vez. A varredura de close é mais lenta e
+ * parte da ponta do carro que a câmera mostra.
+ */
+export type ModelEntrance = "varredura" | "close-dianteiro" | "close-traseiro" | "direta";
+
+function isCloseUp(entrance: ModelEntrance): boolean {
+	return entrance === "close-dianteiro" || entrance === "close-traseiro";
+}
+
+/**
+ * Distância do centro do carro ao plano da varredura, `time` s depois do começo (m), medida a partir da ponta de onde
+ * ela sai; null quando acabou.
+ * @param reach distância do centro ao começo e ao fim (m)
+ */
+export function scanDistance(entrance: ModelEntrance, time: number, reach: number): number | null {
+	const closeUp = isCloseUp(entrance);
+	const progress = time / (closeUp ? CLOSE_UP_SCAN_DURATION : SCAN_DURATION);
+	if (progress >= 1) return null;
+	// de perto, atravessa devagar o detalhe em cena e acelera depois dele
+	return reach * (1 - 2 * (closeUp ? progress * progress : THREE.MathUtils.smoothstep(progress, 0, 1)));
+}
 
 /** Deixa os modelos prontos para desenhar; o veículo só troca de aparência quando isto termina */
 export interface ModelPreparation {
@@ -80,6 +102,7 @@ export default class VehicleView {
 	private light: LightCarModels | null = null;
 	/** Tempo de varredura (s); null fora dela */
 	private scanTime: number | null = null;
+	private entrance: ModelEntrance = "varredura";
 	/** Chamado quando o modelo completo termina de aparecer */
 	onReveal: (() => void) | null = null;
 	/** Troca o carro de luz pelo modelo sem varredura */
@@ -172,8 +195,8 @@ export default class VehicleView {
 			this.scene.add(this.mesh, ...this.wheelMeshes);
 			this.details = details;
 			this.brakes = brakes;
-			if (this.light && entrance !== "direta" && !this.reducedMotion) this.scanTime = 0;
-			else this.finishReveal();
+			if (entrance === "direta") this.finishReveal();
+			else this.revealModel(entrance);
 		} catch (error) {
 			console.error(`Erro ao carregar veículo ${definition.body.modelPath}:`, error);
 		}
@@ -202,15 +225,16 @@ export default class VehicleView {
 	}
 
 	/** Varredura que devolve o modelo completo depois de `turnToLight` */
-	revealModel(): void {
-		if (!this.light || !this.details) return;
-		if (this.reducedMotion) this.finishReveal();
+	revealModel(entrance: ModelEntrance = "varredura"): void {
+		if (!this.details) return;
+		this.entrance = entrance;
+		if (!this.light || this.reducedMotion) this.finishReveal();
 		else this.scanTime = 0;
 	}
 
-	/** Luzes de freio acesas mesmo com o pedal solto, só no visual */
-	set showBrakeLights(on: boolean) {
-		if (this.details) this.details.showBrakeLights = on;
+	/** Luzes de freio com o pedal solto (0–1), só no visual */
+	set brakeLightShow(level: number) {
+		if (this.details) this.details.brakeLightShow = level;
 	}
 
 	private hideLight(): void {
@@ -231,17 +255,18 @@ export default class VehicleView {
 	private updateScan(deltaTime: number): void {
 		if (this.scanTime === null) return;
 		this.scanTime += deltaTime;
-		const progress = this.scanTime / SCAN_DURATION;
-		if (progress >= 1) {
+		const reach = this.definition.physics.size.x / 2 + SCAN_MARGIN;
+		const distance = scanDistance(this.entrance, this.scanTime, reach);
+		if (distance === null) {
 			this.finishReveal();
 			return;
 		}
-		const reach = this.definition.physics.size.x / 2 + SCAN_MARGIN;
-		const front = reach * (1 - 2 * THREE.MathUtils.smoothstep(progress, 0, 1));
+		const side = this.entrance === "close-traseiro" ? -1 : 1;
 		this.lightCar!.setScan(
-			front,
-			this.tempVector3.set(1, 0, 0).applyQuaternion(this.renderQuaternion),
+			distance,
+			this.tempVector3.set(side, 0, 0).applyQuaternion(this.renderQuaternion),
 			this.renderPosition,
+			isCloseUp(this.entrance),
 		);
 	}
 

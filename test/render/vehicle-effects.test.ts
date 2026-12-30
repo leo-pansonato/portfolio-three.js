@@ -14,7 +14,7 @@ describe("VehicleDetails", () => {
 		const { lamps, shared } = setup();
 		unifyShaderVariant(shared);
 		const own = cloneVehicleMaterial(shared);
-		expect(own.onBeforeCompile).toBe(shared.onBeforeCompile);
+		expect(own.onBeforeCompile).not.toBe(THREE.Material.prototype.onBeforeCompile);
 		expect(own.customProgramCacheKey()).toBe(shared.customProgramCacheKey());
 		expect(own.map).toBe(shared.map);
 		expect((lamps[0].material as THREE.Material).customProgramCacheKey()).toBe(own.customProgramCacheKey());
