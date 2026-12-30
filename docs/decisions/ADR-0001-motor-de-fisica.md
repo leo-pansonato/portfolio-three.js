@@ -8,7 +8,7 @@
 
 O repositório tem duas alternativas:
 
-| | `master` (HEAD `390b921`) | `refact/rapier3d` (`4d2422a`) |
+| | `master` (HEAD `390b921`) | `refact/rapier3d` (`4d2422a`; branch apagada em 2026-12-30) |
 |---|---|---|
 | Motor | cannon-es 0.20.0 + cannon-es-debugger | @dimforge/rapier3d-compat 0.19.3 (WASM) |
 | Veículo | `CANNON.RaycastVehicle` | `RAPIER.DynamicRayCastVehicleController` |
