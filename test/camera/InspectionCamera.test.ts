@@ -75,10 +75,10 @@ describe("InspectionCamera", () => {
 		}
 		expect(black).toBe(true);
 		expect(inspection.fade).toBe(0);
-		expect(waited / 30).toBeGreaterThan(1.5);
+		expect(waited / 30).toBeGreaterThan(1);
 		run(1, true);
 		expect(inspection.fade).toBe(1);
-		run(2.4, true);
+		run(shots[0].duration - 0.5 - waited / 30 - 1 - 0.2, true);
 		expect(seen).toEqual([shots[0].name]);
 	});
 

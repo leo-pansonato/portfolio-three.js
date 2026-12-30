@@ -5,9 +5,9 @@ import DawnTransition from "../render/DawnTransition";
 import { ModelEntrance } from "../render/VehicleView";
 
 /** Tempo para os discos de freio esquentarem na tomada da roda (s) */
-const BRAKE_WARM_TIME = 3;
+const BRAKE_WARM_TIME = 2;
 /** Na tomada da lanterna, a luz de freio acende depois deste tempo (s) */
-const BRAKE_LIGHT_DELAY = 1.4;
+const BRAKE_LIGHT_DELAY = 1.2;
 /** Comando a partir do qual o jogador assumiu o volante (0–1) */
 const TAKEOVER_INPUT = 0.05;
 
