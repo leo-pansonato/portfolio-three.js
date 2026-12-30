@@ -1,6 +1,7 @@
 import { VehicleAssistsConfig } from "../data/vehicles/types";
 import { HudVehicleSpec } from "./gauge";
 import { LAMPS_IDLE, LampStates } from "./telltales";
+import type { SpeedUnit } from "../settings/settings";
 
 /** Snapshot por quadro escrito pelo jogo e só lido pela UI (reaproveitado, sem alocação) */
 export interface HudFrame {
@@ -16,6 +17,7 @@ export interface HudFrame {
 export interface HudState {
 	readonly visible: boolean;
 	readonly reducedMotion: boolean;
+	readonly speedUnit: SpeedUnit;
 	readonly spec: HudVehicleSpec | null;
 	/** Nomes da eletrônica no carro real; null = sem luzes de assistência */
 	readonly assists: Readonly<VehicleAssistsConfig> | null;
@@ -44,6 +46,7 @@ export default class HudStore {
 		this.state = {
 			visible: true,
 			reducedMotion,
+			speedUnit: "kmh",
 			spec: null,
 			assists: null,
 			lamps: LAMPS_IDLE,
@@ -77,6 +80,11 @@ export default class HudStore {
 	setVisible(visible: boolean): void {
 		if (this.state.visible === visible) return;
 		this.update({ ...this.state, visible });
+	}
+
+	setSpeedUnit(speedUnit: SpeedUnit): void {
+		if (this.state.speedUnit === speedUnit) return;
+		this.update({ ...this.state, speedUnit });
 	}
 
 	setLamps(lamps: LampStates): void {

@@ -7,6 +7,9 @@ import { createHudVehicleSpec } from "../ui/gauge";
 import Telltales, { TelltaleInput } from "../ui/telltales";
 import { createAssistSettings } from "../vehicle/assists/DriverAssists";
 import { MountedHud, mountHud } from "../ui/mountHud";
+import type SettingsStore from "../settings/SettingsStore";
+import type { SpeedUnit } from "../settings/settings";
+import { MenuActions, MountedMenu, mountMenu } from "../ui/menu/mountMenu";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 import { REVERSE_GEAR } from "../vehicle/VehicleState";
 import { devMode } from "./DevModeManager";
@@ -49,6 +52,7 @@ export default class UIManager extends GameComponent {
 	private replayStatus: HTMLElement | null;
 	private lastReplay: Replay | null = null;
 	private raceHud: MountedHud | null = null;
+	private menu: MountedMenu | null = null;
 	/** Tempo da varredura do ponteiro na partida (s) */
 	private gaugeSweep = GAUGE_SWEEP_TIME;
 	private hudVehicle: Readonly<VehicleDefinition> | null = null;
@@ -63,11 +67,9 @@ export default class UIManager extends GameComponent {
 	private hint: string | null = null;
 	private noticeTime = 0;
 	private notice = "";
-	private paused = false;
 
 	public ui: {
 		overlays: { dev: HTMLElement | null };
-		controls: { keys: HTMLElement | null; mouse: HTMLElement | null; scroll: HTMLElement | null };
 	};
 
 	constructor() {
@@ -87,11 +89,6 @@ export default class UIManager extends GameComponent {
 		this.ui = {
 			overlays: {
 				dev: this.devOverlay,
-			},
-			controls: {
-				keys: document.getElementById("ctrlKeys"),
-				mouse: document.getElementById("ctrlMouse"),
-				scroll: document.getElementById("ctrlScroll"),
 			},
 		};
 
@@ -207,14 +204,25 @@ export default class UIManager extends GameComponent {
 		this.showHint();
 	}
 
-	setPaused(paused: boolean): void {
-		this.paused = paused;
-		this.showHint();
+	private showHint(): void {
+		this.raceHud?.store.setHint(this.noticeTime > 0 ? this.notice : this.hint);
 	}
 
-	private showHint(): void {
-		const hint = this.noticeTime > 0 ? this.notice : this.hint;
-		this.raceHud?.store.setHint(this.paused ? "Pausado. Esc para continuar" : hint);
+	/** Monta o menu de pausa (React) no elemento `#menu`, fechado */
+	mountMenu(settings: SettingsStore, actions: MenuActions, vehicleId: string): MountedMenu | null {
+		const container = document.getElementById("menu");
+		if (container) this.menu = mountMenu(container, settings, actions, vehicleId);
+		return this.menu;
+	}
+
+	/** Abre ou fecha o menu de pausa, no lugar do HUD */
+	setPaused(paused: boolean): void {
+		this.menu?.store.set({ open: paused });
+		this.raceHud?.store.setVisible(!paused);
+	}
+
+	setSpeedUnit(unit: SpeedUnit): void {
+		this.raceHud?.store.setSpeedUnit(unit);
 	}
 
 	/** Aviso passageiro no lugar da dica */

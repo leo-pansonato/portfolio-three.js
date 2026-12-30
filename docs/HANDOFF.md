@@ -6,6 +6,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 
 - **Assistências** (`vehicle/assists/`, ARCHITECTURE §3.3), ligadas por padrão e separadas por carro. Teclas provisórias: T (estabilidade), Y (tração), B (ABS). Salvas por carro no `SettingsStore`.
 - **Pausa e configurações salvas** (ARCHITECTURE §3): entrega 4 do [plano](planos/2026-12-30-assistencias-pausa-e-menus.md). A câmera salva só entra quando o carro completo aparece, para não abrir dentro do carro de luz.
+- **Menus** (entrega 5): as teclas provisórias T, Y e B continuam, agora trocáveis na aba Controles. Fonte Archivo pelo Google Fonts, como a do conta-giros; servir as duas pelo próprio jogo está em aberto.
 
 | | M4 com | M4 sem | G63 com | G63 sem |
 | --- | --- | --- | --- | --- |
@@ -72,7 +73,7 @@ Integrado por PR (1 a 7), uma branch por escopo. Detalhes em ARCHITECTURE §3.5 
 
 - P2-5 câmeras concluído (perseguição rígida, fica para fora da curva pela guinada; analógico direito). Sensação ainda em ajuste com o usuário: `turnLeadTime`/`maxTurnLead`/`headingTimeConstant` em `camera/ChaseCamera`.
 - P2-4 parcial (ADR-0006): pós WebGL2 com MSAA 4× + bloom só no sol; céu HDR mantido (céu procedural rejeitado pelo usuário).
-- P2-6 parcial (ADR-0004): HUD de corrida em React (`src/ui/`); faltam menus e seleção de veículo.
+- P2-6 parcial (ADR-0004): HUD de corrida em React (`src/ui/`); menus de pausa em `src/ui/menu/`; falta uma tela de seleção de veículo.
 - Zoom pela roda em todas as câmeras, clique da roda reseta a câmera ativa, órbita sem auto-centro (feito).
 
 - P2-8 concluído como protótipo procedural (`src/audio/`, tecla M); usuário reprovou o timbre (agudo, artificial, derrapagem irreconhecível, impacto inaudível). Refatoração nos padrões da indústria registrada como P2-11; ADR-0007 aceito com a opção A (motor próprio por amostras); falta a origem das gravações.

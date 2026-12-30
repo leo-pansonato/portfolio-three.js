@@ -1,0 +1,47 @@
+import { createRoot } from "react-dom/client";
+
+import "./menu.css";
+
+import type SettingsStore from "../../settings/SettingsStore";
+import MenuStore from "./MenuStore";
+import PauseMenu from "./PauseMenu";
+
+/** O que o menu pede ao jogo; as escolhas vão direto ao SettingsStore */
+export interface MenuActions {
+	resume(): void;
+	resetVehicle(): void;
+	selectVehicle(id: string): void;
+}
+
+export interface MountedMenu {
+	readonly store: MenuStore;
+	dispose(): void;
+}
+
+function preloadFonts(): void {
+	for (const style of ["italic 800", "500"]) void document.fonts.load(`${style} 20px Archivo`);
+}
+
+/** Monta o menu de pausa em `container`; fechado, não desenha nada */
+export function mountMenu(
+	container: HTMLElement,
+	settings: SettingsStore,
+	actions: MenuActions,
+	vehicleId: string,
+): MountedMenu {
+	const store = new MenuStore(vehicleId);
+	// o clique que fecha o menu não pode chegar ao jogo, que travaria o ponteiro
+	const keepClick = (event: Event) => event.stopPropagation();
+	container.addEventListener("click", keepClick);
+	// só depois da página pronta: a primeira abertura não espera a fonte nem ela atrasa o jogo
+	window.addEventListener("load", preloadFonts, { once: true });
+	const root = createRoot(container);
+	root.render(<PauseMenu store={store} settings={settings} actions={actions} />);
+	return {
+		store,
+		dispose() {
+			container.removeEventListener("click", keepClick);
+			root.unmount();
+		},
+	};
+}

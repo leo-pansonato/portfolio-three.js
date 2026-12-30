@@ -23,7 +23,7 @@ export default function Hud({ store }: { store: HudStore }) {
 				>
 					<GearIndicator gear={state.gear} previousGear={state.previousGear} />
 				</Tachometer>
-				<Speedometer store={store} />
+				<Speedometer store={store} unit={state.speedUnit} />
 			</div>
 		</div>
 	);

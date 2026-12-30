@@ -292,6 +292,20 @@ describe("InputManager — menu e ponteiro", () => {
 		expect(camera).not.toHaveBeenCalled();
 	});
 
+	it("setas, Q e E navegam no menu, com repetição, e não dirigem", () => {
+		const input = new InputManager();
+		const commands: string[] = [];
+		input.onMenuCommand = (command) => commands.push(command);
+		press("ArrowDown");
+		expect(commands).toEqual([]);
+		input.menuOpen = true;
+		for (const key of ["ArrowDown", "ArrowDown", "q", "E"]) press(key);
+		expect(commands).toEqual(["down", "down", "previousTab", "nextTab"]);
+		input.menuOpen = false;
+		input.update();
+		expect(input.frame.brake).toBe(0);
+	});
+
 	it("perder o ponteiro avisa uma vez, e o Esc que o soltou não conta como tecla", () => {
 		const input = new InputManager();
 		const pause = vi.fn();
