@@ -23,12 +23,12 @@ type Color = readonly [number, number, number];
 /** Cor a partir de cada valor, em ordem crescente */
 export type ColorScale = readonly (readonly [number, Color])[];
 
-/** Disco: cinza até o ferro começar a brilhar, depois vermelho, laranja e amarelo (°C) */
+/** Disco: cinza até o ferro começar a brilhar, depois do vermelho escuro ao laranja, como em `render/BrakeGlow` (°C) */
 export const DISC_COLORS: ColorScale = [
-	[350, [150, 150, 158]],
-	[500, [190, 34, 12]],
-	[700, [255, 96, 20]],
-	[900, [255, 214, 110]],
+	[490, [150, 150, 158]],
+	[600, [140, 24, 14]],
+	[800, [232, 48, 18]],
+	[1000, [255, 138, 40]],
 ];
 
 /** Pneu: amarelo na faixa de trabalho e magenta quando já solta fumaça (°C) */

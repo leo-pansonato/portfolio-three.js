@@ -1,18 +1,17 @@
 import { WheelTelemetry } from "./VehicleTelemetry";
 
-/** Quanto antes de a pastilha começar a perder força o metal já raspa (°C) */
-const WARNING_RANGE = 80;
-/** Quanto depois desse ponto ele raspa por inteiro (°C) */
-const FULL_RANGE = 150;
+/** O metal começa a raspar quando a pastilha, superaquecida, só entrega esta parte da força (0–1) */
+export const SCRAPE_EFFICIENCY = 0.9;
+/** E raspa por inteiro nesta (0–1) */
+const FULL_EFFICIENCY = 0.6;
 /** Potência de frenagem de uma roda em que ela raspa por inteiro (W) */
 const FULL_POWER = 80e3;
 
 /**
- * Quanto as partículas de metal da pastilha raspam o disco (0–1): só freando, com o disco no limite de temperatura.
- * Avisa pelas faíscas e pelo som antes de o freio perder força, e aumenta enquanto ele esquenta.
- * @param fadeTemperature a pastilha começa a perder força (°C)
+ * Quanto as partículas de metal da pastilha raspam o disco (0–1): só freando, com o freio já perdendo força pelo calor.
+ * Aparece em faíscas, que aumentam enquanto o freio piora.
  */
-export function brakeScrape(wheel: Readonly<WheelTelemetry>, fadeTemperature: number): number {
-	const heat = (wheel.brakeTemperature - fadeTemperature + WARNING_RANGE) / (WARNING_RANGE + FULL_RANGE);
-	return heat <= 0 ? 0 : Math.min(1, heat) * Math.min(1, wheel.brakePower / FULL_POWER);
+export function brakeScrape({ brakeEfficiency, brakePower }: Readonly<WheelTelemetry>): number {
+	const wear = (SCRAPE_EFFICIENCY - brakeEfficiency) / (SCRAPE_EFFICIENCY - FULL_EFFICIENCY);
+	return wear <= 0 ? 0 : Math.min(1, wear) * Math.min(1, brakePower / FULL_POWER);
 }

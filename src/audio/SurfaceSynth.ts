@@ -6,7 +6,7 @@ const BLOCK = 128;
 const PARAM_TIME = 0.03;
 
 /** Nível de cada som na saída, no máximo do parâmetro */
-const LEVEL = { squeal: 0.17, scrub: 0.75, wind: 0.8, road: 1.1, grit: 2.2, impact: 0.5, brake: 0.07 };
+const LEVEL = { squeal: 0.17, scrub: 0.75, wind: 0.8, road: 1.1, grit: 2.2, impact: 0.5 };
 
 /** Frequência do canto de cada pneu com carga estática (Hz): próximas e diferentes, como um conjunto real */
 const SQUEAL_HZ = [
@@ -24,20 +24,6 @@ const LOOSE_SCRUB = { pitch: 0.7, level: 0.7 };
 const ROUGH_ROAD = 1.4;
 /** Grãos estalando sob as rodas: centro (Hz) e variação com a velocidade (Hz por m/s) */
 const GRIT_HZ = { base: 700, perSpeed: 12 };
-
-/**
- * Metal raspando o disco de freio no limite de temperatura, como uma esmerilhadeira leve ao longe: o disco ressoa em
- * poucos modos [frequência (Hz), nível], por ruído que pulsa a cada volta. Em modos, e não em faixa larga, não vira chiado.
- */
-const DISC_MODES: readonly (readonly [number, number])[] = [
-	[430, 0.8],
-	[1180, 1],
-	[2260, 0.6],
-	[3350, 0.3],
-];
-const DISC_DAMPING = 0.09;
-/** Voltas do disco por metro rodado */
-const DISC_TURNS = 0.45;
 
 /**
  * Modos da carroceria numa batida: frequência (Hz), decaimento (s), nível e quanto o nível depende da força.
@@ -136,10 +122,6 @@ export default class SurfaceSynth {
 	private readonly wind = new StateFilter(1.3);
 	private readonly road = new StateFilter(0.9);
 	private readonly grit = new StateFilter(1.2);
-	private readonly disc = DISC_MODES.map(() => new StateFilter(DISC_DAMPING));
-	private discTurn = 0;
-	private discGrain = 0;
-	private brakeGain = 0;
 	private readonly impacts: ImpactVoice[] = [];
 	private nextImpact = 0;
 	private windGain = 0;
@@ -217,8 +199,6 @@ export default class SurfaceSynth {
 		this.roadGain = roadTo;
 		this.addGrit(out, start, count, LEVEL.grit * rolling * looseness * Math.min(1, speed / 30));
 
-		this.addBrake(out, start, count, LEVEL.brake * Math.sqrt(current.brakeScrape));
-
 		for (const voice of this.impacts) if (voice.left > 0) this.addImpact(out, start, count, voice);
 		for (let i = start; i < start + count; i++) out[i] = Math.tanh(out[i]);
 	}
@@ -237,35 +217,6 @@ export default class SurfaceSynth {
 			out[start + i] += this.grit.low * (this.gritGain + ((gainTo - this.gritGain) * (i + 1)) / count);
 		}
 		this.gritGain = gainTo;
-	}
-
-	private addBrake(out: Float32Array, start: number, count: number, gainTo: number): void {
-		if (gainTo + this.brakeGain < 1e-5) {
-			this.brakeGain = 0;
-			return;
-		}
-		const { sampleRate, disc } = this;
-		const { speed } = this.current;
-		// a esmerilhadeira perde giro junto com o carro
-		const pitch = 0.82 + 0.18 * Math.min(1, speed / 45);
-		for (let m = 0; m < disc.length; m++) disc[m].tune(DISC_MODES[m][0] * pitch, sampleRate);
-		const grainStep = 1 - Math.exp((-2 * Math.PI * 45) / sampleRate);
-		for (let i = 0; i < count; i++) {
-			this.discTurn = (this.discTurn + (DISC_TURNS * speed) / sampleRate) % 1;
-			this.discGrain += (this.noise() - this.discGrain) * grainStep;
-			const pulse = Math.max(
-				0,
-				0.7 + 0.3 * WAVE[(this.discTurn * WAVE_SIZE) & (WAVE_SIZE - 1)] + 9 * this.discGrain,
-			);
-			const rub = this.noise() * pulse;
-			let ring = 0;
-			for (let m = 0; m < disc.length; m++) {
-				disc[m].step(rub);
-				ring += disc[m].band * DISC_MODES[m][1];
-			}
-			out[start + i] += ring * (this.brakeGain + ((gainTo - this.brakeGain) * (i + 1)) / count);
-		}
-		this.brakeGain = gainTo;
 	}
 
 	/**

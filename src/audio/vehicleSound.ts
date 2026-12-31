@@ -1,5 +1,4 @@
 import { VehicleDefinition } from "../data/vehicles/types";
-import { brakeScrape } from "../vehicle/brakeScrape";
 import { tireSlideSpeed } from "../vehicle/tireSlide";
 import { STANDARD_GRAVITY, VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 
@@ -21,8 +20,6 @@ export interface VehicleSoundParams {
 	/** Média das rodas no chão: aspereza e quanto o piso é solto (0–1) */
 	roughness: number;
 	looseness: number;
-	/** Quanto o freio mais quente raspa metal com metal (0–1) */
-	brakeScrape: number;
 }
 
 export function createVehicleSoundParams(): VehicleSoundParams {
@@ -37,7 +34,6 @@ export function createVehicleSoundParams(): VehicleSoundParams {
 		rearLooseness: 0,
 		roughness: 0,
 		looseness: 0,
-		brakeScrape: 0,
 	};
 }
 
@@ -51,11 +47,9 @@ export function computeVehicleSound(
 	const { mass, wheelRadius } = definition.physics;
 	const staticLoad = (mass * STANDARD_GRAVITY) / Math.max(wheels.length, 1);
 	out.frontSlide = out.rearSlide = out.frontLoad = out.rearLoad = out.frontLooseness = out.rearLooseness = 0;
-	out.roughness = out.looseness = out.brakeScrape = 0;
+	out.roughness = out.looseness = 0;
 	let contacts = 0;
 	for (let i = 0; i < wheels.length; i++) {
-		const scrape = brakeScrape(wheels[i], definition.configs.brakeDiscs.fadeTemperature);
-		out.brakeScrape = Math.max(out.brakeScrape, scrape);
 		if (!wheels[i].inContact) continue;
 		contacts++;
 		const { surfaceLooseness, surfaceRoughness } = wheels[i];

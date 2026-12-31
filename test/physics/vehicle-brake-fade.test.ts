@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getVehicleDefinition } from "../../src/data/vehicles";
-import { brakeScrape } from "../../src/vehicle/brakeScrape";
+import { brakeScrape, SCRAPE_EFFICIENCY } from "../../src/vehicle/brakeScrape";
 import { idleInput } from "../support/sim";
 import { createVehicleRig, VehicleRig } from "../support/vehicleRig";
 
@@ -42,43 +42,40 @@ describe.each(["bmw_f82", "mercedes_g63"])("freio quente (%s)", (id) => {
 		expect(distances[11]).toBeGreaterThan(distances[0] * 1.1);
 	});
 
-	it("o disco raspa antes de o freio perder força, e só freando", async () => {
+	it("o disco só raspa freando com o freio já abaixo de 90% da força", async () => {
 		const definition = getVehicleDefinition(id)!;
-		const { fadeTemperature } = definition.configs.brakeDiscs;
 		const rig = await createVehicleRig(definition, DT, 20_000);
 		const { wheels } = rig.physics.telemetry;
-		const scrape = () => Math.max(...wheels.map((wheel) => brakeScrape(wheel, fadeTemperature)));
+		const scrape = () => Math.max(...wheels.map(brakeScrape));
 		rig.steps(120);
 		let first = 0;
 		for (let i = 0; i < 12 && first === 0; i++) {
 			accelerateTo(rig, 180);
 			expect(scrape()).toBe(0);
 			brakeTo(rig, 60, () => {
-				if (first === 0 && scrape() > 0) first = Math.max(...wheels.map((wheel) => wheel.brakeTemperature));
+				if (first === 0 && scrape() > 0) first = Math.min(...wheels.map((wheel) => wheel.brakeEfficiency));
 			});
 		}
 		rig.dispose();
-		expect(first).toBeGreaterThan(fadeTemperature - 90);
-		expect(first).toBeLessThan(fadeTemperature);
+		expect(first).toBeLessThan(SCRAPE_EFFICIENCY);
+		expect(first).toBeGreaterThan(SCRAPE_EFFICIENCY - 0.02);
 	});
 
-	it("levar os discos ao limite não tira força, e não esfria os que já passaram dele", async () => {
+	it("superaquecer os discos leva à força pedida, e não esfria os que já passaram dela", async () => {
 		const definition = getVehicleDefinition(id)!;
-		const { fadeTemperature } = definition.configs.brakeDiscs;
 		const rig = await createVehicleRig(definition, DT, 20_000);
 		const { wheels } = rig.physics.telemetry;
-		rig.physics.heatBrakes();
+		rig.physics.heatBrakes(0.85);
 		rig.steps(2);
 		for (const wheel of wheels) {
-			expect(wheel.brakeTemperature).toBeGreaterThan(fadeTemperature - 1);
-			expect(wheel.brakeEfficiency).toBe(1);
+			expect(wheel.brakeEfficiency).toBeCloseTo(0.85, 2);
 		}
 		accelerateTo(rig, 180);
-		rig.physics.heatBrakes();
+		rig.physics.heatBrakes(0.85);
 		brakeTo(rig, 60);
 		const hot = wheels[0].brakeTemperature;
-		expect(wheels[0].brakeEfficiency).toBeLessThan(1);
-		rig.physics.heatBrakes();
+		expect(wheels[0].brakeEfficiency).toBeLessThan(0.85);
+		rig.physics.heatBrakes(0.85);
 		rig.steps(1);
 		expect(wheels[0].brakeTemperature).toBeCloseTo(hot, 0);
 		rig.dispose();

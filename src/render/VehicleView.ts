@@ -30,7 +30,7 @@ const DUST_SLIDE_POWER = 3500;
 const DUST_SPACING = 0.6;
 
 /** Faíscas por segundo de um freio raspando por inteiro */
-const SPARK_RATE = 2400;
+const SPARK_RATE = 700;
 /** Até onde vão a partir do disco (m): somem antes da metade do carro, a maioria logo ao sair */
 const SPARK_REACH = [0.25, 2.1] as const;
 /** Raio do disco sobre o da roda e distância do centro da roda, para fora, de onde a faísca sai pelos raios (m) */
@@ -302,15 +302,14 @@ export default class VehicleView {
 		this.updateWheelMeshes();
 		this.updateScan(deltaTime);
 		this.details?.update(this.physics.telemetry, this.wheelPoses[0].steering, deltaTime);
-		this.brakes?.update(this.physics.telemetry, this.definition.physics.wheelRadius, deltaTime);
+		this.brakes?.update(this.physics.telemetry.wheels, deltaTime);
 		this.updateTireEffects(deltaTime);
 		this.updateBrakeSparks(deltaTime);
 	}
 
-	/** Solta faíscas do disco que freia no limite de temperatura */
+	/** Solta faíscas do disco que freia já superaquecido */
 	private updateBrakeSparks(deltaTime: number): void {
 		const { telemetry } = this.physics;
-		const { fadeTemperature } = this.definition.configs.brakeDiscs;
 		const velocity = this.carVelocity
 			.set(telemetry.forwardSpeed, 0, telemetry.lateralSpeed)
 			.applyQuaternion(this.renderQuaternion);
@@ -318,7 +317,7 @@ export default class VehicleView {
 		const radius = DISC_RADIUS * this.definition.physics.wheelRadius;
 		for (let i = 0; i < this.wheelPoses.length; i++) {
 			const wheel = telemetry.wheels[i];
-			const scrape = brakeScrape(wheel, fadeTemperature);
+			const scrape = brakeScrape(wheel);
 			this.sparkDebt[i] = scrape > 0 ? this.sparkDebt[i] + SPARK_RATE * scrape * deltaTime : 0;
 			if (this.sparkDebt[i] < 1) continue;
 

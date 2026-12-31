@@ -233,10 +233,9 @@ export default class VehiclePhysics {
 		for (let i = 0; i < torques.length; i++) torques[i] *= this.brakeHeat[i].force;
 	}
 
-	/** Leva os discos pelo menos à temperatura em que a pastilha começa a perder força, para teste */
-	heatBrakes(): void {
-		const { fadeTemperature } = this.definition.configs.brakeDiscs;
-		for (const disc of this.brakeHeat) disc.temperature = Math.max(disc.temperature, fadeTemperature);
+	/** Superaquece os discos, para teste: a pastilha passa a entregar no máximo esta parte da força (0,5–1) */
+	heatBrakes(force: number): void {
+		for (const disc of this.brakeHeat) disc.warmTo(force);
 	}
 
 	/**

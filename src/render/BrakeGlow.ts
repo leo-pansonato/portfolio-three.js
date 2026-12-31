@@ -1,17 +1,35 @@
 import * as THREE from "three";
-import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
+import { WheelTelemetry } from "../vehicle/VehicleTelemetry";
 import { applyVertexOcclusion } from "./vertexOcclusion";
 
 /** Nome que tools/assets dá ao material do disco de freio */
 const DISC = "brake_disc";
-/**
- * Energia de frenagem que leva um disco frio ao brilho pleno (J) e constante de tempo do resfriamento (s).
- * Artístico: um disco real precisa de várias frenagens fortes para ficar incandescente.
- */
-const FULL_HEAT = 260e3;
+/** Constante de tempo com que o calor só visual (`warmTo`) some (s) */
 const COOLING_TIME = 5;
-/** Radiância do disco no brilho pleno */
-const GLOW = 1.1;
+
+/**
+ * Luz do ferro por temperatura (°C): radiância linear em vermelho, verde e azul. O ferro real começa a brilhar a ~525 °C,
+ * é vermelho escuro a ~700, cereja a ~850 e laranja perto de 1000; aqui cada cor chega um pouco antes, para se ver de dia.
+ */
+const GLOW: readonly (readonly [number, number, number, number])[] = [
+	[490, 0, 0, 0],
+	[580, 0.09, 0.001, 0],
+	[680, 0.34, 0.007, 0],
+	[780, 0.72, 0.035, 0],
+	[880, 1, 0.09, 0.003],
+	[980, 0.95, 0.14, 0.008],
+];
+
+/** Luz do disco nesta temperatura (°C); fora da tabela, a da ponta mais próxima */
+export function discGlow(temperature: number, out: THREE.Color): THREE.Color {
+	let next = 0;
+	while (next < GLOW.length - 1 && temperature > GLOW[next][0]) next++;
+	const to = GLOW[next];
+	const from = GLOW[Math.max(0, next - 1)];
+	const t = to[0] > from[0] ? Math.min(1, (temperature - from[0]) / (to[0] - from[0])) : 0;
+	const { lerp } = THREE.MathUtils;
+	return out.setRGB(lerp(from[1], to[1], t), lerp(from[2], to[2], t), lerp(from[3], to[3], t));
+}
 
 /**
  * Aço escurecido com perfil radial: cubo frio, faixa de atrito mais quente para fora e riscos concêntricos.
@@ -25,8 +43,8 @@ export function createDiscMaterial(
 	disc.color.setScalar(0.1);
 	disc.metalness = 0.85;
 	disc.roughness = 0.38;
-	disc.emissive.setRGB(1, 0.09, 0.004);
-	disc.emissiveIntensity = 0;
+	disc.emissive.setRGB(0, 0, 0);
+	disc.emissiveIntensity = 1;
 	geometry.computeBoundingSphere();
 	const { center, radius } = geometry.boundingSphere!;
 	disc.onBeforeCompile = (shader, renderer) => {
@@ -59,15 +77,14 @@ export function createDiscMaterial(
 	return disc;
 }
 
-/** Discos de freio que ficam incandescentes com a energia dissipada em cada roda */
+/** Discos de freio que ficam incandescentes pela temperatura de cada um na física */
 export default class BrakeGlow {
-	/** Calor de cada disco (0 = frio, 1 = brilho pleno) */
-	readonly heat: number[];
+	/** Temperatura mostrada além da física, na abertura (°C) */
+	private shown = 0;
 	private readonly discs: (THREE.MeshStandardMaterial | null)[];
 
 	/** Troca o material dos discos por cópias próprias, liberadas junto com as rodas */
 	constructor(wheels: readonly THREE.Object3D[]) {
-		this.heat = wheels.map(() => 0);
 		this.discs = wheels.map((wheel) => {
 			let disc: THREE.MeshStandardMaterial | null = null;
 			wheel.traverse((object) => {
@@ -79,20 +96,16 @@ export default class BrakeGlow {
 		});
 	}
 
-	/** Leva todos os discos pelo menos a este calor (0–1) */
-	warmTo(heat: number): void {
-		for (let i = 0; i < this.heat.length; i++) this.heat[i] = Math.max(this.heat[i], heat);
+	/** Mostra todos os discos pelo menos a esta temperatura (°C), sem mudar a física; depois eles esfriam */
+	warmTo(temperature: number): void {
+		this.shown = Math.max(this.shown, temperature);
 	}
 
-	update(telemetry: Readonly<VehicleTelemetry>, wheelRadius: number, deltaTime: number): void {
-		const cooling = Math.exp(-deltaTime / COOLING_TIME);
-		for (let i = 0; i < this.heat.length; i++) {
-			const { longitudinalForce, angularVelocity } = telemetry.wheels[i];
-			// só a força contrária ao giro esquenta o freio
-			const power = telemetry.brake > 0 ? Math.max(0, -longitudinalForce * angularVelocity * wheelRadius) : 0;
-			this.heat[i] = Math.min(1, this.heat[i] * cooling + (power * deltaTime) / FULL_HEAT);
+	update(wheels: readonly Readonly<WheelTelemetry>[], deltaTime: number): void {
+		this.shown *= Math.exp(-deltaTime / COOLING_TIME);
+		for (let i = 0; i < this.discs.length; i++) {
 			const disc = this.discs[i];
-			if (disc) disc.emissiveIntensity = GLOW * this.heat[i] ** 2;
+			if (disc) discGlow(Math.max(this.shown, wheels[i].brakeTemperature), disc.emissive);
 		}
 	}
 }
