@@ -34,12 +34,12 @@ describe.each(["bmw_f82", "mercedes_g63"])("freio quente (%s)", (id) => {
 			temperatures.push(hottest());
 		}
 		rig.dispose();
-			console.log(
-				id,
-				distances.map((d) => d.toFixed(0)).join(" "),
-				"|",
-				temperatures.map((t) => t.toFixed(0)).join(" "),
-			);
+		console.log(
+			id,
+			distances.map((d) => d.toFixed(0)).join(" "),
+			"|",
+			temperatures.map((t) => t.toFixed(0)).join(" "),
+		);
 
 		expect(temperatures[0]).toBeLessThan(300);
 		expect(distances[2] / distances[0]).toBeCloseTo(1, 1);
