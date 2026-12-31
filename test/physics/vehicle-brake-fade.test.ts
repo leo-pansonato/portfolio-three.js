@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getVehicleDefinition } from "../../src/data/vehicles";
+import { brakeScrape } from "../../src/vehicle/brakeScrape";
 import { idleInput } from "../support/sim";
 import { createVehicleRig, VehicleRig } from "../support/vehicleRig";
 
@@ -10,12 +11,13 @@ function accelerateTo(rig: VehicleRig, kmh: number): void {
 	for (let i = 0; i < 3600 && rig.physics.forwardSpeed() < kmh / 3.6; i++) rig.steps(1);
 }
 
-/** Freia até `kmh` e devolve a distância (m) */
-function brakeTo(rig: VehicleRig, kmh: number): number {
+/** Freia até `kmh` e devolve a distância (m); `each` a cada passo */
+function brakeTo(rig: VehicleRig, kmh: number, each?: () => void): number {
 	Object.assign(rig.input, idleInput(), { brake: true });
 	let distance = 0;
 	for (let i = 0; i < 1800 && rig.physics.forwardSpeed() > kmh / 3.6; i++) {
 		rig.steps(1);
+		each?.();
 		distance += rig.physics.forwardSpeed() * DT;
 	}
 	return distance;
@@ -34,15 +36,29 @@ describe.each(["bmw_f82", "mercedes_g63"])("freio quente (%s)", (id) => {
 			temperatures.push(hottest());
 		}
 		rig.dispose();
-		console.log(
-			id,
-			distances.map((d) => d.toFixed(0)).join(" "),
-			"|",
-			temperatures.map((t) => t.toFixed(0)).join(" "),
-		);
 
 		expect(temperatures[0]).toBeLessThan(300);
 		expect(distances[2] / distances[0]).toBeCloseTo(1, 1);
 		expect(distances[11]).toBeGreaterThan(distances[0] * 1.1);
+	});
+
+	it("o disco raspa antes de o freio perder força, e só freando", async () => {
+		const definition = getVehicleDefinition(id)!;
+		const { fadeTemperature } = definition.configs.brakeDiscs;
+		const rig = await createVehicleRig(definition, DT, 20_000);
+		const { wheels } = rig.physics.telemetry;
+		const scrape = () => Math.max(...wheels.map((wheel) => brakeScrape(wheel, fadeTemperature)));
+		rig.steps(120);
+		let first = 0;
+		for (let i = 0; i < 12 && first === 0; i++) {
+			accelerateTo(rig, 180);
+			expect(scrape()).toBe(0);
+			brakeTo(rig, 60, () => {
+				if (first === 0 && scrape() > 0) first = Math.max(...wheels.map((wheel) => wheel.brakeTemperature));
+			});
+		}
+		rig.dispose();
+		expect(first).toBeGreaterThan(fadeTemperature - 90);
+		expect(first).toBeLessThan(fadeTemperature);
 	});
 });

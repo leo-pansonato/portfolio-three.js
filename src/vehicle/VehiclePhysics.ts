@@ -294,7 +294,9 @@ export default class VehiclePhysics {
 		const rolling = this.definition.configs.rollingResistanceTorque;
 		for (let i = 0; i < this.brakeHeat.length; i++) {
 			const torque = Math.max(0, this.brakeTorques[i] - rolling);
-			this.brakeHeat[i].step(torque * Math.abs(this.wheelStates[i].angularVelocity), speed, dt);
+			const power = torque * Math.abs(this.wheelStates[i].angularVelocity);
+			this.brakeHeat[i].step(power, speed, dt);
+			this.telemetry.wheels[i].brakePower = power;
 		}
 	}
 

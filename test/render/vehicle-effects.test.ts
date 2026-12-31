@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { getVehicleDefinition } from "../../src/data/vehicles";
+import BrakeSparks from "../../src/render/BrakeSparks";
 import { cloneVehicleMaterial, unifyShaderVariant } from "../../src/render/shaderVariants";
 import TireMarks from "../../src/render/TireMarks";
 import TireSmoke from "../../src/render/TireSmoke";
@@ -131,5 +132,20 @@ describe("TireSmoke", () => {
 		// a baforada mais longa dura 5,5 s (sorteada)
 		smoke.update(5.6);
 		expect(smoke.mesh.visible).toBe(false);
+	});
+});
+
+describe("BrakeSparks", () => {
+	it("somem depois de percorrer o alcance em relação ao carro", () => {
+		const sparks = new BrakeSparks();
+		const car = new THREE.Vector3(30, 0, 0);
+		sparks.update(car, 0.1);
+		expect(sparks.mesh.visible).toBe(false);
+		// ficando 20 m/s para trás do carro, 2 m levam 0,1 s
+		sparks.emit(0, 0.2, 0, FLAT, 10, 0, 0, 2);
+		sparks.update(car, 0.08);
+		expect(sparks.mesh.visible).toBe(true);
+		sparks.update(car, 0.03);
+		expect(sparks.mesh.visible).toBe(false);
 	});
 });

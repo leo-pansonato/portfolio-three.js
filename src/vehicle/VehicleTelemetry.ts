@@ -34,6 +34,8 @@ export interface WheelTelemetry {
 	surfaceTemperature: number;
 	/** Temperatura do disco de freio (°C) */
 	brakeTemperature: number;
+	/** Calor que a frenagem põe no disco (W) */
+	brakePower: number;
 	/** Torque com que o piso segura a roda, além do rolamento no asfalto (N·m, ≥ 0) */
 	surfaceDragTorque: number;
 	/** Aspereza do piso sob a roda (0–1; 0 sem contato) */
@@ -119,6 +121,7 @@ export function createWheelTelemetry(suspensionRestLength: number): WheelTelemet
 		normalizedSlip: 0,
 		surfaceTemperature: 0,
 		brakeTemperature: 0,
+		brakePower: 0,
 		surfaceDragTorque: 0,
 		surfaceRoughness: 0,
 		surfaceLooseness: 0,
