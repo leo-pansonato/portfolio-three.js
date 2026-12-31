@@ -3,7 +3,7 @@ import { loadSampleBank } from "./loadSampleBank";
 
 const BANK_URL = "audio/impacts/body.json";
 /** Nível das batidas e da raspagem na saída */
-const LEVEL = { impact: 0.85, scrape: 1.6 };
+const LEVEL = { impact: 0.85, scrape: 0.75 };
 /** Constante de tempo da raspagem (s) */
 const SCRAPE_TIME = 0.035;
 /** Variação do tom entre batidas (fração) */

@@ -676,16 +676,16 @@
 			{
 				"file": "fs385939",
 				"pieces": [[0.15, 4.05]],
-				"highpass": 250,
+				"highpass": 550,
 				"lowpass": 7000,
-				"presence": 8
+				"presence": 5
 			},
 			{
 				"file": "fs340607",
 				"pieces": [[0.55, 1.92]],
-				"highpass": 400,
-				"lowpass": 9000,
-				"gain": -6,
+				"highpass": 600,
+				"lowpass": 8000,
+				"gain": -8,
 				"pan": 0.25
 			}
 		],
@@ -693,24 +693,24 @@
 			{
 				"file": "fs385939",
 				"pieces": [[0.15, 4.05]],
-				"highpass": 200,
+				"highpass": 450,
 				"lowpass": 7000,
-				"presence": 6,
+				"presence": 2,
 				"gain": -4,
 				"pan": 0.25
 			},
 			{
 				"file": "fs166118",
 				"pieces": [[1.95, 4.02]],
-				"highpass": 120,
-				"presence": 9
+				"highpass": 380,
+				"presence": 3
 			},
 			{
 				"file": "fs340607",
 				"pieces": [[0.55, 1.92]],
-				"highpass": 400,
-				"lowpass": 11000,
-				"gain": -5,
+				"highpass": 500,
+				"lowpass": 8000,
+				"gain": -8,
 				"pan": -0.25
 			}
 		]
