@@ -144,7 +144,7 @@ export default class Player extends Entity {
 	}
 
 	/**
-	 * Alterar o veículo atual
+	 * Alterar o veículo atual; o novo fica parado no lugar do anterior
 	 */
 	changeVehicle(vehicleId: string): Promise<void> | boolean {
 		if (!getVehicleDefinition(vehicleId)) {
@@ -152,9 +152,12 @@ export default class Player extends Entity {
 			return false;
 		}
 
+		const position = this.physics.chassisBody.getPosition(new THREE.Vector3());
+		const { x, z } = this.physics.forwardDirection();
 		this.cleanupCurrentVehicle();
 		this.currentVehicleId = vehicleId;
 		this.initVehicle();
+		this.physics.placeOnSurface(position, { x, z });
 
 		return this.loadVehicle();
 	}
@@ -162,10 +165,7 @@ export default class Player extends Entity {
 	/** Remonta o carro no lugar em que está, parado, se as peças escolhidas não são as instaladas */
 	refit(): void {
 		if (this.partsOf(this.currentVehicleId) === this.installedParts) return;
-		const position = this.physics.chassisBody.getPosition(new THREE.Vector3());
-		const { x, z } = this.physics.forwardDirection();
 		void this.changeVehicle(this.currentVehicleId);
-		this.physics.placeOnSurface(position, { x, z });
 	}
 
 	/** Volta parado ao último ponto seguro da via; onde não há via, endireita o carro no lugar */
@@ -180,6 +180,12 @@ export default class Player extends Entity {
 		this.physics.placeOnSurface(VehiclePhysics.START_POSITION, { x: 1, z: 0 });
 		this.assists.reset();
 		this.view.clearEffects();
+	}
+
+	/** O zero do mundo andou (m); o corpo físico já recuou com os outros */
+	shiftOrigin(x: number, z: number): void {
+		this.safePoint.shiftOrigin(x, z);
+		this.view.shiftOrigin(x, z);
 	}
 
 	/** Escolhas do motorista para o veículo atual */

@@ -168,7 +168,7 @@ describe("mundo da estrada sem fim", () => {
 				for (let along = 0; along <= CELL_SIZE; along += 1) {
 					const px = dx === 0 ? grid.x + along : edgeX;
 					const pz = dz === 0 ? grid.z + along : edgeZ;
-					expect(Math.abs(neighbor.height(px, pz, slope) - grid.height(px, pz, slope))).toBeLessThan(2e-3);
+					expect(Math.abs(neighbor.height(px, pz, slope) - grid.height(px, pz, slope))).toBeLessThan(1e-4);
 				}
 			}
 		}
@@ -196,6 +196,8 @@ describe("mundo da estrada sem fim", () => {
 					}
 					expect(Math.abs(out.height - previous) > 0.35).toBe(false);
 					previous = out.height;
+					// a borda do acostamento é asfalto em todo o comprimento: o barranco não avança sobre ela
+					if (Math.abs(offset) === 7.25) expect(out.looseness).toBe(0);
 				}
 			}
 		}

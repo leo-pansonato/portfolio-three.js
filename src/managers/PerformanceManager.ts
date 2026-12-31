@@ -4,7 +4,7 @@ import GpuTimer from "../diagnostics/GpuTimer";
 import type { PerformanceReading } from "../ui/telemetry/TelemetryFeed";
 
 /** Etapas do quadro, na ordem em que o loop as percorre */
-const SECTIONS = ["física", "cena", "som", "painel", "desenho"] as const;
+const SECTIONS = ["mundo", "física", "cena", "som", "painel", "desenho"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /** Linhas do painel: o intervalo entre quadros, os totais de CPU e GPU e cada etapa da CPU */

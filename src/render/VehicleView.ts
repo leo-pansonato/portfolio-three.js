@@ -256,6 +256,11 @@ export default class VehicleView {
 		else this.scanTime = 0;
 	}
 
+	/** O zero do mundo andou (m) */
+	shiftOrigin(x: number, z: number): void {
+		for (const effect of [this.marks, this.smoke, this.sparks]) effect.shiftOrigin(x, z);
+	}
+
 	/** Apaga marcas, fumaça e faíscas que ficaram no mundo */
 	clearEffects(): void {
 		for (const effect of [this.marks, this.smoke, this.sparks]) effect.clear();

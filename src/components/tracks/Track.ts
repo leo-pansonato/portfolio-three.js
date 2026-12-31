@@ -10,7 +10,12 @@ export interface TrackContext {
 	readonly physicsWorld: PhysicsWorld;
 	readonly ground: Ground;
 	readonly night: NightStage | null;
+	/** Qual das estradas sem fim gerar */
+	readonly roadSeed: number;
 }
+
+/** Quanto o zero do mundo andou (m) */
+export type OriginShift = Readonly<{ x: number; z: number }>;
 
 /**
  * Lugar para dirigir: piso que as rodas consultam, desenho e colisores. Em todos a largada é a mesma, na origem e
@@ -18,6 +23,13 @@ export interface TrackContext {
  */
 export interface Track {
 	readonly surface: SurfaceProbe;
+	/** Nas pistas que se montam aos poucos: resolve quando a vista está completa, desde que `follow` seja chamado */
+	readonly ready?: Promise<void>;
+	/**
+	 * Nas que crescem com o carro: chamado a cada quadro, antes da física, com a posição dele (m).
+	 * Se devolver um deslocamento, tudo o que não é da pista e tem posição no mundo precisa recuar o mesmo tanto.
+	 */
+	follow?(x: number, z: number): OriginShift | null;
 	/** Tira da cena e do mundo físico tudo o que a pista criou */
 	dispose(): void;
 }

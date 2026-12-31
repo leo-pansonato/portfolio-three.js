@@ -1,6 +1,6 @@
 /**
  * Alturas de um quadrado do terreno em grade regular. Cada quadrado da grade são dois triângulos com a diagonal de
- * (x, z) a (x + 1, z + 1): a mesma forma no desenho, na consulta das rodas e no colisor do Rapier.
+ * (x + 1, z) a (x, z + 1): a mesma forma no desenho, na consulta das rodas e no colisor do Rapier.
  */
 export default class TerrainGrid {
 	/** Alturas (m), com z variando primeiro: `heights[iz + ix * (quads + 1)]` */
@@ -39,11 +39,13 @@ export default class TerrainGrid {
 		const opposite = heights[near + quads + 2];
 		const fx = u - ix;
 		const fz = v - iz;
-		const side = fx > fz ? heights[near + quads + 1] : heights[near + 1];
-		const alongX = fx > fz ? side - corner : opposite - side;
-		const alongZ = fx > fz ? opposite - side : side - corner;
+		const nextX = heights[near + quads + 1];
+		const nextZ = heights[near + 1];
+		const first = fx + fz < 1;
+		const alongX = first ? nextX - corner : opposite - nextZ;
+		const alongZ = first ? nextZ - corner : opposite - nextX;
 		slope.x = alongX / step;
 		slope.z = alongZ / step;
-		return corner + fx * alongX + fz * alongZ;
+		return first ? corner + fx * alongX + fz * alongZ : opposite - (1 - fx) * alongX - (1 - fz) * alongZ;
 	}
 }

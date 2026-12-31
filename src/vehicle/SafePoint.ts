@@ -42,6 +42,12 @@ export default class SafePoint {
 		this.known = true;
 	}
 
+	/** O zero do mundo andou (m) */
+	shiftOrigin(x: number, z: number): void {
+		this.position.x -= x;
+		this.position.z -= z;
+	}
+
 	/** Esquece o ponto guardado: a pista mudou */
 	forget(): void {
 		this.known = false;

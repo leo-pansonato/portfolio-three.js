@@ -12,14 +12,18 @@ const FAR_STEP = 16;
 export const REACH = 96;
 /** Quanto o terreno passa por baixo da pista (m) */
 const ROAD_COVER = 0.06;
-/** Faixa plana depois do acostamento (m); dali o aterro desce 1 m a cada 2 e o corte sobe 1 m a cada 1,5 */
-const VERGE = 1.5;
+/**
+ * Faixa depois do acostamento que segue a inclinação da pista (m): mais larga que a diagonal da grade fina, para nenhum
+ * triângulo do barranco avançar sobre ela. Dali o aterro desce 1 m a cada 2 e o corte sobe 1 m a cada 1,5
+ */
+const VERGE = 3;
 const FILL_SLOPE = 2;
 const CUT_SLOPE = 1.5;
 /** Alturas são guardadas em milímetros */
 const QUANTUM = 1000;
-/** Linhas do eixo entre tentativas ao procurar a mais próxima de um ponto */
+/** Linhas do eixo entre tentativas ao procurar a mais próxima de um ponto, e até onde a tentada pode estar (m) */
 const SEARCH_ROWS = 12;
+const SEARCH_REACH = REACH + 0.5 * SEARCH_ROWS * ROW_STEP;
 
 /**
  * Terreno da estrada sem fim: relevo natural, moldado à via até onde ela alcança. Quadrados junto dela têm grade fina
@@ -113,13 +117,23 @@ export default class Terrain {
 		}
 	}
 
-	/** Linhas da via que podem alcançar a faixa de x entre `minX` e `maxX` (m), já com perfil */
+	/**
+	 * Linhas da via que podem alcançar a faixa de x entre `minX` e `maxX` (m), já com perfil. Começam num múltiplo do passo
+	 * de busca: na divisa, dois quadrados tentam as mesmas linhas e chegam à mesma altura
+	 */
 	private rowsNear(minX: number, maxX: number): [from: number, to: number] {
 		const { path } = this;
-		path.extendTo(maxX + REACH);
-		const to = path.rowAt(maxX + REACH);
+		path.extendTo(maxX + SEARCH_REACH);
+		const to = path.rowAt(maxX + SEARCH_REACH);
 		path.extendRows(to + 2);
-		return [path.rowAt(minX - REACH), to];
+		return [Math.floor(path.rowAt(minX - SEARCH_REACH) / SEARCH_ROWS) * SEARCH_ROWS, to];
+	}
+
+	/** Quantas linhas o ponto está à frente de uma linha da via; a frente é a direita girada −90° */
+	private rowsAhead(row: number, x: number, z: number): number {
+		const { axis } = this.path;
+		const at = 4 * row;
+		return ((x - axis[at]) * axis[at + 3] - (z - axis[at + 1]) * axis[at + 2]) / ROW_STEP;
 	}
 
 	/** Altura do terreno em (x, z) moldado às linhas `from` a `to` da via */
@@ -137,19 +151,14 @@ export default class Terrain {
 				nearest = row;
 			}
 		}
-		// a linha tentada pode estar a meio passo da mais próxima
-		const reach = REACH + 0.5 * SEARCH_ROWS * ROW_STEP;
-		if (best > reach * reach) return natural;
+		if (best > SEARCH_REACH * SEARCH_REACH) return natural;
 
-		// anda pela tangente até o pé da perpendicular; a frente da via é a direita girada −90°
+		// anda pela tangente até o pé da perpendicular; entre duas linhas quase à mesma distância, tanto faz
 		let row = nearest;
-		let along = 0;
-		for (let i = 0; i < 4; i++) {
-			const at = 4 * row;
-			along = ((x - axis[at]) * axis[at + 3] - (z - axis[at + 1]) * axis[at + 2]) / ROW_STEP;
-			const next = Math.max(from, Math.min(to, row + Math.round(along)));
-			if (next === row) break;
-			row = next;
+		let along = this.rowsAhead(row, x, z);
+		for (let i = 0; i < 6 && Math.abs(along) > 0.75; i++) {
+			row = Math.max(from, Math.min(to, row + Math.round(along)));
+			along = this.rowsAhead(row, x, z);
 		}
 		const at = 4 * row;
 		const dx = x - axis[at];
@@ -159,14 +168,15 @@ export default class Terrain {
 		if (beyond > REACH) return natural;
 
 		const { shoulder, path } = this;
-		const across = Math.max(-shoulder, Math.min(shoulder, offset));
+		const edge = shoulder + VERGE;
+		const across = Math.max(-edge, Math.min(edge, offset));
 		const road = path.height(Math.max(0, row + Math.max(-1, Math.min(1, along)))) - path.bank(row) * across;
 		const base = road - ROAD_COVER;
-		if (beyond <= shoulder + VERGE) {
+		if (beyond <= edge) {
 			this.underRoad = beyond < shoulder - 0.6 && Math.abs(along) <= 1;
 			return base;
 		}
-		const out = beyond - shoulder - VERGE;
+		const out = beyond - edge;
 		return Math.max(base - out / FILL_SLOPE, Math.min(base + out / CUT_SLOPE, natural));
 	}
 }

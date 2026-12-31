@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoadMeshData } from "../world/road/roadMesh";
+import { TerrainMeshData } from "../world/terrain/terrainMesh";
 import GroundTextures from "./GroundTextures";
 
 /** Medidas do piso (m) */
@@ -10,10 +11,12 @@ export const GROUND = {
 	 * asfalto e as marcas de pneu, que sumiam conforme o ângulo da câmera.
 	 */
 	cell: 50,
-	/** Lado do ladrilho de cada asfalto fotografado e do ruído de grande escala */
-	roadTile: 2,
-	yardTile: 2.1,
-	macroTile: 57,
+	/**
+	 * Lado do ladrilho dos asfaltos fotografados e do ruído de grande escala. Tudo se repete a cada 512 m, inclusive
+	 * girado: na estrada sem fim, o zero do mundo anda esse tanto sem a textura se mover.
+	 */
+	tile: 2,
+	macroTile: 64,
 	/** Pista pintada ao longo de X: faixas de 3,75 m, tracejado de 4 m a cada 12 m */
 	laneWidth: 3.75,
 	lanes: 3,
@@ -45,10 +48,12 @@ const PARS = /* glsl */ `
 	#ifdef USE_SKY
 		uniform sampler2D horizonMap;
 	#endif
+	#ifdef USE_RELIEF
+		varying vec3 vRelief; // normal da malha, no mundo
+	#endif
 	#ifdef USE_ROAD_GRID
 		varying vec2 vRoad; // posição ao longo da via e distância ao eixo (m)
 		varying vec3 vZone; // areia, zebra, desgaste
-		varying vec3 vRelief; // normal da malha, no mundo
 		const float LANES = ${float(GROUND.roadLanes)};
 	#else
 		const float LANES = ${float(GROUND.lanes)};
@@ -62,7 +67,8 @@ const PARS = /* glsl */ `
 
 	${PAINT_BAND}
 
-	const mat2 TILE_TURN = mat2(0.36, -0.93, 0.93, 0.36);
+	const mat2 TILE_TURN = mat2(0.3605, -0.9328, 0.9328, 0.3605);
+	const vec2 TILE_TURN_REPEAT = vec2(80.0, 207.0) / 256.0; // a mesma volta, com ladrilhos 13% maiores
 
 	/** Asfalto fotografado em duas orientações, misturadas por manchas para esconder o ladrilho; surface = inclinação (xy) e rugosidade (z) */
 	void asphalt(
@@ -76,7 +82,7 @@ const PARS = /* glsl */ `
 			surface += (1.0 - blend) * vec3(texel.xy * 2.0 - 1.0, texel.z);
 		}
 		if (blend > 0.0) {
-			mat2 turn = 0.87 * TILE_TURN;
+			mat2 turn = mat2(TILE_TURN_REPEAT.x, -TILE_TURN_REPEAT.y, TILE_TURN_REPEAT.y, TILE_TURN_REPEAT.x);
 			vec2 turned = turn * uv + 0.37;
 			vec3 texel = textureGrad(surfaceMap, turned, turn * dx, turn * dy).xyz;
 			color += blend * textureGrad(colorMap, turned, turn * dx, turn * dy).rgb;
@@ -84,11 +90,17 @@ const PARS = /* glsl */ `
 		}
 	}
 
+	/** Manchas largas do piso: dezenas e centenas de metros */
+	void groundPatches(vec2 p, out vec4 macro, out vec4 wide) {
+		macro = texture2D(macroMap, p / ${float(GROUND.macroTile)});
+		wide = texture2D(macroMap, vec2(p.x - p.y, p.x + p.y) / 512.0);
+	}
+
 	/** p: posição no mundo (x, z); lane: ao longo da pista e distância ao eixo dela (m) */
 	GroundSurface groundSurface(vec2 p, vec2 lane) {
 		vec2 pixel = fwidth(lane);
-		vec4 macro = texture2D(macroMap, p / ${float(GROUND.macroTile)});
-		vec4 wide = texture2D(macroMap, mat2(0.8, 0.6, -0.6, 0.8) * p / ${float(GROUND.macroTile * 7.3)});
+		vec4 macro, wide;
+		groundPatches(p, macro, wide);
 		float blend = smoothstep(0.35, 0.65, macro.g);
 
 		// pista recapeada, mais escura que o pátio em volta
@@ -109,12 +121,11 @@ const PARS = /* glsl */ `
 		vec2 dx = dFdx(uv);
 		vec2 dy = dFdy(uv);
 		vec3 roadAlbedo = vec3(0.0), yardAlbedo = vec3(0.0), roadRelief = vec3(0.0), yardRelief = vec3(0.0);
+		const float s = 1.0 / ${float(GROUND.tile)};
 		if (road > 0.0) {
-			const float s = 1.0 / ${float(GROUND.roadTile)};
 			asphalt(roadColor, roadSurface, s * uv, s * dx, s * dy, blend, roadAlbedo, roadRelief);
 		}
 		if (road < 1.0 || sand > 0.0) {
-			const float s = 1.0 / ${float(GROUND.yardTile)};
 			asphalt(yardColor, yardSurface, s * uv, s * dx, s * dy, blend, yardAlbedo, yardRelief);
 		}
 
@@ -177,17 +188,41 @@ const PARS = /* glsl */ `
 			slope = mix(slope, 1.6 * yardRelief.xy, sand);
 		#endif
 
-		GroundSurface s;
-		s.albedo = albedo;
+		GroundSurface surface;
+		surface.albedo = albedo;
 		vec3 relief_ = vec3(0.0, 1.0, 0.0);
-		#ifdef USE_ROAD_GRID
+		#ifdef USE_RELIEF
 			relief_ = normalize(vRelief);
 		#endif
-		s.normal = normalize(relief_ + vec3(slope.x, 0.0, -slope.y));
+		surface.normal = normalize(relief_ + vec3(slope.x, 0.0, -slope.y));
 		// longe, a normal média é lisa mas a brita continua áspera
-		s.roughness = clamp(roughness + 0.12 * smoothstep(0.01, 0.12, max(pixel.x, pixel.y)), 0.3, 1.0);
-		return s;
+		surface.roughness = clamp(roughness + 0.12 * smoothstep(0.01, 0.12, max(pixel.x, pixel.y)), 0.3, 1.0);
+		return surface;
 	}
+
+	#ifdef USE_TERRAIN
+	/** Terra seca com manchas de capim baixo; nos barrancos, terra nua. O grão vem da foto do pátio */
+	GroundSurface terrainSurface(vec2 p) {
+		vec4 macro, wide;
+		groundPatches(p, macro, wide);
+		vec2 uv = vec2(p.x, -p.y) / ${float(GROUND.tile)};
+		vec3 grain, relief;
+		asphalt(yardColor, yardSurface, uv, dFdx(uv), dFdy(uv), smoothstep(0.35, 0.65, macro.g), grain, relief);
+
+		vec3 up = normalize(vRelief);
+		float bare = smoothstep(0.03, 0.12, 1.0 - up.y);
+		float scrub = (1.0 - bare) * smoothstep(0.4, 0.65, 0.5 * wide.r + 0.5 * macro.g);
+		vec3 albedo = mix(vec3(0.27, 0.185, 0.115), vec3(0.21, 0.175, 0.085), scrub);
+		albedo = mix(albedo, vec3(0.23, 0.145, 0.095), bare);
+		albedo *= mix(0.72, 1.18, macro.r) * mix(0.85, 1.1, wide.b) * (0.6 + 2.0 * grain.r);
+
+		GroundSurface surface;
+		surface.albedo = albedo;
+		surface.normal = normalize(up + 2.0 * vec3(relief.x, 0.0, -relief.y));
+		surface.roughness = 0.95;
+		return surface;
+	}
+	#endif
 
 `;
 
@@ -202,6 +237,7 @@ export default class Ground {
 	readonly samples = new THREE.Group();
 
 	private readonly roadMaterial: THREE.MeshStandardMaterial;
+	private readonly terrainMaterial: THREE.MeshStandardMaterial;
 	private textures: GroundTextures | null = null;
 	private horizon: THREE.WebGLRenderTarget | null = null;
 	private readonly uniforms = {
@@ -224,21 +260,28 @@ export default class Ground {
 		this.mesh.name = "ground";
 		this.mesh.rotation.x = -Math.PI / 2;
 		this.mesh.receiveShadow = true;
-		this.roadMaterial = this.createMaterial();
-		this.roadMaterial.defines = { ...this.roadMaterial.defines, USE_ROAD_GRID: "" };
-		this.samples.add(new THREE.Mesh(this.mesh.geometry, this.roadMaterial));
+		this.roadMaterial = this.createMaterial("USE_RELIEF", "USE_ROAD_GRID");
+		this.terrainMaterial = this.createMaterial("USE_RELIEF", "USE_TERRAIN");
+		for (const material of [this.roadMaterial, this.terrainMaterial])
+			this.samples.add(new THREE.Mesh(this.mesh.geometry, material));
 	}
 
 	/** Mostra o plano, com ou sem a pista pintada */
 	showPlane(runway: boolean): void {
+		this.mesh.visible = true;
 		this.uniforms.runway.value = runway ? 1 : 0;
 	}
 
-	private createMaterial(): THREE.MeshStandardMaterial {
+	hidePlane(): void {
+		this.mesh.visible = false;
+	}
+
+	private createMaterial(...defines: string[]): THREE.MeshStandardMaterial {
 		// cor provisória, até as texturas chegarem
 		const material = new THREE.MeshStandardMaterial({ name: "ground", color: 0x2b2a29, roughness: 0.9 });
 		material.onBeforeCompile = (shader) => this.patchShader(shader);
 		material.customProgramCacheKey = () => "ground";
+		material.defines = { ...material.defines, ...Object.fromEntries(defines.map((name) => [name, ""])) };
 		return material;
 	}
 
@@ -254,6 +297,18 @@ export default class Ground {
 		road.name = "road";
 		road.receiveShadow = true;
 		return road;
+	}
+
+	/** Pedaço do terreno; a geometria é de quem pediu, o material não */
+	createTerrain(data: TerrainMeshData): THREE.Mesh {
+		const geometry = new THREE.BufferGeometry();
+		geometry.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
+		geometry.setAttribute("normal", new THREE.BufferAttribute(data.normals, 3));
+		geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+		const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
+		terrain.name = "terrain";
+		terrain.receiveShadow = true;
+		return terrain;
 	}
 
 	/** Passa a usar estas texturas; o piso vira dono delas */
@@ -279,7 +334,7 @@ export default class Ground {
 	}
 
 	private define(name: string, enabled: boolean): void {
-		for (const material of [this.mesh.material, this.roadMaterial]) {
+		for (const material of [this.mesh.material, this.roadMaterial, this.terrainMaterial]) {
 			if (enabled === name in (material.defines ?? {})) continue;
 			const { [name]: _removed, ...others } = material.defines ?? {};
 			material.defines = enabled ? { ...others, [name]: "" } : others;
@@ -302,12 +357,14 @@ export default class Ground {
 				/* glsl */ `
 				#include <common>
 				varying vec3 vGroundPosition;
+				#ifdef USE_RELIEF
+					varying vec3 vRelief;
+				#endif
 				#ifdef USE_ROAD_GRID
 					attribute vec2 roadCoord;
 					attribute vec3 roadZone;
 					varying vec2 vRoad;
 					varying vec3 vZone;
-					varying vec3 vRelief;
 				#endif
 				`,
 			)
@@ -316,10 +373,12 @@ export default class Ground {
 				/* glsl */ `
 				#include <begin_vertex>
 				vGroundPosition = (modelMatrix * vec4(position, 1.0)).xyz;
+				#ifdef USE_RELIEF
+					vRelief = normal;
+				#endif
 				#ifdef USE_ROAD_GRID
 					vRoad = roadCoord;
 					vZone = roadZone;
-					vRelief = normal;
 				#endif
 				`,
 			);
@@ -331,6 +390,8 @@ export default class Ground {
 				#ifdef USE_ASPHALT
 					#ifdef USE_ROAD_GRID
 						GroundSurface ground = groundSurface(vGroundPosition.xz, vRoad);
+					#elif defined(USE_TERRAIN)
+						GroundSurface ground = terrainSurface(vGroundPosition.xz);
 					#else
 						GroundSurface ground = groundSurface(vGroundPosition.xz, vGroundPosition.xz);
 					#endif
@@ -377,6 +438,7 @@ export default class Ground {
 		this.mesh.geometry.dispose();
 		this.mesh.material.dispose();
 		this.roadMaterial.dispose();
+		this.terrainMaterial.dispose();
 		this.textures?.dispose();
 		this.textures = null;
 		this.horizon?.dispose();

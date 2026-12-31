@@ -5,8 +5,8 @@ import "./styles/main.css";
 import { CameraMode } from "./data/vehicles/types";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
-import Environment from "./components/Environment";
-import { TrackId } from "./data/world/tracks";
+import Environment, { Place } from "./components/Environment";
+import { MAX_ROAD_SEED } from "./data/world/tracks";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
 import GarageOpening from "./opening/GarageOpening";
@@ -117,6 +117,7 @@ class Game {
 	/** Com o jogo pausado, só redesenha quando algo muda */
 	private needsRedraw = false;
 	private relockPointer = false;
+	private readonly vehiclePosition = { x: 0, y: 0, z: 0 };
 	/** Amanhecer da última troca de carro; o modelo completo espera por ele */
 	private vehicleDawn: Promise<void> = Promise.resolve();
 	private menuStore: MenuStore | null = null;
@@ -194,7 +195,7 @@ class Game {
 			this.physicsManager,
 			this.renderer,
 			night,
-			this.settings.getState().game.trackId,
+			this.settings.getState().game,
 		);
 		this.lightingManager = new LightingManager(this.scene, this.camera);
 		if (postSettings.enabled) {
@@ -307,7 +308,7 @@ class Game {
 		]);
 		// os dos veículos também, mas no fim da fila: o cenário não espera por eles
 		void warmup.compile([this.vehicleSamples, this.environment.groundSamples], Priority.BACKGROUND);
-		const [asCompiled] = await Promise.all([this.environment.ready, early]);
+		const [asCompiled] = await Promise.all([this.environment.ready, early, this.environment.trackReady]);
 		if (!asCompiled) await warmup.prepare([this.scene]);
 		this.progress.complete();
 		performance.mark("cenario-pronto");
@@ -392,9 +393,13 @@ class Game {
 					this.setPaused(false);
 					this.selectVehicle(id);
 				},
-				selectTrack: (id) => {
+				selectTrack: (trackId) => {
 					this.setPaused(false);
-					void this.selectTrack(id);
+					void this.goTo({ trackId });
+				},
+				newRoad: () => {
+					this.setPaused(false);
+					void this.goTo({ roadSeed: 1 + Math.floor(Math.random() * MAX_ROAD_SEED) });
 				},
 				heatBrakes: () => {
 					this.setPaused(false);
@@ -461,18 +466,18 @@ class Game {
 	}
 
 	/** Troca de pista: sob a madrugada, o cenário muda e o carro volta à largada; a onda revela o lugar novo */
-	private async selectTrack(id: TrackId): Promise<void> {
-		this.settings.set("game", { trackId: id });
+	private async goTo(place: Partial<Place>): Promise<void> {
+		this.settings.set("game", place);
 		const animated = this.canPlayDawn();
 		if (animated) {
 			await this.player.turnToLight();
 			this.dawn.cover();
 		}
-		this.environment.setTrack(this.settings.getState().game.trackId);
+		this.environment.setPlace(this.settings.getState().game);
 		this.player.returnToStart();
 		this.cameraController.snap();
 		if (!animated) return;
-		await this.waitNight();
+		await Promise.all([this.waitNight(), this.environment.trackReady]);
 		await this.dawn.reveal();
 		this.player.revealModel();
 	}
@@ -581,6 +586,9 @@ class Game {
 		// ler dispositivos de entrada antes de qualquer consumidor
 		this.inputManager.update();
 
+		this.followVehicle();
+		performanceManager.lap("mundo");
+
 		// atualizar fisica
 		this.physicsManager.update(deltaTime);
 		performanceManager.lap("física");
@@ -604,6 +612,12 @@ class Game {
 		performanceManager.beginDraw();
 		this.render();
 		performanceManager.endDraw();
+	}
+
+	/** A pista cresce com o carro; longe da origem, o zero do mundo anda até ele */
+	private followVehicle(): void {
+		const shift = this.environment.follow(this.player.physics.chassisBody.getPosition(this.vehiclePosition));
+		if (shift) this.player.shiftOrigin(shift.x, shift.z);
 	}
 
 	/** Um quadro com o tempo parado: a câmera pode ter mudado no menu */
