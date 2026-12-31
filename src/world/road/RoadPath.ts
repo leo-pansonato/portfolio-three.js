@@ -1,38 +1,24 @@
 import { cos, sin } from "../../core/math";
 import { random } from "../../core/random";
+import { COUNTRY_ROAD, RoadShape } from "../../data/world/roads";
 import { ROAD_SYSTEM } from "../randomSystems";
 import Relief from "../terrain/Relief";
 
 /** Distância entre linhas da via (m) */
 export const ROW_STEP = 2;
-/** Raio mínimo de curva (m) */
-export const MIN_RADIUS = 120;
 /** Rumo máximo em relação a +X (rad): a via sempre avança, então nunca cruza a si mesma */
 export const MAX_HEADING = (70 * Math.PI) / 180;
-/** Inclinação máxima (m por m) e raio mínimo de cristas e vales (m) */
-export const MAX_GRADE = 0.07;
-export const MIN_VERTICAL_RADIUS = 1400;
-/** Onde a via começa (x, m) e o eixo dela em z: a largada, em (0, 3), fica na faixa da direita */
-export const PATH_START = { x: -600, z: 1.1 };
+/** Onde a via começa (x, m) */
+export const PATH_START_X = -600;
 
 /** Reta de saída (m) */
 const FIRST_STRAIGHT = 850;
-/** A cada quanto o jeito da via muda, de travada (0) a veloz (1) (m), e o que muda com ele */
+/** A cada quanto o jeito da via muda, de travada (0) a veloz (1) (m) */
 const MOOD_LENGTH = 2500;
-const EXTRA_RADIUS = [90, 700] as const;
-const TURN_ANGLE = [1.9, 0.9] as const;
-const MIN_ANGLE = 0.35;
-const STRAIGHT = [
-	[60, 220],
-	[150, 650],
-] as const;
-/** Trecho em que a curvatura entra e sai (m) */
-const RAMP = [60, 120] as const;
 const CANDIDATES = 8;
 const MAX_SAME_SIDE = 3;
-/** Superelevação: limite (tangente) e curvatura em que chega à metade dele (1/m) */
+/** Limite da superelevação (tangente) */
 const MAX_BANK = 0.07;
-const HALF_BANK_CURVATURE = 0.0025;
 
 /** Pontos do perfil: um a cada tantas linhas; a altura mira a média do relevo tantos pontos à frente */
 const KNOT_ROWS = 32;
@@ -67,8 +53,8 @@ export default class RoadPath {
 	private readonly knots = [0];
 	private grade = 0;
 
-	private x = PATH_START.x;
-	private z = PATH_START.z;
+	private x = PATH_START_X;
+	private z: number;
 	private heading = 0;
 	private section: Section = { length: FIRST_STRAIGHT, curvature: 0, ramp: 1 };
 	private sectionRow = 0;
@@ -79,7 +65,9 @@ export default class RoadPath {
 	constructor(
 		private readonly seed: number,
 		private readonly relief: Relief,
+		private readonly shape: RoadShape = COUNTRY_ROAD,
 	) {
+		this.z = shape.startZ;
 		this.addRow(0);
 	}
 
@@ -126,7 +114,7 @@ export default class RoadPath {
 	/** Superelevação (tangente; positiva com o lado direito mais baixo) */
 	bank(row: number): number {
 		const curvature = this.curvatures[row];
-		return (MAX_BANK * curvature) / (Math.abs(curvature) + HALF_BANK_CURVATURE);
+		return (MAX_BANK * curvature) / (Math.abs(curvature) + this.shape.halfBankCurvature);
 	}
 
 	private traceRows(count: number): void {
@@ -167,12 +155,13 @@ export default class RoadPath {
 
 	/** Entre algumas opções sorteadas, a que sobe e desce menos sem insistir no mesmo lado nem se afastar do rumo */
 	private nextSection(): Section {
+		const { shape } = this;
 		const index = ++this.sectionIndex;
 		const draw = (candidate: number, n: number) => random(this.seed, ROAD_SYSTEM, index, candidate, n);
 		const mood = random(this.seed, ROAD_SYSTEM, Math.floor((this.rows * ROW_STEP) / MOOD_LENGTH), -1, 0);
 
 		if (this.section.curvature !== 0 && draw(-1, 0) < 0.4) {
-			const [short, long] = STRAIGHT;
+			const [short, long] = shape.straight;
 			const range = [lerp([short[0], long[0]], mood), lerp([short[1], long[1]], mood)] as const;
 			return { length: this.wholeRows(lerp(range, draw(-1, 1))), curvature: 0, ramp: 1 };
 		}
@@ -184,14 +173,14 @@ export default class RoadPath {
 			if (side * this.sameSide >= MAX_SAME_SIDE) continue;
 			// até o limite do rumo para esse lado
 			const room = MAX_HEADING - side * this.heading;
-			if (room < MIN_ANGLE) continue;
-			const radius = MIN_RADIUS + lerp(EXTRA_RADIUS, mood) * draw(candidate, 0) * draw(candidate, 1);
-			const angle = Math.min(room, lerp([MIN_ANGLE, lerp(TURN_ANGLE, mood)], draw(candidate, 2)));
+			if (room < shape.minAngle) continue;
+			const radius = shape.minRadius + lerp(shape.extraRadius, mood) * draw(candidate, 0) * draw(candidate, 1);
+			const angle = Math.min(room, lerp([shape.minAngle, lerp(shape.turnAngle, mood)], draw(candidate, 2)));
 			// a curva inteira gira `curvatura × (comprimento − rampa)`; a curta não chega ao raio sorteado
-			let ramp = lerp(RAMP, mood);
+			let ramp = lerp(shape.ramp, mood);
 			let curvature = 1 / radius;
 			if (angle * radius < ramp) {
-				ramp = Math.max(RAMP[0], angle * radius);
+				ramp = Math.max(shape.ramp[0], angle * radius);
 				curvature = Math.min(curvature, angle / ramp);
 			}
 			const length = this.wholeRows(angle / curvature + ramp);
@@ -245,9 +234,10 @@ export default class RoadPath {
 		}
 		target /= 2 * KNOT_SMOOTHING + 1;
 		const wanted = (target - this.knots[last]) / (KNOT_LOOKAHEAD * KNOT_STEP);
-		const change = KNOT_STEP / MIN_VERTICAL_RADIUS;
+		const { minVerticalRadius, maxGrade } = this.shape;
+		const change = KNOT_STEP / minVerticalRadius;
 		const limited = Math.max(this.grade - change, Math.min(this.grade + change, wanted));
-		this.grade = Math.max(-MAX_GRADE, Math.min(MAX_GRADE, limited));
+		this.grade = Math.max(-maxGrade, Math.min(maxGrade, limited));
 		this.knots.push(this.knots[last] + this.grade * KNOT_STEP);
 	}
 }

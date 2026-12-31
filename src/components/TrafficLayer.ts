@@ -1,0 +1,50 @@
+import * as THREE from "three";
+import { TRAFFIC_LEVELS, TrafficLevel } from "../data/traffic/trafficCars";
+import Traffic from "../game/traffic/Traffic";
+import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
+import TrafficView, { createTrafficMaterials } from "../render/TrafficView";
+import type RoadWorld from "../world/RoadWorld";
+import GameComponent from "./GameComponent";
+
+/** O trânsito da pista em uso, se ela tiver: simulação e desenho montados e desmontados juntos */
+export default class TrafficLayer extends GameComponent {
+	traffic: Traffic | null = null;
+	private view: TrafficView | null = null;
+	private readonly materials = createTrafficMaterials();
+	/** Uma malha de cada variante de shader, para compilar antes de o trânsito aparecer */
+	readonly samples = new THREE.Group();
+
+	constructor(
+		private readonly scene: THREE.Scene,
+		private readonly physicsWorld: PhysicsWorld,
+		private readonly camera: THREE.Camera,
+		private readonly driverBody: () => PhysicsBody,
+	) {
+		super();
+		const geometry = new THREE.PlaneGeometry();
+		const white = new Float32Array(3 * geometry.attributes.position.count).fill(1);
+		geometry.setAttribute("color", new THREE.BufferAttribute(white, 3));
+		for (const [part, material] of Object.entries(this.materials)) {
+			const sample = new THREE.InstancedMesh(geometry, material, 1);
+			if (part === "paint" || part === "light") sample.setColorAt(0, new THREE.Color());
+			sample.receiveShadow = part !== "light" && part !== "shadow";
+			this.samples.add(sample);
+		}
+	}
+
+	/** Refaz o trânsito; sem via, ou no nível "off", só desfaz */
+	rebuild(world: RoadWorld | null, level: TrafficLevel, seed: number): void {
+		this.view?.dispose();
+		this.traffic?.dispose();
+		this.view = this.traffic = null;
+		const { cars } = TRAFFIC_LEVELS[level];
+		if (!world || cars === 0) return;
+		this.traffic = new Traffic(this.physicsWorld, world, cars, seed, this.driverBody);
+		this.view = new TrafficView(this.scene, this.traffic, this.materials, this.camera);
+	}
+
+	update(deltaTime: number): void {
+		this.traffic?.collectHits();
+		this.view?.update(deltaTime);
+	}
+}

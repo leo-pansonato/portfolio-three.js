@@ -223,11 +223,11 @@ Status: **aceita** (já vale no projeto), **proposta** (recomendada por este pla
 - **Detalhe:** [12](12-bairros-persistentes-e-disputas-online.md).
 
 <a id="d20"></a>
-### D20 — Sem trânsito na primeira versão
+### D20 — Trânsito antecipado para a rodovia
 
-- **Status:** aceita. **Origem:** R10.
-- **Escolha:** pontuação, HUD e contratos funcionam sem trânsito; ultrapassagens entram depois, como parcela nova.
-- **Consequência:** a tensão vem de velocidade, curva, piso e multiplicador.
+- **Status:** substituída em 2026-12-31 a pedido do usuário (antes: "sem trânsito na primeira versão"). **Origem:** R10.
+- **Escolha:** a rodovia tem trânsito e a pontuação segue o No Hesi; a estrada de duas faixas continua vazia, para passear.
+- **Consequência:** na rodovia a tensão vem de passar perto dos carros; na estrada, de velocidade e curva.
 - **Detalhe:** [08](08-direcao-adaptativa-e-pontuacao.md#o-que-fica-para-depois) e [14](14-regioes-instancias-e-expansao.md#expansões-posteriores).
 
 <a id="d21"></a>

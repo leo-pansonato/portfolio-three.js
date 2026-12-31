@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { HIGHWAY } from "../data/world/roads";
 import { TrackId } from "../data/world/tracks";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
@@ -7,6 +8,7 @@ import GroundTextures from "../render/GroundTextures";
 import EnvironmentFilter from "../render/EnvironmentFilter";
 import NightStage from "../render/NightStage";
 import Sky, { ENVIRONMENT_WIDTH } from "../render/Sky";
+import type RoadWorld from "../world/RoadWorld";
 import { SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
 import RoadTrack from "./tracks/RoadTrack";
@@ -14,10 +16,11 @@ import TestTrack from "./tracks/TestTrack";
 import { OriginShift, Track, TrackContext } from "./tracks/Track";
 import YardTrack from "./tracks/YardTrack";
 
-const TRACK_TYPES: Readonly<Record<TrackId, new (context: TrackContext) => Track>> = {
-	patio: YardTrack,
-	estrada: RoadTrack,
-	prova: TestTrack,
+const TRACK_TYPES: Readonly<Record<TrackId, (context: TrackContext) => Track>> = {
+	patio: (context) => new YardTrack(context),
+	estrada: (context) => new RoadTrack(context),
+	rodovia: (context) => new RoadTrack(context, HIGHWAY),
+	prova: (context) => new TestTrack(context),
 };
 
 /** Pista e, na estrada sem fim, qual delas */
@@ -78,7 +81,7 @@ export default class Environment extends GameComponent {
 	private createTrack(): Track {
 		const { scene, physicsWorld, ground, night } = this;
 		const { trackId, roadSeed } = this.place;
-		return new TRACK_TYPES[trackId]({ scene, physicsWorld, ground, night, roadSeed });
+		return TRACK_TYPES[trackId]({ scene, physicsWorld, ground, night, roadSeed });
 	}
 
 	/** Troca a pista; quem dirige precisa voltar à largada */
@@ -88,6 +91,11 @@ export default class Environment extends GameComponent {
 		this.track.dispose();
 		this.removeBarrier();
 		this.track = this.createTrack();
+	}
+
+	/** Via da pista em uso, nas estradas sem fim */
+	get road(): RoadWorld | null {
+		return this.track.world ?? null;
 	}
 
 	/** Resolve quando a pista em uso está montada até onde a vista alcança */

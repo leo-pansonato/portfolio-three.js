@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { PhysicsBody, PhysicsWorld } from "../../physics/PhysicsWorld";
 import Ground, { GROUND } from "../../render/Ground";
 import NightStage from "../../render/NightStage";
+import type RoadWorld from "../../world/RoadWorld";
 import { SurfaceProbe } from "../../world/SurfaceProbe";
 
 /** O que uma pista usa para se montar; nada disto é dela */
@@ -23,6 +24,8 @@ export type OriginShift = Readonly<{ x: number; z: number }>;
  */
 export interface Track {
 	readonly surface: SurfaceProbe;
+	/** Nas estradas sem fim, a via */
+	readonly world?: RoadWorld;
 	/** Nas pistas que se montam aos poucos: resolve quando a vista está completa, desde que `follow` seja chamado */
 	readonly ready?: Promise<void>;
 	/**

@@ -1,5 +1,6 @@
 import { CELL_SIZE, SEGMENT_LENGTH } from "../core/coordinates";
 import { copyMaterial, SURFACES } from "../data/surfaces";
+import { COUNTRY_ROAD, RoadShape } from "../data/world/roads";
 import RoadPath, { ROW_STEP } from "./road/RoadPath";
 import { buildRoadSegment, RoadStrip } from "./road/RoadStrip";
 import RoadSurface from "./road/RoadSurface";
@@ -8,8 +9,6 @@ import Relief from "./terrain/Relief";
 import Terrain, { TILE_SIZE } from "./terrain/Terrain";
 import TerrainGrid from "./terrain/TerrainGrid";
 
-/** Do eixo à borda do asfalto (m): duas faixas de 3,75 m e as bordas pintadas */
-const HALF_WIDTH = 5;
 /** Até onde o mundo existe em volta do carro (m); além disso a névoa já o cobriu */
 const VIEW = 800;
 /** Um pedaço só é descartado quando passa disto além da vista (m), para não ir e voltar na divisa */
@@ -81,10 +80,11 @@ export default class RoadWorld implements SurfaceProbe {
 	constructor(
 		seed: number,
 		private readonly sink: WorldSink,
+		readonly shape: RoadShape = COUNTRY_ROAD,
 	) {
 		const relief = new Relief(seed);
-		this.path = new RoadPath(seed, relief);
-		this.terrain = new Terrain(relief, this.path, HALF_WIDTH);
+		this.path = new RoadPath(seed, relief, shape);
+		this.terrain = new Terrain(relief, this.path, shape.halfWidth);
 	}
 
 	/** Pedaços que ainda faltam na vista */
@@ -172,7 +172,7 @@ export default class RoadWorld implements SurfaceProbe {
 		const from = index * SEGMENT_ROWS + 1;
 		path.extendRows(from + SEGMENT_ROWS + 2);
 		const { axis } = path;
-		const strip = buildRoadSegment(from, SEGMENT_ROWS, ROW_STEP, HALF_WIDTH, (row, out) => {
+		const strip = buildRoadSegment(from, SEGMENT_ROWS, ROW_STEP, this.shape.halfWidth, (row, out) => {
 			out.x = axis[4 * row];
 			out.z = axis[4 * row + 1];
 			out.rightX = axis[4 * row + 2];
