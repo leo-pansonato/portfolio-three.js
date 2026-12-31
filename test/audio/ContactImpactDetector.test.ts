@@ -19,6 +19,7 @@ const FRAME = 1 / 60;
 /** Corpo com velocidade constante no eixo X (m/s) */
 function movingBody(speed = 0): PhysicsBody {
 	return {
+		getLinearVelocity: (out: Vec3Like) => Object.assign(out, { x: speed, y: 0, z: 0 }),
 		getVelocityAtPoint: (_point: Vec3Like, out: Vec3Like) => Object.assign(out, { x: speed, y: 0, z: 0 }),
 	} as unknown as PhysicsBody;
 }
@@ -98,6 +99,51 @@ describe("impactos por eventos de contato", () => {
 		);
 		const other = new ContactImpactDetector();
 		expect(other.update(frameEvents([box, 9000, wall]), chassis, FRAME)).toBe(0);
+	});
+
+	it("até 1 km/h não soa, nem quando o carro encostado sai deslizando", () => {
+		const detector = new ContactImpactDetector();
+		const slow = movingBody(1 / 3.6);
+		const touch = (body: PhysicsBody) => detector.update(frameEvents([wall, 5000, body]), body, FRAME);
+		for (let i = 0; i < 10; i++) expect(touch(slow)).toBe(0);
+		for (let i = 0; i < 10; i++) expect(touch(chassis)).toBe(0);
+	});
+
+	it("vale a velocidade de antes da batida: o muro para o carro no mesmo quadro", () => {
+		const detector = new ContactImpactDetector();
+		detector.update(none, movingBody(1.1 / 3.6), FRAME);
+		const stopped = movingBody();
+		expect(detector.update(frameEvents([wall, 400, stopped]), stopped, FRAME)).toBeGreaterThan(0);
+	});
+
+	it.each([
+		["bmw_f82", 0.8, 0],
+		["bmw_f82", 2, 1],
+		["mercedes_g63", 0.8, 0],
+		["mercedes_g63", 2, 1],
+	])("%s encostando de frente num muro a %s km/h: %d batida", async (id, kmh, expected) => {
+		const sim = await createRapierSim(id);
+		const world = sim.physicsWorld;
+		const body = sim.player.physics.chassisBody;
+		for (let i = 0; i < 60; i++) sim.frame(FRAME);
+		const position = body.getPosition({ x: 0, y: 0, z: 0 });
+		const gap = 0.02;
+		const front = position.x + sim.player.getDefinition().physics.size.x / 2 + gap;
+		const barrier = world.createRigidBody({ type: "static", position: { x: front + 0.5, y: 1, z: position.z } });
+		world.createCollider({ shape: "cuboid", halfExtents: { x: 0.5, y: 1, z: 5 } }, barrier);
+		body.setLinearVelocity({ x: kmh / 3.6, y: 0, z: 0 });
+
+		const detector = new ContactImpactDetector();
+		let impacts = 0;
+		let touched = false;
+		for (let i = 0; i < 40; i++) {
+			sim.frame(FRAME);
+			touched ||= world.contactEventCount() > 0;
+			if (detector.update(world, body, FRAME) > 0) impacts++;
+		}
+		// sem contato, o silêncio não provaria nada
+		expect(touched).toBe(true);
+		expect(impacts).toBe(expected);
 	});
 
 	it("raspagem: começa depois da batida, usa a velocidade relativa do contato mais forte e acaba com ele", () => {
