@@ -86,7 +86,7 @@ Status: **aceita** (já vale no projeto), **proposta** (recomendada por este pla
 <a id="d04"></a>
 ### D04 — A roda consulta uma função do piso, não uma malha
 
-- **Status:** hipótese, a provar em T03.2. **Origem:** R15; inspirada no contato por distância ao eixo do Slow Roads.
+- **Status:** aprovada em 2026-12-30, pela [prova do contato](03-conducao-e-camera.md#prova-do-contato). **Origem:** R15; inspirada no contato por distância ao eixo do Slow Roads.
 - **Contexto:** hoje cada roda lança um raio nos colisores do Rapier. Em relevo, isso depende de malha pronta, traz trancos nas emendas e não diz de que material é o piso.
 - **Escolha:** as rodas perguntam altura, normal e superfície a uma função calculada dos mesmos dados que desenham a estrada. Os colisores do Rapier ficam para o chassi e para obstáculos. Em lugares montados à mão, como o bairro, a mesma pergunta é respondida por raio.
 - **Consequência:** desenho e contato precisam usar a mesma grade e a mesma interpolação.

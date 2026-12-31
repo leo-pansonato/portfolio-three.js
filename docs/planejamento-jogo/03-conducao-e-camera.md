@@ -57,6 +57,22 @@ Por roda e por passo:
 
 Entre dois pisos, `grip` e resistência são misturados pelos pesos de [07](07-biomas-e-jornadas.md#superfícies). Os valores de cada superfície moram lá.
 
+### Prova do contato
+
+T03.2, 2026-12-30: função do piso contra raio na malha, no mesmo carro, trajeto e velocidade. Tranco é a variação brusca da força de cada roda entre passos vizinhos, sobre a carga estática (percentil 99).
+
+| Trecho | Carro | Função | Malha da mesma grade | Malha 4 vezes mais fina |
+| --- | --- | --- | --- | --- |
+| Morro a 90 km/h | M4 | 3,0% | 14,8% | 3,2% |
+| Morro a 90 km/h | G63 | 4,5% | 15,5% | 4,7% |
+| Crista curta a 72 km/h | M4 | 3,7% | 17,3% | 4,3% |
+| Crista curta a 72 km/h | G63 | 6,1% | 19,4% | 6,8% |
+| Volta a 54 km/h | M4 | 5,5% | 8,6% | 8,6% |
+
+- **Veredito:** a função é tão lisa quanto a malha quatro vezes mais fina, que tem 102 mil triângulos nesta volta. [D04](decisoes.md#d04) aprovada.
+- **Custo do passo:** igual entre os três até 108 km/h (0,10 ms).
+- **Atenção para T05.5 e T06.3:** a 250 km/h o passo sobe para 0,65 ms com a malha do chassi, e 1,35 ms com a fina: a detecção contínua de colisão do chassi visita mais triângulos. Colisores por trecho e sem detalhe extra.
+
 ## Pneu parado e baixa velocidade
 
 O modelo atual calcula força a partir do escorregamento, então precisa escorregar um pouco para segurar o carro numa subida. Proposta: abaixo de 0,5 m/s, com freio ou marcha engatada, prender cada roda por uma mola e um amortecedor virtuais ao ponto onde parou, limitados pela aderência disponível. A transição de volta ao modelo normal é gradual.

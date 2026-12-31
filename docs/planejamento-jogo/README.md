@@ -2,7 +2,7 @@
 
 Índice vivo. Comece por aqui, siga a ordem da tabela e volte para saber em que ponto o plano está.
 
-- **Situação:** planejamento concluído e revisado em 2026-12-30. Construção iniciada em 2026-12-30: T02.1 e T03.1 concluídas.
+- **Situação:** planejamento concluído e revisado em 2026-12-30. Construção iniciada em 2026-12-30: T02.1, T03.1 e T03.2 concluídas.
 - **Início:** 2026-12-30.
 - **Próxima ação:** ver [Próxima ação](#próxima-ação).
 
@@ -68,10 +68,10 @@ Estado do **planejamento**; validação no jogo é outra coisa e está nos crit�
 ## Próxima ação
 
 1. **Usuário:** o plano foi aprovado em 2026-12-30; faltam as [decisões em aberto](15-roteiro-de-construcao-e-revisao.md#decisões-do-usuário).
-2. **Construção:** T03.2, comparar a função do piso com o raio contra malha. Resultado da anterior na [pista de prova](03-conducao-e-camera.md#pista-de-prova).
+2. **Construção:** T03.4, aderência e resistência por superfície. A ordem é [funcional primeiro](15-roteiro-de-construcao-e-revisao.md#ordem-de-execução-funcional-primeiro), a pedido do usuário.
 
 **Para retomar em outra sessão:** ler este índice, as decisões e o documento da entrega em curso. Tarefa concluída é registrada no `ROADMAP.md`; decisão alterada, em `decisoes.md`.
 
 ## Hipóteses pendentes
 
-As que mais podem mudar o plano: simulação igual em todos os navegadores, contato por função do piso e tempo de gerar um trecho. A lista completa, com a tarefa que resolve cada uma, está na [etapa 15](15-roteiro-de-construcao-e-revisao.md#hipóteses-em-aberto).
+As que mais podem mudar o plano: simulação igual em todos os navegadores e tempo de gerar um trecho. A lista completa, com a tarefa que resolve cada uma, está na [etapa 15](15-roteiro-de-construcao-e-revisao.md#hipóteses-em-aberto).
