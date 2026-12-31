@@ -7,6 +7,8 @@ export type ContactEventSource = Pick<PhysicsWorld, "contactEventCount" | "getCo
 /** Impulso de contato mínimo que soa (N·s) e o de impacto pleno (N·s); entre eles, escala logarítmica */
 const MIN_IMPULSE = 20;
 const FULL_IMPULSE = 20000;
+/** Só há batida se o carro vinha, ou desliza sobre o outro corpo, mais rápido que isto (m/s): 1 km/h */
+const MIN_SPEED = 1 / 3.6;
 /** Nível do impacto mais fraco que soa (0–1) */
 const MIN_INTENSITY = 0.25;
 /** Sem eventos do par por mais que isto (s), o contato terminou e o próximo é um impacto novo */
@@ -31,7 +33,7 @@ interface PairSlot {
 	slide: number;
 	/** Quadro em que o par teve evento */
 	frame: number;
-	/** O contato em curso já soou (ou foi descartado pelo intervalo mínimo) */
+	/** O contato em curso já soou (ou foi descartado pela velocidade ou pelo intervalo mínimo) */
 	triggered: boolean;
 }
 
@@ -44,8 +46,8 @@ export function impactIntensityFromImpulse(impulse: number): number {
 
 /**
  * Impactos e raspagens de um corpo pelos eventos de força de contato do PhysicsWorld: cada contato soa uma vez, no primeiro
- * quadro com impulso audível (contato contínuo, como empurrar uma caixa, não repete), com intervalo mínimo por par; enquanto
- * continua, `scrape` diz com que força e velocidade ele desliza.
+ * quadro com impulso audível (contato contínuo, como empurrar uma caixa, não repete), acima de 1 km/h e com intervalo mínimo
+ * por par; enquanto continua, `scrape` diz com que força e velocidade ele desliza.
  * Estado fixo por par, sem alocação por quadro.
  */
 export default class ContactImpactDetector {
@@ -54,6 +56,8 @@ export default class ContactImpactDetector {
 	private readonly slots: PairSlot[] = [];
 	private readonly velocity = { x: 0, y: 0, z: 0 };
 	private readonly otherVelocity = { x: 0, y: 0, z: 0 };
+	/** Velocidade do corpo no quadro anterior (m/s): no quadro do contato, a batida já o freou */
+	private lastSpeed = 0;
 	private time = 0;
 	private frame = 0;
 
@@ -118,10 +122,13 @@ export default class ContactImpactDetector {
 			const level = impactIntensityFromImpulse(slot.impulse);
 			if (level === 0) continue;
 			slot.triggered = true;
+			if (Math.max(this.lastSpeed, slot.slide) <= MIN_SPEED) continue;
 			if (this.time - slot.lastTrigger < MIN_INTERVAL) continue;
 			slot.lastTrigger = this.time;
 			intensity = Math.max(intensity, level);
 		}
+		const v = body.getLinearVelocity(this.velocity);
+		this.lastSpeed = Math.hypot(v.x, v.y, v.z);
 		return intensity;
 	}
 
