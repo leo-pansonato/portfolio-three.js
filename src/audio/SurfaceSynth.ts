@@ -1,4 +1,4 @@
-import { VehicleSoundParams } from "./vehicleSound";
+import { createVehicleSoundParams, VehicleSoundParams } from "./vehicleSound";
 
 /** Amostras entre atualizações dos parâmetros (o bloco do Web Audio) */
 const BLOCK = 128;
@@ -6,7 +6,7 @@ const BLOCK = 128;
 const PARAM_TIME = 0.03;
 
 /** Nível de cada som na saída, no máximo do parâmetro */
-const LEVEL = { squeal: 0.17, scrub: 0.75, wind: 0.8, road: 1.1, impact: 0.5 };
+const LEVEL = { squeal: 0.17, scrub: 0.75, wind: 0.8, road: 1.1, grit: 2.2, impact: 0.5 };
 
 /** Frequência do canto de cada pneu com carga estática (Hz): próximas e diferentes, como um conjunto real */
 const SQUEAL_HZ = [
@@ -18,6 +18,12 @@ const SQUEAL_DROP = 0.25;
 const SQUEAL_DROP_SPEED = 18;
 /** Centro do raspar da borracha (Hz): sobe um pouco com o deslize (Hz por m/s) e para no teto, para não virar chiado */
 const SCRUB_HZ = { base: 380, perSpeed: 14, max: 700 };
+/** Em piso solto não há borracha raspando: o pneu empurra grãos, som mais grave e mais fraco */
+const LOOSE_SCRUB = { pitch: 0.7, level: 0.7 };
+/** Quanto o piso mais áspero aumenta o rolamento (fração) */
+const ROUGH_ROAD = 1.4;
+/** Grãos estalando sob as rodas: centro (Hz) e variação com a velocidade (Hz por m/s) */
+const GRIT_HZ = { base: 700, perSpeed: 12 };
 
 /**
  * Modos da carroceria numa batida: frequência (Hz), decaimento (s), nível e quanto o nível depende da força.
@@ -45,6 +51,8 @@ const WAVE_SIZE = 2048;
 const WAVE = Float32Array.from({ length: WAVE_SIZE }, (_, i) => stickSlipWave(i / WAVE_SIZE));
 const WAVE_MEAN = WAVE.reduce((sum, x) => sum + x, 0) / WAVE_SIZE;
 for (let i = 0; i < WAVE_SIZE; i++) WAVE[i] -= WAVE_MEAN;
+
+const PARAMETERS = Object.keys(createVehicleSoundParams()) as (keyof VehicleSoundParams)[];
 
 interface Squeal {
 	phase: number;
@@ -113,10 +121,12 @@ export default class SurfaceSynth {
 	private readonly axles = [new AxleVoice(), new AxleVoice()];
 	private readonly wind = new StateFilter(1.3);
 	private readonly road = new StateFilter(0.9);
+	private readonly grit = new StateFilter(1.2);
 	private readonly impacts: ImpactVoice[] = [];
 	private nextImpact = 0;
 	private windGain = 0;
 	private roadGain = 0;
+	private gritGain = 0;
 	private gust = 0;
 	private seed: number;
 	private readonly step: number;
@@ -127,7 +137,7 @@ export default class SurfaceSynth {
 	) {
 		this.seed = seed;
 		this.step = 1 - Math.exp(-BLOCK / (PARAM_TIME * sampleRate));
-		this.target = { frontSlide: 0, rearSlide: 0, frontLoad: 0, rearLoad: 0, speed: 0, rolling: 0 };
+		this.target = createVehicleSoundParams();
 		this.current = { ...this.target };
 		for (let i = 0; i < IMPACT_VOICES; i++) this.impacts.push(new ImpactVoice());
 	}
@@ -163,20 +173,15 @@ export default class SurfaceSynth {
 
 	private processBlock(out: Float32Array, start: number, count: number): void {
 		const { current, target, sampleRate, step } = this;
-		current.frontSlide += (target.frontSlide - current.frontSlide) * step;
-		current.rearSlide += (target.rearSlide - current.rearSlide) * step;
-		current.frontLoad += (target.frontLoad - current.frontLoad) * step;
-		current.rearLoad += (target.rearLoad - current.rearLoad) * step;
-		current.speed += (target.speed - current.speed) * step;
-		current.rolling += (target.rolling - current.rolling) * step;
+		for (const name of PARAMETERS) current[name] += (target[name] - current[name]) * step;
 
 		out.fill(0, start, start + count);
-		this.addAxle(out, start, count, 0, current.frontSlide, current.frontLoad);
-		this.addAxle(out, start, count, 1, current.rearSlide, current.rearLoad);
+		this.addAxle(out, start, count, 0, current.frontSlide, current.frontLoad, current.frontLooseness);
+		this.addAxle(out, start, count, 1, current.rearSlide, current.rearLoad, current.rearLooseness);
 
-		const { speed } = current;
+		const { looseness, rolling, roughness, speed } = current;
 		const windTo = LEVEL.wind * Math.min(1, speed / 75) ** 2;
-		const roadTo = LEVEL.road * current.rolling * Math.min(1, speed / 60) ** 0.9;
+		const roadTo = LEVEL.road * rolling * (1 + ROUGH_ROAD * roughness) * Math.min(1, speed / 60) ** 0.9;
 		this.wind.tune(180 + 16 * speed, sampleRate);
 		this.road.tune(130 + 4 * speed, sampleRate);
 		// rajadas: variação lenta do nível do vento
@@ -192,19 +197,48 @@ export default class SurfaceSynth {
 		}
 		this.windGain = windTo * gust;
 		this.roadGain = roadTo;
+		this.addGrit(out, start, count, LEVEL.grit * rolling * looseness * Math.min(1, speed / 30));
 
 		for (const voice of this.impacts) if (voice.left > 0) this.addImpact(out, start, count, voice);
 		for (let i = start; i < start + count; i++) out[i] = Math.tanh(out[i]);
 	}
 
-	/** @param slide deslize da borracha (m/s) @param load carga do eixo sobre a estática */
-	private addAxle(out: Float32Array, start: number, count: number, index: number, slide: number, load: number): void {
+	/** Piso solto rolando: estalos esparsos, não um chiado contínuo */
+	private addGrit(out: Float32Array, start: number, count: number, gainTo: number): void {
+		if (gainTo + this.gritGain < 1e-5) {
+			this.gritGain = 0;
+			return;
+		}
+		this.grit.tune(GRIT_HZ.base + GRIT_HZ.perSpeed * this.current.speed, this.sampleRate);
+		for (let i = 0; i < count; i++) {
+			// a potência alta deixa só os picos do ruído: cada um é um grão
+			const grain = this.noise() ** 9;
+			this.grit.step(grain);
+			out[start + i] += this.grit.low * (this.gritGain + ((gainTo - this.gritGain) * (i + 1)) / count);
+		}
+		this.gritGain = gainTo;
+	}
+
+	/**
+	 * @param slide deslize da borracha (m/s)
+	 * @param load carga do eixo sobre a estática
+	 * @param looseness quanto o piso é solto (0–1): nele o pneu não canta
+	 */
+	private addAxle(
+		out: Float32Array,
+		start: number,
+		count: number,
+		index: number,
+		slide: number,
+		load: number,
+		looseness: number,
+	): void {
 		const axle = this.axles[index];
 		const { sampleRate } = this;
 		const weight = Math.sqrt(Math.min(1.6, load));
 		const bite = Math.min(1, slide / 5);
-		const squealTo = LEVEL.squeal * weight * bite * bite * (3 - 2 * bite);
-		const scrubTo = LEVEL.scrub * weight * Math.min(1, slide / 14);
+		const squealTo = LEVEL.squeal * (1 - looseness) * weight * bite * bite * (3 - 2 * bite);
+		const scrubTo = LEVEL.scrub * (1 + (LOOSE_SCRUB.level - 1) * looseness) * weight * Math.min(1, slide / 14);
 		if (squealTo + axle.squealGain + scrubTo + axle.scrubGain < 1e-5) {
 			axle.squealGain = axle.scrubGain = 0;
 			return;
@@ -214,7 +248,9 @@ export default class SurfaceSynth {
 		const driftStep = 1 - Math.exp((-2 * Math.PI * 5) / sampleRate);
 		const jitterStep = 1 - Math.exp((-2 * Math.PI * 70) / sampleRate);
 		const flutterStep = 1 - Math.exp((-2 * Math.PI * 28) / sampleRate);
-		const scrubHz = Math.min(SCRUB_HZ.max, SCRUB_HZ.base + SCRUB_HZ.perSpeed * slide);
+		const scrubHz =
+			Math.min(SCRUB_HZ.max, SCRUB_HZ.base + SCRUB_HZ.perSpeed * slide) *
+			(1 + (LOOSE_SCRUB.pitch - 1) * looseness);
 		axle.scrub.tune(scrubHz, sampleRate);
 		axle.rubber.tune(1.5 * scrubHz, sampleRate);
 		for (let i = 0; i < count; i++) {

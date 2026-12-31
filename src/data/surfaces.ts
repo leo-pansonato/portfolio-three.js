@@ -6,13 +6,15 @@ export interface SurfaceMaterial {
 	readonly rollingCoefficient: number;
 	/** O quanto o piso treme o carro e faz barulho (0–1; 0 = asfalto liso) */
 	readonly roughness: number;
+	/** O quanto o piso é solto (0–1): em vez de borracha e fumaça, o pneu deixa sulco e levanta poeira */
+	readonly looseness: number;
 }
 
 export const SURFACES = {
-	asphalt: { grip: 1, rollingCoefficient: 0, roughness: 0 },
-	wornAsphalt: { grip: 0.93, rollingCoefficient: 0.002, roughness: 0.5 },
-	kerb: { grip: 0.9, rollingCoefficient: 0.002, roughness: 1 },
-	compactSand: { grip: 0.6, rollingCoefficient: 0.05, roughness: 0.6 },
+	asphalt: { grip: 1, rollingCoefficient: 0, roughness: 0, looseness: 0 },
+	wornAsphalt: { grip: 0.93, rollingCoefficient: 0.002, roughness: 0.5, looseness: 0 },
+	kerb: { grip: 0.9, rollingCoefficient: 0.002, roughness: 1, looseness: 0 },
+	compactSand: { grip: 0.6, rollingCoefficient: 0.05, roughness: 0.6, looseness: 1 },
 } as const satisfies Record<string, SurfaceMaterial>;
 
 export type MutableMaterial = { -readonly [K in keyof SurfaceMaterial]: SurfaceMaterial[K] };
@@ -22,4 +24,5 @@ export function copyMaterial(from: SurfaceMaterial, to: MutableMaterial): void {
 	to.grip = from.grip;
 	to.rollingCoefficient = from.rollingCoefficient;
 	to.roughness = from.roughness;
+	to.looseness = from.looseness;
 }

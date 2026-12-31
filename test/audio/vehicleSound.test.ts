@@ -25,7 +25,18 @@ describe("parâmetros dos sons de pneus, piso e vento", () => {
 
 	it("rolando dentro da aderência não há deslize", () => {
 		const params = sound(telemetryAt(20));
-		expect(params).toEqual({ frontSlide: 0, rearSlide: 0, frontLoad: 0, rearLoad: 0, speed: 20, rolling: 1 });
+		expect(params).toEqual({ ...createVehicleSoundParams(), speed: 20, rolling: 1 });
+	});
+
+	it("metade do carro na areia: a média do rolamento e o piso da roda que mais desliza", () => {
+		const telemetry = telemetryAt(20);
+		for (const i of [1, 3]) Object.assign(telemetry.wheels[i], { surfaceLooseness: 1, surfaceRoughness: 0.6 });
+		Object.assign(telemetry.wheels[3], { angularVelocity: 0, normalizedSlip: 5 });
+		const params = sound(telemetry);
+		expect(params.looseness).toBeCloseTo(0.5);
+		expect(params.roughness).toBeCloseTo(0.3);
+		expect(params.rearLooseness).toBe(1);
+		expect(params.frontLooseness).toBe(0);
 	});
 
 	it("separa os eixos e usa a roda que mais desliza, com a carga dela", () => {

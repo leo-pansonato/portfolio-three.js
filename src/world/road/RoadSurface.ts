@@ -183,6 +183,7 @@ export default class RoadSurface implements SurfaceProbe {
 		this.material.grip = this.materialAt(from, to, column, 0, u, v);
 		this.material.rollingCoefficient = this.materialAt(from, to, column, 1, u, v);
 		this.material.roughness = this.materialAt(from, to, column, 2, u, v);
+		this.material.looseness = this.materialAt(from, to, column, 3, u, v);
 
 		// pesos da Catmull-Rom e das derivadas em u
 		const before = ((row + rows - 1) % rows) * columns;

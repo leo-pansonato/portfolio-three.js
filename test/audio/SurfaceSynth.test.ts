@@ -62,6 +62,23 @@ describe("SurfaceSynth", () => {
 		}
 	});
 
+	it("na areia o pneu não canta, e o rolamento soa mais que no asfalto sem virar chiado", () => {
+		const sound = (params: Partial<VehicleSoundParams>) => {
+			const synth = new SurfaceSynth(RATE);
+			Object.assign(synth.target, params);
+			render(synth, 0.3);
+			return render(synth, 1);
+		};
+		const rolling = { speed: 17, rolling: 1 };
+		const sand = { looseness: 1, roughness: 0.6, frontLooseness: 1, rearLooseness: 1 };
+		const [road, loose] = [sound(rolling), sound({ ...rolling, ...sand })];
+		expect(rms(loose)).toBeGreaterThan(1.5 * rms(road));
+		expect(rms(loose)).toBeLessThan(5 * rms(road));
+		expect(trebleShare(loose, 3000)).toBeLessThan(0.1);
+		const slide = { ...rolling, rearSlide: 8, rearLoad: 1 };
+		expect(rms(sound({ ...slide, ...sand }))).toBeLessThan(rms(sound(slide)));
+	});
+
 	it("batida mais forte soa mais, decai e termina em silêncio", () => {
 		const hit = (intensity: number) => {
 			const synth = new SurfaceSynth(RATE);
@@ -85,6 +102,8 @@ describe("SurfaceSynth", () => {
 			rearLoad: 3,
 			speed: 90,
 			rolling: 1,
+			roughness: 1,
+			looseness: 0.5,
 		});
 		for (let i = 0; i < 5; i++) {
 			synth.hit(1);
