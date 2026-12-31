@@ -6,7 +6,7 @@ import DawnTransition from "../render/DawnTransition";
 import { ModelEntrance } from "../render/VehicleView";
 
 /** Na tomada da roda, os discos esquentam até esta temperatura (°C), neste tempo (s) */
-const BRAKE_SHOW_TEMPERATURE = 800;
+const BRAKE_SHOW_TEMPERATURE = 690;
 const BRAKE_WARM_TIME = 2;
 /** Na tomada da lanterna, a luz de freio espera e acende nestes tempos (s) */
 const BRAKE_LIGHT_DELAY = 1.2;
