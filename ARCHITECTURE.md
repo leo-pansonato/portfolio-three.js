@@ -87,6 +87,11 @@ Inicialização assíncrona: `Game.initialize()` aguarda `RapierPhysicsWorld.cre
 
 ## 3. Subsistemas
 
+### 3.0 Base da simulação — `src/core/` [Implementado]
+
+- `math`: seno, exponencial e parentes com o mesmo resultado em qualquer motor; a simulação não usa os do `Math` (lint). `random`: sorteio que depende só do lugar. `coordinates`: setor, célula, trecho e posição local **[ainda sem uso no jogo]**.
+- **Núcleo** (`core`, `data`, `vehicle`, `world`, `physics/PhysicsWorld`): não importa apresentação, DOM, cena do Three, relógio nem `Math.random`; regras em `eslint.config.mjs`. `tools/determinism` compara a trajetória bit a bit entre motores no CI.
+
 ### 3.1 Física — `src/physics/` [Implementado]
 
 - Contrato `PhysicsWorld` (`physics/PhysicsWorld.ts`): `PhysicsBody` (pose, velocidades, leituras em `out`, impulso no centro de massa e em ponto, velocidade em ponto), criação/remoção de corpos e colisores (caixa com centro de massa deslocado, `ColliderConfig.centerOfMass`), pré-passo, `update` em passo fixo, interpolação, `castRay` (distância ou null), `castRayWithNormal` (distância, ponto, normal e corpo atingido, com corpo excluído, em `out`; vê os colisores do fim do último passo), eventos de força de contato (`ColliderConfig.contactForceThreshold` em N; `contactEventCount`/`getContactEvent` com corpos, impulso em N·s e ponto médio, de todos os passos do último `update`, até 64, buffer pré-alocado), `countObjects`. SI e eixos do ADR-0002 documentados nos tipos.

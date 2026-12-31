@@ -83,7 +83,7 @@ flowchart TB
 - `s` é a ordem ao longo do caminho, não substitui a posição: dois trechos podem estar próximos no espaço e distantes em `s`.
 
 ```ts
-/** (novo) src/core/coordinates.ts */
+/** src/core/coordinates.ts (T02.5) */
 interface GlobalPosition { sectorX: number; sectorZ: number; x: number; y: number; z: number } // m
 interface RoutePosition { routeId: string; s: number; d: number } // m
 ```
@@ -123,6 +123,13 @@ Dois níveis, porque o custo é diferente.
 - **Operações permitidas** no núcleo repetível: `+ − × ÷`, `Math.sqrt`, comparação, inteiros de 32 bits com `Math.imul`. A raiz quadrada precisa de teste nos três navegadores, porque o texto que consultei a trata como exata mas não é garantia do padrão.
 - **Substituir** seno, cosseno, arco tangente, potência, exponencial e hipotenusa por funções próprias, com erro máximo declarado e teste.
 - **Proibido** no núcleo: `Math.random`, data e hora, ordem de chegada de tarefas.
+
+**Implementado (T02.3 e T02.4), 2026-12-30.** As funções ficam em `src/core/math.ts` (erro de até 2 unidades da última casa; 4 em tangente e potência) e o sorteio em `src/core/random.ts`. O lint impede `Math.sin` e parentes, e o operador `**`, no núcleo.
+
+- **Resultado:** o mesmo roteiro de 15 s, com os dois carros no plano e em três pontos da pista de prova, deu trajetória idêntica bit a bit no Node 22, Chromium 161, Firefox 162 e WebKit 27, no Linux do CI. A raiz quadrada também coincidiu.
+- **Como repetir:** `.github/workflows/determinism.yml` compara os motores em cada PR que toca a simulação (`tools/determinism`).
+- **Falta provar:** aparelhos com processador ARM, como celulares e Macs recentes; o CI só tem x86.
+- **Custo:** passo mediano da física de 0,072 para 0,084 ms.
 
 ## Medição e orçamentos
 
