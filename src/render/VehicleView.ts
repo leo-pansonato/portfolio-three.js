@@ -36,6 +36,8 @@ const SPARK_REACH = [0.25, 2.1] as const;
 /** Raio do disco sobre o da roda e distância do centro da roda, para fora, de onde a faísca sai pelos raios (m) */
 const DISC_RADIUS = 0.5;
 const SPARK_OFFSET = [0.05, 0.13] as const;
+/** Parte do disco de onde as faíscas saem: ângulo a partir do ponto mais baixo, para trás (rad) */
+const SPARK_ARC = [-Math.PI / 4, (3 * Math.PI) / 4] as const;
 
 /** Pose visual de uma roda, interpolada entre os dois últimos passos */
 interface WheelPose {
@@ -331,15 +333,16 @@ export default class VehicleView {
 				.applyQuaternion(this.renderQuaternion);
 			const rim = wheel.angularVelocity * radius;
 			for (; this.sparkDebt[i] >= 1; this.sparkDebt[i]--) {
-				// jato: sai de um ponto só, embaixo e atrás no disco, no sentido em que a borda anda
-				const angle = 0.55 + 0.2 * (Math.random() - 0.5);
+				// de qualquer ponto da metade de trás e de baixo do disco: ângulo a partir do chão, para trás
+				const angle = SPARK_ARC[0] + (SPARK_ARC[1] - SPARK_ARC[0]) * Math.random();
 				const back = radius * Math.sin(angle);
 				const down = radius * Math.cos(angle);
 				const offset = THREE.MathUtils.lerp(SPARK_OFFSET[0], SPARK_OFFSET[1], Math.random());
 				// a maioria segue o jato; poucas se espalham
 				const spread = Math.random() ** 3;
-				const along = -rim * (1 - 0.7 * spread * Math.random());
-				const up = 0.12 * rim + (Math.random() - 0.35) * (0.8 + 4 * spread);
+				// segue a borda do disco, e o ar empurra todas para trás
+				const along = -rim * (0.6 + 0.4 * Math.cos(angle)) * (1 - 0.7 * spread * Math.random());
+				const up = 0.3 * rim * Math.sin(angle) + (Math.random() - 0.35) * (0.8 + 4 * spread);
 				const out = 0.8 + 1.2 * Math.random() + 3 * spread;
 				this.sparks.emit(
 					worldPosition.x - back * forward.x + offset * outward.x,
