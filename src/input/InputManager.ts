@@ -1,5 +1,6 @@
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, INPUT_ACTIONS, InputAction, InputBindings } from "./InputBindings";
 import GamepadMenuReader, { MenuCommand } from "./GamepadMenuReader";
+import { DEFAULT_STEERING } from "./steering";
 import { createInputFrame, createLookInput, InputFrame, LookInput } from "./InputFrame";
 
 type ActionHandler = () => void;
@@ -26,6 +27,11 @@ export default class InputManager {
 	readonly frame: InputFrame = createInputFrame();
 	/** Olhar livre (mouse e analógico) deste quadro (reescrito em update) */
 	readonly look: LookInput = createLookInput();
+
+	/** Zona morta do analógico da direção (0–1, reescalada) */
+	steerDeadzone = DEFAULT_STEERING.deadzone;
+	/** Expoente da curva dele: 1 = linear; acima disso, mais precisão perto do centro */
+	steerCurve = DEFAULT_STEERING.stickCurve;
 
 	/** O jogador soltou o ponteiro (Esc do navegador), sem ter pedido isso ao jogo */
 	onPointerLost: (() => void) | null = null;
@@ -226,6 +232,7 @@ export default class InputManager {
 		frame.throttle = this.throttle;
 		frame.brake = this.brake;
 		frame.steer = this.right - this.left;
+		frame.steerDigital = this.isKeyHeld("left") || this.isKeyHeld("right");
 		frame.handbrake = this.isControlHeld("handbrake");
 		frame.boost = this.isControlHeld("boost");
 
@@ -277,7 +284,7 @@ export default class InputManager {
 		}
 
 		if (axes.length > config.steerAxis) {
-			const steer = this.applyDeadzone(axes[config.steerAxis]);
+			const steer = this.shapeSteering(axes[config.steerAxis]);
 			if (steer < 0) {
 				this.left = -steer;
 			} else if (steer > 0) {
@@ -350,11 +357,9 @@ export default class InputManager {
 		return button !== undefined && this.gamepadPrevButtons[button] === true;
 	}
 
-	private applyDeadzone(value: number): number {
-		const deadzone = this.bindings.gamepad.deadzone;
-		if (Math.abs(value) < deadzone) return 0;
-		const sign = value > 0 ? 1 : -1;
-		return (sign * (Math.abs(value) - deadzone)) / (1 - deadzone);
+	private shapeSteering(value: number): number {
+		const travel = (Math.abs(value) - this.steerDeadzone) / (1 - this.steerDeadzone);
+		return travel > 0 ? Math.sign(value) * Math.pow(Math.min(1, travel), this.steerCurve) : 0;
 	}
 
 	private handleKeyDown(e: KeyboardEvent): void {

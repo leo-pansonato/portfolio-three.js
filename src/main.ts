@@ -356,6 +356,9 @@ class Game {
 			if (before) this.cameraController.setMode(now.camera.mode);
 		}
 		this.player.counterSteer = now.counterSteer;
+		this.player.steeringSpeed = now.steering.speed;
+		this.inputManager.steerDeadzone = now.steering.deadzone;
+		this.inputManager.steerCurve = now.steering.stickCurve;
 		if (now.audio !== before?.audio) {
 			this.audio.setMuted(now.audio.muted);
 			this.audio.setVolumes(now.audio);

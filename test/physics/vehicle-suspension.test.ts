@@ -239,7 +239,7 @@ describe.each(VEHICLES)("suspensão própria — %s", (id) => {
 				definition(id, (d) => (d.suspension.antiRollStiffness = { front, rear })),
 			);
 			rig.steps(120);
-			rig.analog.steer = -0.2;
+			rig.analog.steer = -0.4;
 			const speed = () => {
 				const v = rig.physics.chassisBody.getLinearVelocity({ x: 0, y: 0, z: 0 });
 				return Math.hypot(v.x, v.z);

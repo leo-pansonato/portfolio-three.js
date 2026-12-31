@@ -1,6 +1,6 @@
 import type { VehicleDefinition } from "../../../data/vehicles";
 import { keyLabel, resolveKeys } from "../../../settings/keys";
-import { COUNTER_STEER_RANGES } from "../../../settings/settings";
+import { COUNTER_STEER_RANGES, STEERING_RANGES } from "../../../settings/settings";
 import type { StabilityLevel } from "../../../vehicle/assists/DriverAssists";
 import { TRANSMISSION_MODES } from "../../../vehicle/GearSelector";
 import { TRANSMISSION_NAMES } from "../../format";
@@ -8,11 +8,25 @@ import { Choice, Range, SkewButton, Toggle } from "../controls";
 import { CUSTOM_SUMMARY, DRIVE_PRESETS, findPreset } from "../drivePresets";
 import { TabProps } from "./TabProps";
 
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+
 /** Ajuste da assistência de drift, comum a todos os carros */
 const DRIFT = [
 	{ name: "strength", label: "Intensidade", hint: "Quanto o volante corrige sozinho" },
 	{ name: "speed", label: "Rapidez", hint: "Velocidade da correção" },
 	{ name: "authority", label: "Seu controle", hint: "Quanto você consegue abrir o drift" },
+] as const;
+
+/** Resposta do volante, comum a todos os carros */
+const STEERING = [
+	{ name: "speed", label: "Rapidez em velocidade", hint: "Menor deixa o carro mais calmo", format: percent },
+	{
+		name: "stickCurve",
+		label: "Precisão do analógico",
+		hint: "Suaviza os movimentos pequenos",
+		format: (value: number) => percent((value - 1) / 2),
+	},
+	{ name: "deadzone", label: "Zona morta do analógico", hint: "Folga no centro do controle", format: percent },
 ] as const;
 
 const TRANSMISSIONS = TRANSMISSION_MODES.map((value) => ({ value, label: TRANSMISSION_NAMES[value] }));
@@ -22,8 +36,6 @@ const STABILITY_LEVELS: { value: StabilityLevel; label: string }[] = [
 	{ value: "sport", label: "Esportivo" },
 	{ value: "normal", label: "Ligado" },
 ];
-
-const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 interface DrivingTabProps extends TabProps {
 	vehicleId: string;
@@ -93,11 +105,23 @@ export default function DrivingTab({ settings, state, vehicleId, vehicle }: Driv
 						onChange={(counterSteer) => settings.setVehicle(vehicleId, { counterSteer })}
 					/>
 				</div>
-				{assists.counterSteer && (
-					<aside className="menu-aside">
-						<h3>Ajuste do drift</h3>
-						<p>Vale para todos os carros.</p>
-						{DRIFT.map(({ name, label, hint }) => (
+				<aside className="menu-aside">
+					<h3>Volante</h3>
+					<p>Vale para todos os carros.</p>
+					{STEERING.map(({ name, ...row }) => (
+						<Range
+							key={name}
+							{...row}
+							min={STEERING_RANGES[name][0]}
+							max={STEERING_RANGES[name][1]}
+							step={name === "deadzone" ? 0.01 : 0.1}
+							value={state.steering[name]}
+							onChange={(value) => settings.set("steering", { [name]: value })}
+						/>
+					))}
+					{assists.counterSteer && <h3>Drift</h3>}
+					{assists.counterSteer &&
+						DRIFT.map(({ name, label, hint }) => (
 							<Range
 								key={name}
 								label={label}
@@ -110,8 +134,7 @@ export default function DrivingTab({ settings, state, vehicleId, vehicle }: Driv
 								onChange={(value) => settings.set("counterSteer", { [name]: value })}
 							/>
 						))}
-					</aside>
-				)}
+				</aside>
 			</div>
 		</>
 	);

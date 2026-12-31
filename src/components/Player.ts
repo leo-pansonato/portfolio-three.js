@@ -6,6 +6,7 @@ import { buildVehicle } from "../game/garage/buildVehicle";
 import { InputFrame } from "../input/InputFrame";
 import LightCar from "../render/LightCar";
 import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
+import { DEFAULT_STEERING } from "../input/steering";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import DriverAssists from "../vehicle/assists/DriverAssists";
 import VehicleControl from "../vehicle/VehicleControl";
@@ -35,6 +36,8 @@ export default class Player extends Entity {
 	private readonly vehicleSettings = new Map<string, Readonly<VehicleSettings>>();
 	/** Ajuste fino do contraesterço automático, comum a todos os veículos */
 	counterSteer: Readonly<CounterSteerSettings> = DEFAULT_COUNTER_STEER;
+	/** Rapidez da direção em velocidade, comum a todos os carros (1 = padrão) */
+	steeringSpeed = DEFAULT_STEERING.speed;
 
 	public physics!: VehiclePhysics;
 	private readonly view: VehicleView;
@@ -110,6 +113,7 @@ export default class Player extends Entity {
 		const { steering, counterSteer } = this.assists.settings;
 		this.control.steeringHelp = steering;
 		this.control.counterSteer = counterSteer ? this.counterSteer : null;
+		this.control.steering.speed = this.steeringSpeed;
 		const commands = this.control.step(
 			this.input,
 			physics.forwardSpeed(),

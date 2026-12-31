@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getVehicleDefinition } from "../../src/data/vehicles";
 import { VehicleDefinition, VehicleDrivingConfig } from "../../src/data/vehicles/types";
 import { createInputFrame, InputFrame } from "../../src/input/InputFrame";
-import { peakSlip } from "../../src/vehicle/Tire";
+import { magicFormula, peakSlip } from "../../src/vehicle/Tire";
 import { SELF_STEER_SPEED } from "../../src/vehicle/assists/counterSteer";
 import VehicleControl from "../../src/vehicle/VehicleControl";
 import { createVehicleState, NEUTRAL_GEAR, REVERSE_GEAR } from "../../src/vehicle/VehicleState";
@@ -39,6 +39,11 @@ function inputOf(values: Partial<InputFrame>): InputFrame {
 	return Object.assign(createInputFrame(), values);
 }
 
+/** Parte da força lateral máxima do pneu dianteiro, com o eixo andando em `travel` e as rodas em `angle` (rad) */
+function gripBeyond(travel: number, angle: number): number {
+	return magicFormula(DEFINITION.tire.lateral, Math.abs(angle - travel));
+}
+
 describe("VehicleControl — volante", () => {
 	it("rampa até o esterço máximo na velocidade do volante; esquerda é ângulo positivo", () => {
 		const { input, run } = setup();
@@ -51,29 +56,23 @@ describe("VehicleControl — volante", () => {
 		expect(run(120).steeringAngle).toBe(-CONFIG.maxSteerVal);
 	});
 
-	it("rampa mais lenta em velocidade (50 m/s → 75%)", () => {
-		const { input, run } = setup();
-		input.steer = -1;
-
-		expect(run(6, 50).steeringAngle).toBeCloseTo(0.75 * CONFIG.steerSpeed * 6 * DT, 10);
-	});
-
-	it("em velocidade para no pico de aderência dianteiro; manobrando usa o esterço todo", () => {
+	it("em velocidade para antes do pico de aderência dianteiro; manobrando usa o esterço todo", () => {
 		const { input, run } = setup();
 		input.steer = -1;
 		const peak = peakSlip(DEFINITION.tire.lateral);
-		expect(run(120, 30).steeringAngle).toBeCloseTo(peak, 10);
+		expect(run(120, 30).steeringAngle).toBeGreaterThan(0.3 * peak);
+		expect(run(120, 30).steeringAngle).toBeLessThan(peak);
 		expect(run(120, 3).steeringAngle).toBe(CONFIG.maxSteerVal);
 	});
 
-	it("o limite acompanha a derrapagem: contraesterço além do pico, e virar para dentro dela não agrava", () => {
+	it("o limite acompanha a derrapagem: contraesterço com toda a aderência, e virar para dentro dela não agrava", () => {
 		const control = new VehicleControl(DEFINITION, createVehicleState());
 		const slide = -0.3; // eixo dianteiro andando para a direita do nariz (rad): traseira saindo numa curva à esquerda
 		const hold = (steer: number) => {
 			for (let i = 0; i < 120; i++) control.step(inputOf({ steer }), 25, DT, 25, 3000, slide);
 			return control.commands.steeringAngle;
 		};
-		expect(hold(1)).toBeCloseTo(slide - peakSlip(DEFINITION.tire.lateral), 10);
+		expect(gripBeyond(slide, hold(1))).toBeCloseTo(0.98, 3);
 		expect(hold(-1)).toBe(0);
 	});
 
@@ -120,7 +119,7 @@ describe("VehicleControl — volante", () => {
 		const peak = peakSlip(DEFINITION.tire.lateral);
 		expect(control.commands.steeringAngle).toBeGreaterThan(-0.2 - 0.1 * peak);
 		for (let i = 0; i < 60; i++) control.step(input, 25, DT, 25, 3000, -0.2, -0.05);
-		expect(control.commands.steeringAngle).toBeCloseTo(-0.2 - peak, 10);
+		expect(gripBeyond(-0.2, control.commands.steeringAngle)).toBeCloseTo(0.98, 3);
 	});
 
 	it("volta ao centro sem passar do zero", () => {

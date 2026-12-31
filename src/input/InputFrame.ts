@@ -10,6 +10,8 @@ export interface InputFrame {
 	brake: number;
 	/** Volante (−1 esquerda, +1 direita) */
 	steer: number;
+	/** `steer` veio de uma tecla: vale −1, 0 ou +1, e quem dirige o carro o suaviza */
+	steerDigital: boolean;
 	handbrake: boolean;
 	boost: boolean;
 }
@@ -31,7 +33,7 @@ export interface LookInput {
 }
 
 export function createInputFrame(): InputFrame {
-	return { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false };
+	return { throttle: 0, brake: 0, steer: 0, steerDigital: false, handbrake: false, boost: false };
 }
 
 export function createLookInput(): LookInput {
