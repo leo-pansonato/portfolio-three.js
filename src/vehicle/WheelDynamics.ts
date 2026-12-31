@@ -1,3 +1,4 @@
+import { atan, hypot, tan } from "../core/math";
 import Tire, { slipAngle, slipRatio, TireForces } from "./Tire";
 
 /** Estado de runtime de uma roda; reescrito no lugar por WheelDynamics.step */
@@ -203,7 +204,7 @@ export default class WheelDynamics {
 		const fastest = Math.max(Math.abs(vx), Math.abs(vy), Math.abs(omega * this.radius));
 		const share = load > 0 ? Math.min(1, (HOLD_SPEED[1] - fastest) / (HOLD_SPEED[1] - HOLD_SPEED[0])) : 0;
 		step.longitudinalHold = hold(wheel.longitudinalHold, slide, share, this.tire.peakSlipRatio * lowSpeed, dt);
-		step.lateralHold = hold(wheel.lateralHold, sideSlide, share, Math.tan(this.tire.peakSlipAngle) * lowSpeed, dt);
+		step.lateralHold = hold(wheel.lateralHold, sideSlide, share, tan(this.tire.peakSlipAngle) * lowSpeed, dt);
 		step.unscaledLateralForce = 0;
 		step.lateralAngle = angle;
 		if (load > 0) {
@@ -211,7 +212,7 @@ export default class WheelDynamics {
 			const heldRatio = ratio + step.longitudinalHold / denominator;
 			const fy = this.solveLateral(heldRatio, held, denominator, (dt * inverseLateralMass) / denominator, load);
 			step.unscaledLateralForce = fy;
-			step.lateralAngle = Math.atan((held + fy * dt * inverseLateralMass) / denominator);
+			step.lateralAngle = atan((held + fy * dt * inverseLateralMass) / denominator);
 		}
 	}
 
@@ -280,9 +281,9 @@ export default class WheelDynamics {
 		if (load > 0) {
 			const maxLongitudinal = this.tire.config.longitudinal.peakFriction * load;
 			const maxLateral = this.tire.config.lateral.peakFriction * load;
-			const usage = (fx / maxLongitudinal) ** 2 + (fy / maxLateral) ** 2;
+			const usage = hypot(fx / maxLongitudinal, fy / maxLateral);
 			if (usage > 1) {
-				const scale = 1 / Math.sqrt(usage);
+				const scale = 1 / usage;
 				fx *= scale;
 				fy *= scale;
 			}
@@ -361,18 +362,16 @@ export default class WheelDynamics {
 		const base = lateralSpeed / denominator;
 		let low = -limit;
 		let high = limit;
-		let lowValue =
-			low - this.tire.computeForces(ratio, Math.atan(base + compliance * low), load, this.forces).lateral;
+		let lowValue = low - this.tire.computeForces(ratio, atan(base + compliance * low), load, this.forces).lateral;
 		let highValue =
-			high - this.tire.computeForces(ratio, Math.atan(base + compliance * high), load, this.forces).lateral;
+			high - this.tire.computeForces(ratio, atan(base + compliance * high), load, this.forces).lateral;
 		if (lowValue >= 0) return low;
 		if (highValue <= 0) return high;
 		let side = 0;
 		let x = 0;
 		for (let i = 0; i < MAX_ITERATIONS; i++) {
 			x = (low * highValue - high * lowValue) / (highValue - lowValue);
-			const value =
-				x - this.tire.computeForces(ratio, Math.atan(base + compliance * x), load, this.forces).lateral;
+			const value = x - this.tire.computeForces(ratio, atan(base + compliance * x), load, this.forces).lateral;
 			if (Math.abs(value) <= RELATIVE_TOLERANCE * limit) break;
 			if (value < 0) {
 				low = x;

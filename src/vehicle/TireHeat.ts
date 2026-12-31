@@ -1,3 +1,4 @@
+import { exp } from "../core/math";
 /** Temperatura do ar e do asfalto (°C) */
 const AMBIENT = 25;
 /** Pneu já rodado, como num carro em uso (°C) */
@@ -68,11 +69,11 @@ export default class TireHeat {
 		const rubber = Math.min(RUBBER_SHARE[1], Math.max(RUBBER_SHARE[0], split));
 
 		const capacity = this.fullCapacity * share;
-		const cooling = (this.surface - this.tread) * (1 - Math.exp(-SKIN_COOLING * dt));
+		const cooling = (this.surface - this.tread) * (1 - exp(-SKIN_COOLING * dt));
 		this.surface += (rubber * frictionPower * dt) / capacity - cooling;
 		this.tread += (cooling * share) / TREAD_RATIO - (this.tread - AMBIENT) * TREAD_COOLING * dt;
 
-		let vapor = Math.max(0, this.surface - VAPOR_TEMPERATURE) * (1 - Math.exp(-VAPOR_RATE * dt));
+		let vapor = Math.max(0, this.surface - VAPOR_TEMPERATURE) * (1 - exp(-VAPOR_RATE * dt));
 		vapor = Math.max(vapor, this.surface - MAX_TEMPERATURE);
 		this.surface -= vapor;
 		this.vaporPower = (vapor * capacity) / dt;

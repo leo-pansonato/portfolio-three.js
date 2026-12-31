@@ -1,3 +1,4 @@
+import { cos, sin } from "../../core/math";
 import { VehicleDefinition } from "../../data/vehicles/types";
 import { peakSlip } from "../Tire";
 import { VehicleCommands } from "../VehicleControl";
@@ -186,7 +187,7 @@ export default class DriverAssists {
 		const forward = telemetry.forwardSpeed + yawRate * z;
 		const right = telemetry.lateralSpeed - yawRate * (x - this.definition.physics.centerOfMass.x);
 		const wheel = this.wheel;
-		wheel.contactSpeed = forward * Math.cos(source.steering) - right * Math.sin(source.steering);
+		wheel.contactSpeed = forward * cos(source.steering) - right * sin(source.steering);
 		wheel.angularVelocity = source.angularVelocity;
 		wheel.longitudinalForce = source.longitudinalForce;
 		wheel.driveTorque = source.driveTorque;
