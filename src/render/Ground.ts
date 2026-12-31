@@ -41,6 +41,7 @@ const PARS = /* glsl */ `
 	uniform sampler2D yardColor;
 	uniform sampler2D yardSurface;
 	uniform sampler2D macroMap;
+	uniform float runway;
 	#ifdef USE_SKY
 		uniform sampler2D horizonMap;
 	#endif
@@ -99,8 +100,8 @@ const PARS = /* glsl */ `
 		#ifdef USE_ROAD_GRID
 			sand = smoothstep(0.3, 0.7, vZone.x + 0.7 * (macro.a - 0.5));
 		#endif
-		#ifdef NO_RUNWAY
-			road = 0.0;
+		#ifndef USE_ROAD_GRID
+			road *= runway;
 		#endif
 
 		// o eixo v da imagem aponta para −Z
@@ -139,6 +140,9 @@ const PARS = /* glsl */ `
 
 		// emendas seladas com betume
 		float seam = band(edge, 0.03, pixel.y);
+		#ifndef USE_ROAD_GRID
+			seam *= runway;
+		#endif
 		albedo = mix(albedo, vec3(0.012), 0.85 * seam);
 		roughness = mix(roughness, 0.45, 0.85 * seam);
 
@@ -149,9 +153,8 @@ const PARS = /* glsl */ `
 		float border = step(index, 0.5) + step(LANES - 0.5, index);
 		float dash = band(mod(lane.x, 12.0) - 6.0, 2.0, pixel.x);
 		float paint = inside * band(line, 0.065, pixel.y) * max(min(border, 1.0), dash);
-		#ifdef NO_RUNWAY
-			paint = 0.0;
-			seam = 0.0;
+		#ifndef USE_ROAD_GRID
+			paint *= runway;
 		#endif
 		float wear = smoothstep(0.25, 0.75, macro.a * 0.55 + macro.g * 0.45);
 		paint *= mix(1.0, smoothstep(0.1, 0.5, 0.85 - 0.6 * wear + 3.0 * (roadAlbedo.r - 0.014)), 0.8);
@@ -190,15 +193,15 @@ const PARS = /* glsl */ `
 
 /**
  * Piso visual: asfalto PBR com pista pintada e fusão com o horizonte do céu.
- * Tudo é avaliado no fragmento de um único plano, mais a malha de uma via com relevo, se houver. Dono das malhas e das
- * texturas geradas.
+ * Tudo é avaliado no fragmento, no plano e nas malhas de vias com relevo. Dono do plano, dos materiais e das texturas.
  */
 export default class Ground {
 	readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
 
-	/** Via com relevo, no mundo; a pista pintada no plano some com ela */
-	road: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null;
+	/** Uma malha de cada material */
+	readonly samples = new THREE.Group();
 
+	private readonly roadMaterial: THREE.MeshStandardMaterial;
 	private textures: GroundTextures | null = null;
 	private horizon: THREE.WebGLRenderTarget | null = null;
 	private readonly uniforms = {
@@ -208,6 +211,8 @@ export default class Ground {
 		yardSurface: { value: null as THREE.Texture | null },
 		macroMap: { value: null as THREE.Texture | null },
 		horizonMap: { value: null as THREE.Texture | null },
+		/** Pista pintada no plano (0 ou 1) */
+		runway: { value: 1 },
 	};
 
 	constructor() {
@@ -219,6 +224,14 @@ export default class Ground {
 		this.mesh.name = "ground";
 		this.mesh.rotation.x = -Math.PI / 2;
 		this.mesh.receiveShadow = true;
+		this.roadMaterial = this.createMaterial();
+		this.roadMaterial.defines = { ...this.roadMaterial.defines, USE_ROAD_GRID: "" };
+		this.samples.add(new THREE.Mesh(this.mesh.geometry, this.roadMaterial));
+	}
+
+	/** Mostra o plano, com ou sem a pista pintada */
+	showPlane(runway: boolean): void {
+		this.uniforms.runway.value = runway ? 1 : 0;
 	}
 
 	private createMaterial(): THREE.MeshStandardMaterial {
@@ -229,21 +242,18 @@ export default class Ground {
 		return material;
 	}
 
-	/** Troca a pista pintada no plano por uma via com relevo; chamar antes de `expectAll` */
-	setRoad(data: RoadMeshData): THREE.Mesh {
+	/** Malha de uma via com relevo; a geometria é de quem pediu, o material não */
+	createRoad(data: RoadMeshData): THREE.Mesh {
 		const geometry = new THREE.BufferGeometry();
 		geometry.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
 		geometry.setAttribute("roadCoord", new THREE.BufferAttribute(data.roadCoords, 2));
 		geometry.setAttribute("roadZone", new THREE.BufferAttribute(data.zones, 3));
 		geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
 		geometry.computeVertexNormals();
-		const material = this.createMaterial();
-		material.defines = { ...material.defines, USE_ROAD_GRID: "" };
-		this.mesh.material.defines = { ...this.mesh.material.defines, NO_RUNWAY: "" };
-		this.road = new THREE.Mesh(geometry, material);
-		this.road.name = "road";
-		this.road.receiveShadow = true;
-		return this.road;
+		const road = new THREE.Mesh(geometry, this.roadMaterial);
+		road.name = "road";
+		road.receiveShadow = true;
+		return road;
 	}
 
 	/** Passa a usar estas texturas; o piso vira dono delas */
@@ -269,9 +279,7 @@ export default class Ground {
 	}
 
 	private define(name: string, enabled: boolean): void {
-		for (const mesh of [this.mesh, this.road]) {
-			if (!mesh) continue;
-			const { material } = mesh;
+		for (const material of [this.mesh.material, this.roadMaterial]) {
 			if (enabled === name in (material.defines ?? {})) continue;
 			const { [name]: _removed, ...others } = material.defines ?? {};
 			material.defines = enabled ? { ...others, [name]: "" } : others;
@@ -365,12 +373,10 @@ export default class Ground {
 	}
 
 	dispose(): void {
-		for (const mesh of [this.mesh, this.road]) {
-			mesh?.removeFromParent();
-			mesh?.geometry.dispose();
-			mesh?.material.dispose();
-		}
-		this.road = null;
+		this.mesh.removeFromParent();
+		this.mesh.geometry.dispose();
+		this.mesh.material.dispose();
+		this.roadMaterial.dispose();
 		this.textures?.dispose();
 		this.textures = null;
 		this.horizon?.dispose();

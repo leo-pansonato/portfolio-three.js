@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Environment from "../../src/components/Environment";
+import NightStage from "../../src/render/NightStage";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { collectGpuResources, GpuResource } from "../../src/render/disposeObjects";
 
@@ -49,6 +50,40 @@ describe("Environment", () => {
 		expect(disposed).toEqual(resources);
 		expect(sky.closed).toBe(2);
 		expect(scene.environment).toBeNull();
+		physics.dispose();
+	});
+
+	it("trocar de pista não deixa nada da anterior, e a referência ao piso passa a ser a da nova", async () => {
+		const scene = new THREE.Scene();
+		const physics = await RapierPhysicsWorld.create(scene);
+		const night = new NightStage(scene);
+		const environment = new Environment(scene, physics, null, night);
+		const { surface } = environment;
+		await wait(10);
+		const count = () => {
+			let objects = 0;
+			scene.traverse(() => objects++);
+			return { objects, ...physics.countObjects() };
+		};
+		const yard = count();
+		const boxes = scene.children.filter((child) => child.children.length > 0 && child.name === "");
+		const disposed = trackDisposal(collectGpuResources(boxes));
+		const direction = { x: 0, z: 0 };
+		expect(surface.roadDirection!(0, 0.5, 1, direction)).toBe(false);
+
+		environment.placeBarrier(new THREE.Vector3(20, 0, 0), new THREE.Quaternion());
+		environment.setTrack("prova");
+		expect(scene.getObjectByName("road")).toBeDefined();
+		expect(surface.roadDirection!(0, 0.5, 1, direction)).toBe(true);
+		expect(direction.x).toBeCloseTo(1, 3);
+		// as caixas foram liberadas; o material da madrugada, compartilhado, não
+		expect([...disposed].filter((resource) => resource instanceof THREE.Material)).toHaveLength(boxes.length);
+
+		environment.setTrack("patio");
+		expect(scene.getObjectByName("road")).toBeUndefined();
+		expect(count()).toEqual(yard);
+		environment.dispose();
+		night.dispose();
 		physics.dispose();
 	});
 

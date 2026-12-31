@@ -1,4 +1,5 @@
 import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
+import { TRACK_IDS, TRACKS } from "../../../data/world/tracks";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import { keyLabel, resolveKeys } from "../../../settings/keys";
 import { Action, SkewButton } from "../controls";
@@ -12,7 +13,7 @@ interface GameTabProps extends TabProps {
 	actions: MenuActions;
 }
 
-/** Primeira tela da pausa: trocar de carro, reposicionar e o progresso */
+/** Primeira tela da pausa: trocar de carro e de pista, reposicionar e o progresso */
 export default function GameTab({ state, vehicleId, progress, actions }: GameTabProps) {
 	return (
 		<>
@@ -31,6 +32,23 @@ export default function GameTab({ state, vehicleId, progress, actions }: GameTab
 								>
 									{name}
 									<small>{current ? "Em uso" : "Trocar para este carro"}</small>
+								</SkewButton>
+							);
+						})}
+					</div>
+					<h3 id="menu-tracks">Onde dirigir</h3>
+					<div className="menu-presets" role="group" aria-labelledby="menu-tracks">
+						{TRACK_IDS.map((id) => {
+							const current = id === state.game.trackId;
+							return (
+								<SkewButton
+									key={id}
+									className="menu-preset"
+									pressed={current}
+									onClick={() => (current ? actions.resume() : actions.selectTrack(id))}
+								>
+									{TRACKS[id].name}
+									<small>{current ? "Você está aqui" : TRACKS[id].hint}</small>
 								</SkewButton>
 							);
 						})}

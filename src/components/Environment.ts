@@ -1,41 +1,42 @@
 import * as THREE from "three";
+import { TrackId } from "../data/world/tracks";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
 import Ground from "../render/Ground";
 import GroundTextures from "../render/GroundTextures";
 import EnvironmentFilter from "../render/EnvironmentFilter";
+import NightStage from "../render/NightStage";
 import Sky, { ENVIRONMENT_WIDTH } from "../render/Sky";
-import FlatSurface from "../world/FlatSurface";
-import { RoadLayout } from "../world/road/RoadLayout";
-import { buildRoadCollider, buildRoadMesh } from "../world/road/roadMesh";
-import { buildRoadStrip } from "../world/road/RoadStrip";
-import RoadSurface from "../world/road/RoadSurface";
 import { SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
+import TestTrack from "./tracks/TestTrack";
+import { Track, TrackContext } from "./tracks/Track";
+import YardTrack from "./tracks/YardTrack";
 
-/** Lado das caixas (m) */
-const OBSTACLE_SIZE = 3;
+const TRACK_TYPES: Readonly<Record<TrackId, new (context: TrackContext) => Track>> = {
+	patio: YardTrack,
+	prova: TestTrack,
+};
+
 /** Barreira de testes: metades do comprimento, da altura e da espessura (m); entra no piso para servir em relevo */
 const BARRIER = { x: 30, y: 2, z: 0.3 };
 /** Quanto da barreira fica acima do ponto em que é posta (m) */
 const BARRIER_HEIGHT = 1.1;
-/** Metade do lado do piso (m) */
-const GROUND_HALF_SIZE = 1000;
-/** Vãos desenhados entre duas linhas da grade da via: a malha fica a poucos milímetros da curva que as rodas seguem */
-const ROAD_SUBDIVISIONS = 2;
 
 /**
- * Ambiente de jogo: dono do plano, das caixas (meshes e corpos) e do céu
+ * Ambiente de jogo: dono do céu, do piso visual, da pista em uso e da barreira de testes
  */
 export default class Environment extends GameComponent {
-	private scene: THREE.Scene;
-	private physicsWorld: PhysicsWorld;
-	private bodies: PhysicsBody[] = [];
+	private readonly scene: THREE.Scene;
+	private readonly physicsWorld: PhysicsWorld;
 	private readonly ground = new Ground();
-	private obstacles: THREE.Mesh[] = [];
+	private track: Track;
 	private barrier: { mesh: THREE.Mesh; body: PhysicsBody } | null = null;
-	/** Piso que as rodas consultam; o colisor do plano segura o chassi e os objetos */
-	surface: SurfaceProbe = new FlatSurface(GROUND_HALF_SIZE);
+	/** Piso que as rodas consultam, o da pista em uso: a referência continua valendo quando ela muda */
+	readonly surface: SurfaceProbe = {
+		sample: (x, z, maxY, out) => this.track.surface.sample(x, z, maxY, out),
+		roadDirection: (x, z, margin, out) => this.track.surface.roadDirection?.(x, z, margin, out) ?? false,
+	};
 	private sky: Sky | null = new Sky();
 	private fallbackLight: THREE.HemisphereLight | null = null;
 	/** Dono do mapa de iluminação da cena */
@@ -44,22 +45,19 @@ export default class Environment extends GameComponent {
 	/** Resolve com a iluminação e o piso definitivos na cena: false se faltou arquivo e os shaders mudaram; não rejeita */
 	readonly ready: Promise<boolean>;
 
-	/** @param road via com relevo no lugar da pista pintada e das caixas */
 	constructor(
 		scene: THREE.Scene,
 		physicsWorld: PhysicsWorld,
 		private readonly renderer: THREE.WebGLRenderer | null = null,
-		road: RoadLayout | null = null,
+		private readonly night: NightStage | null = null,
+		private trackId: TrackId = "patio",
 	) {
 		super();
 		this.scene = scene;
 		this.physicsWorld = physicsWorld;
 
-		this.createPlane();
-		// as caixas ficam onde a via passa
-		if (road) this.createRoad(road);
-		else this.createObstacles();
-		this.scene.add(this.sky!.mesh);
+		this.scene.add(this.ground.mesh, this.sky!.mesh);
+		this.track = this.createTrack();
 		if (renderer) {
 			// tudo o que entra na chave dos shaders já na forma final: eles compilam enquanto os arquivos baixam
 			this.filter = new EnvironmentFilter(renderer, ENVIRONMENT_WIDTH);
@@ -69,42 +67,28 @@ export default class Environment extends GameComponent {
 		this.ready = this.load();
 	}
 
+	private createTrack(): Track {
+		const { scene, physicsWorld, ground, night } = this;
+		return new TRACK_TYPES[this.trackId]({ scene, physicsWorld, ground, night });
+	}
+
+	/** Troca a pista; quem dirige precisa voltar à largada */
+	setTrack(id: TrackId): void {
+		if (id === this.trackId) return;
+		this.trackId = id;
+		this.track.dispose();
+		this.removeBarrier();
+		this.track = this.createTrack();
+	}
+
+	/** Uma malha de cada material do piso, para compilar os das outras pistas antes de elas aparecerem */
+	get groundSamples(): THREE.Object3D {
+		return this.ground.samples;
+	}
+
 	/** Compila os shaders que preparam a iluminação */
 	async compileLighting(): Promise<void> {
 		if (this.renderer) await Promise.all([this.filter?.compile(), this.sky?.compile(this.renderer)]);
-	}
-
-	/** Caixas do cenário */
-	get boxes(): readonly THREE.Mesh[] {
-		return this.obstacles;
-	}
-
-	createPlane(): void {
-		this.scene.add(this.ground.mesh);
-
-		// Plano físico: corpo estático com um cuboid fino (superfície em y = 0)
-		const groundBody = this.physicsWorld.createRigidBody({
-			type: "static",
-			position: { x: 0, y: 0, z: 0 },
-		});
-		this.physicsWorld.createGroundCollider(groundBody, 0.8, GROUND_HALF_SIZE);
-		this.bodies.push(groundBody);
-	}
-
-	/** Via com relevo: desenho, piso das rodas e malha que segura o chassi, da mesma grade */
-	private createRoad(layout: RoadLayout): void {
-		const strip = buildRoadStrip(layout);
-		this.surface = new RoadSurface(strip, this.surface);
-		this.scene.add(this.ground.setRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS)));
-		const collider = buildRoadCollider(strip);
-		const body = this.physicsWorld.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
-		this.physicsWorld.createTrimeshCollider(body, collider.positions, collider.indices);
-		this.bodies.push(body);
-	}
-
-	/** Malha da via com relevo, se houver */
-	get road(): THREE.Mesh | null {
-		return this.ground.road;
 	}
 
 	/**
@@ -161,49 +145,6 @@ export default class Environment extends GameComponent {
 		}
 	}
 
-	createObstacles(): void {
-		// caixas como obstáculos
-		const obstaclePositions = [
-			{ x: 5, y: 3, z: 5 },
-			{ x: -5, y: 3, z: 8 },
-			{ x: 8, y: 3, z: -5 },
-		];
-
-		obstaclePositions.forEach((pos) => {
-			// Criar caixa visual
-			const boxSize = { x: OBSTACLE_SIZE, y: OBSTACLE_SIZE, z: OBSTACLE_SIZE };
-			const boxGeometry = new THREE.BoxGeometry(boxSize.x, boxSize.y, boxSize.z);
-			const boxMaterial = new THREE.MeshStandardMaterial({
-				roughness: 0.4,
-				color: 0xaa4444,
-			});
-			const boxMesh = new THREE.Mesh(boxGeometry, boxMaterial);
-			boxMesh.position.set(pos.x, pos.y, pos.z);
-			boxMesh.castShadow = true;
-			boxMesh.receiveShadow = true;
-			this.scene.add(boxMesh);
-			this.obstacles.push(boxMesh);
-
-			// Criar corpo físico (massa de 5, como na versão cannon-es)
-			const boxBody = this.physicsWorld.createRigidBody({
-				type: "dynamic",
-				position: { x: pos.x, y: pos.y, z: pos.z },
-			});
-			this.physicsWorld.createCollider(
-				{
-					shape: "cuboid",
-					halfExtents: { x: boxSize.x / 2, y: boxSize.y / 2, z: boxSize.z / 2 },
-					density: 5 / (boxSize.x * boxSize.y * boxSize.z),
-				},
-				boxBody,
-			);
-
-			// Adicionar ao gerenciador de física
-			this.physicsWorld.addEntity(boxBody, boxMesh);
-			this.bodies.push(boxBody);
-		});
-	}
-
 	/**
 	 * Põe a barreira de testes, um muro reto, ou muda de lugar a que já existe
 	 * @param position centro da barreira no nível do piso (m)
@@ -218,10 +159,8 @@ export default class Environment extends GameComponent {
 			mesh.castShadow = true;
 			mesh.receiveShadow = true;
 			this.scene.add(mesh);
-			this.obstacles.push(mesh);
 			const body = this.physicsWorld.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
 			this.physicsWorld.createCollider({ shape: "cuboid", halfExtents: BARRIER }, body);
-			this.bodies.push(body);
 			this.barrier = { mesh, body };
 		}
 		const { mesh, body } = this.barrier;
@@ -233,16 +172,21 @@ export default class Environment extends GameComponent {
 		return mesh;
 	}
 
+	private removeBarrier(): void {
+		if (!this.barrier) return;
+		disposeObjects([this.barrier.mesh]);
+		this.physicsWorld.removeRigidBody(this.barrier.body);
+		this.barrier = null;
+	}
+
 	/** Remove da cena e do mundo físico o que o ambiente criou e libera geometrias, materiais e o céu */
 	dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
 
+		this.track.dispose();
+		this.removeBarrier();
 		this.ground.dispose();
-		disposeObjects(this.obstacles);
-		this.obstacles = [];
-		for (const body of this.bodies) this.physicsWorld.removeRigidBody(body);
-		this.bodies = [];
 
 		this.sky?.dispose();
 		this.sky = null;

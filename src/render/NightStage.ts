@@ -99,6 +99,7 @@ export default class NightStage {
 	/** Cobre `mesh` com um volume escuro de arestas acesas, que acompanha a mesh */
 	cover(mesh: THREE.Mesh): void {
 		const box = new THREE.Mesh(mesh.geometry, this.boxMaterial);
+		box.visible = this.group.visible;
 		box.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), this.edgeMaterial));
 		box.traverse((object) => object.layers.set(NIGHT_LAYER));
 		mesh.add(box);
@@ -109,8 +110,20 @@ export default class NightStage {
 	coverRoad(mesh: THREE.Mesh): void {
 		const cover = new THREE.Mesh(mesh.geometry, this.road.material);
 		cover.layers.set(NIGHT_LAYER);
+		cover.visible = this.group.visible;
 		mesh.add(cover);
 		this.roadCovers.push(cover);
+	}
+
+	/** Desfaz `cover` ou `coverRoad`; chamar antes de liberar a mesh */
+	uncover(mesh: THREE.Mesh): void {
+		for (const covers of [this.boxes, this.roadCovers]) {
+			const index = covers.findIndex((cover) => cover.parent === mesh);
+			if (index < 0) continue;
+			const [cover] = covers.splice(index, 1);
+			cover.removeFromParent();
+			(cover.children[0] as THREE.LineSegments | undefined)?.geometry.dispose();
+		}
 	}
 
 	set visible(visible: boolean) {
@@ -317,13 +330,7 @@ export default class NightStage {
 	dispose(): void {
 		this.group.removeFromParent();
 		for (const mesh of this.group.children as THREE.Mesh[]) mesh.geometry.dispose();
-		for (const box of this.boxes) {
-			box.removeFromParent();
-			(box.children[0] as THREE.LineSegments).geometry.dispose();
-		}
-		for (const cover of this.roadCovers) cover.removeFromParent();
-		this.roadCovers.length = 0;
+		for (const cover of [...this.boxes, ...this.roadCovers]) this.uncover(cover.parent as THREE.Mesh);
 		for (const material of this.materials) material.dispose();
-		this.boxes.length = 0;
 	}
 }

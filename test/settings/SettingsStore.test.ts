@@ -21,6 +21,7 @@ describe("SettingsStore", () => {
 		first.setVehicle("bmw_f82", { stability: "off", abs: false, transmission: "manual" });
 		first.set("audio", { engine: 0.4 });
 		first.set("keys", { handbrake: "x" });
+		first.set("game", { trackId: "prova" });
 		first.set("counterSteer", { speed: 1.5 });
 
 		const next = new SettingsStore(storage).getState();
@@ -34,12 +35,13 @@ describe("SettingsStore", () => {
 		expect(next.vehicles.mercedes_g63).toEqual(DEFAULT_SETTINGS.vehicles.mercedes_g63);
 		expect(next.audio).toEqual({ ...DEFAULT_SETTINGS.audio, engine: 0.4 });
 		expect(next.keys).toEqual({ handbrake: "x" });
+		expect(next.game).toEqual({ ...DEFAULT_SETTINGS.game, trackId: "prova" });
 	});
 
 	it("valor inválido volta ao padrão sem perder os bons", () => {
 		const { getState } = new SettingsStore(
 			saved({
-				game: { vehicleId: "fusca", speedUnit: "mph" },
+				game: { vehicleId: "fusca", trackId: "lua", speedUnit: "mph" },
 				audio: { master: 7, engine: 0.2, surface: null },
 				camera: 3,
 				counterSteer: { strength: 3, speed: 0.5, authority: "x" },
@@ -48,7 +50,7 @@ describe("SettingsStore", () => {
 			}),
 		);
 		const state = getState();
-		expect(state.game).toEqual({ vehicleId: "bmw_f82" });
+		expect(state.game).toEqual(DEFAULT_SETTINGS.game);
 		// a unidade de velocidade guardada no formato antigo continua valendo
 		expect(state.units).toEqual({ ...DEFAULT_SETTINGS.units, speed: "mph" });
 		expect(state.audio).toEqual({ muted: false, master: 1, engine: 0.2, surface: 1 });

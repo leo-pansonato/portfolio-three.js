@@ -65,9 +65,6 @@ export default function TestsTab({ settings, state, vehicleId, vehicle, progress
 					<h3>Atalhos</h3>
 					<SkewButton onClick={actions.heatBrakes}>Superaquecer freios</SkewButton>
 					<SkewButton onClick={actions.placeBarrier}>Muro ao lado do carro</SkewButton>
-					<SkewButton onClick={actions.switchTrack}>
-						{actions.onTestTrack ? "Voltar ao pátio" : "Ir para a pista de testes"}
-					</SkewButton>
 					<SkewButton onClick={() => actions.earnCredits(1000)}>Ganhar 1.000 créditos</SkewButton>
 					<small>Saldo: {credits.toLocaleString("pt-BR")}</small>
 					{actions.developer && (
