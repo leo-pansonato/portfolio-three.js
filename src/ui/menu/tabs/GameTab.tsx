@@ -1,6 +1,7 @@
 import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
 import { TRAFFIC_LEVEL_IDS, TRAFFIC_LEVELS } from "../../../data/traffic/trafficCars";
 import { isEndless, TRACK_IDS, TRACKS } from "../../../data/world/tracks";
+import { RUN_MODE_IDS, RUN_MODES } from "../../../game/scoring/rules";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import { keyLabel, resolveKeys } from "../../../settings/keys";
 import { Action, Choice, SkewButton } from "../controls";
@@ -38,7 +39,7 @@ export default function GameTab({ settings, state, vehicleId, progress, actions 
 						})}
 					</div>
 					<h3 id="menu-tracks">Onde dirigir</h3>
-					<div className="menu-presets" role="group" aria-labelledby="menu-tracks">
+					<div className="menu-presets menu-presets--grid" role="group" aria-labelledby="menu-tracks">
 						{TRACK_IDS.map((id) => {
 							const current = id === state.game.trackId;
 							return (
@@ -62,6 +63,18 @@ export default function GameTab({ settings, state, vehicleId, progress, actions 
 								value={state.game.traffic}
 								options={TRAFFIC_LEVEL_IDS.map((id) => ({ value: id, label: TRAFFIC_LEVELS[id].name }))}
 								onChange={(traffic) => settings.set("game", { traffic })}
+							/>
+						)}
+						{isEndless(state.game.trackId) && (
+							<Choice
+								label="Corrida de pontos"
+								hint="Começa acima de 80 km/h. Passar perto dos carros vale mais"
+								value={state.game.scoring}
+								options={[
+									{ value: "off", label: "Desligada" },
+									...RUN_MODE_IDS.map((id) => ({ value: id, label: RUN_MODES[id].name })),
+								]}
+								onChange={(scoring) => settings.set("game", { scoring })}
 							/>
 						)}
 						{isEndless(state.game.trackId) && (

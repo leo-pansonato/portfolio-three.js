@@ -9,6 +9,7 @@ import Environment, { Place } from "./components/Environment";
 import { MAX_ROAD_SEED } from "./data/world/tracks";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
+import ScoreKeeper from "./components/ScoreKeeper";
 import TrafficLayer from "./components/TrafficLayer";
 import GarageOpening from "./opening/GarageOpening";
 import InputManager from "./input/InputManager";
@@ -37,7 +38,9 @@ import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
 import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProcessing";
-import { earn } from "./game/progress/progress";
+import { earn, finishRun } from "./game/progress/progress";
+import type { RunResult } from "./game/scoring/ScoreRun";
+import { summarize } from "./ui/score/scoreView";
 import { claimWriter } from "./persistence/claimWriter";
 import IndexedDbStorage from "./persistence/IndexedDbStorage";
 import ProgressStore from "./persistence/ProgressStore";
@@ -128,6 +131,7 @@ class Game {
 	public environment!: Environment;
 	public lightingManager!: LightingManager;
 	private trafficLayer!: TrafficLayer;
+	private scoreKeeper!: ScoreKeeper;
 	public player!: Player;
 	public cameraController!: CameraController;
 	public audio!: VehicleAudio;
@@ -247,6 +251,8 @@ class Game {
 			this.camera,
 			() => this.player.physics.chassisBody,
 		);
+		this.scoreKeeper = new ScoreKeeper(this.physicsManager, this.player, this.trafficLayer);
+		this.scoreKeeper.onEnd = (result) => this.onRunEnd(result);
 		this.cameraController = new CameraController(
 			this.camera,
 			this.player,
@@ -258,6 +264,7 @@ class Game {
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
 		this.ui.mountRaceHud();
+		this.progressStore.subscribe(() => this.ui.setBestRuns(this.progressStore.getState().progress.runs));
 		this.mountMenu();
 		this.applySettings(this.settings.getState());
 		this.settings.subscribe((now, before) => this.applySettings(now, before));
@@ -272,6 +279,8 @@ class Game {
 			// depois do jogador: usa a pose do veículo deste quadro
 			this.environment,
 			this.trafficLayer,
+			// depois do trânsito: usa os choques deste quadro
+			this.scoreKeeper,
 			this.cameraController,
 			// depois da câmera: as cascatas de sombra seguem a pose dela neste quadro
 			this.lightingManager,
@@ -336,6 +345,7 @@ class Game {
 		}
 		devMode.setEnabled(this.developer && now.tests.debugLines);
 		if (now.game.traffic !== before?.game.traffic) this.rebuildTraffic();
+		if (now.game.scoring !== before?.game.scoring) this.applyScoring(now.game.scoring);
 		if (now.camera !== before?.camera) {
 			this.cameraController.sensitivity = now.camera.sensitivity;
 			this.cameraController.invertY = now.camera.invertY;
@@ -390,6 +400,7 @@ class Game {
 	private resetCar(): void {
 		this.player.resetCar();
 		this.trafficLayer.traffic?.clearAround();
+		this.scoreKeeper.run.breakCombo();
 		this.cameraController.snap();
 	}
 
@@ -472,6 +483,7 @@ class Game {
 	}
 
 	private selectVehicle(id: string): void {
+		this.scoreKeeper.finish("saida");
 		this.settings.set("game", { vehicleId: id });
 		this.menuStore?.set({ vehicleId: id });
 		if (this.canPlayDawn()) this.vehicleDawn = this.playVehicleDawn();
@@ -488,6 +500,7 @@ class Game {
 			this.dawn.cover();
 		}
 		this.environment.setPlace(this.settings.getState().game);
+		this.scoreKeeper.setRoad(this.environment.road);
 		this.player.returnToStart();
 		this.rebuildTraffic();
 		this.cameraController.snap();
@@ -495,6 +508,23 @@ class Game {
 		await Promise.all([this.waitNight(), this.environment.trackReady]);
 		await this.dawn.reveal();
 		this.player.revealModel();
+	}
+
+	/** Trocar de modo encerra a corrida em curso */
+	private applyScoring(scoring: GameSettings["game"]["scoring"]): void {
+		this.scoreKeeper.finish("saida");
+		this.scoreKeeper.enabled = scoring !== "off";
+		if (scoring !== "off") this.scoreKeeper.run.mode = scoring;
+		this.scoreKeeper.setRoad(this.environment.road);
+	}
+
+	private onRunEnd(result: RunResult): void {
+		const summary = summarize(result, this.progressStore.getState().progress.runs[result.mode]);
+		// uma passada rápida acima da velocidade mínima não é uma corrida
+		if (summary.credits === 0) return;
+		const run = { points: result.points, vehicleId: this.player.vehicleId };
+		this.ui.showSummary(summary);
+		void this.progressStore.commit(`corrida:${Date.now()}`, (progress) => finishRun(progress, result.mode, run));
 	}
 
 	private rebuildTraffic(): void {
@@ -616,6 +646,7 @@ class Game {
 		// parado, a suspensão assentando não conta como distância
 		if (speed > 0.5) this.progressStore.drive(this.player.vehicleId, speed * deltaTime, deltaTime);
 
+		this.scoreKeeper.interior = this.cameraController.mode === CameraMode.FIRST_PERSON;
 		// atualizar lógica do Jogo (componentes)
 		this.update(deltaTime);
 		performanceManager.lap("cena");
@@ -625,6 +656,7 @@ class Game {
 		performanceManager.lap("som");
 
 		// atualizar UI
+		this.ui.updateScore(deltaTime, this.scoreKeeper);
 		this.ui.updatePlayerInfo(deltaTime, this.player);
 		performanceManager.lap("painel");
 

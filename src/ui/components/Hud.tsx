@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import HudStore from "../HudStore";
+import ScorePanel, { RunCard } from "../score/ScorePanel";
 import TelemetryPanel from "../telemetry/TelemetryPanel";
 import GearIndicator from "./GearIndicator";
 import Speedometer from "./Speedometer";
@@ -15,6 +16,8 @@ export default function Hud({ store }: { store: HudStore }) {
 	return (
 		<div className="hud" data-visible={state.visible} data-reduced-motion={state.reducedMotion}>
 			{state.hint && <p className="hud-hint">{state.hint}</p>}
+			{state.score && <ScorePanel store={store} score={state.score} />}
+			{state.summary && <RunCard summary={state.summary} />}
 			{state.telemetryPage ? (
 				<TelemetryPanel feed={store.telemetry} page={state.telemetryPage} />
 			) : (

@@ -1,5 +1,8 @@
 import GameComponent from "../components/GameComponent";
 import Player from "../components/Player";
+import type ScoreKeeper from "../components/ScoreKeeper";
+import type { Progress } from "../game/progress/progress";
+import type { RunSummary } from "../ui/score/scoreView";
 import { VehicleDefinition } from "../data/vehicles";
 import { metersPerSecondToKmh } from "../ui/format";
 import { createHudVehicleSpec } from "../ui/gauge";
@@ -15,6 +18,8 @@ import type { PerformanceReading, TelemetrySource } from "../ui/telemetry/Teleme
 
 /** Duração de um aviso passageiro (s) */
 const NOTICE_TIME = 2;
+/** Tempo do resultado de uma corrida na tela (s) */
+const SUMMARY_TIME = 6;
 /** Duração da ida e volta do ponteiro na partida (s) */
 const GAUGE_SWEEP_TIME = 1;
 
@@ -39,6 +44,7 @@ export default class UIManager extends GameComponent {
 	private hint: string | null = null;
 	private noticeTime = 0;
 	private notice = "";
+	private summaryTime = 0;
 
 	/** @param readPerformance medição do quadro, para a página de desempenho */
 	constructor(private readonly readPerformance: () => PerformanceReading) {
@@ -61,6 +67,24 @@ export default class UIManager extends GameComponent {
 	updatePlayerInfo(deltaTime: number, player: Player): void {
 		this.updateRaceHud(deltaTime, player);
 		if (this.raceHud?.store.getState().telemetryPage) this.updateTelemetry(deltaTime, player);
+	}
+
+	/** Placar da corrida de pontos (por quadro, antes de `updatePlayerInfo`) */
+	updateScore(deltaTime: number, { run, interior, manual }: ScoreKeeper): void {
+		const store = this.raceHud?.store;
+		if (!store) return;
+		store.setScore(run, interior, manual);
+		if (this.summaryTime > 0 && (this.summaryTime -= deltaTime) <= 0) store.setSummary(null);
+	}
+
+	/** Resultado da corrida que terminou; some sozinho ou quando outra começa */
+	showSummary(summary: RunSummary): void {
+		this.summaryTime = SUMMARY_TIME;
+		this.raceHud?.store.setSummary(summary);
+	}
+
+	setBestRuns(runs: Progress["runs"]): void {
+		this.raceHud?.store.setBestRuns(runs);
 	}
 
 	/** Abre uma página de telemetria no lugar do conta-giros; null fecha */

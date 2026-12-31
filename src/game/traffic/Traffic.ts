@@ -1,7 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { TRAFFIC_MODELS } from "../../data/traffic/trafficCars";
 import { PhysicsBody, PhysicsWorld, PoseTarget } from "../../physics/PhysicsWorld";
-import { createRoadPose, locateOnRoad, placeOnRoad } from "../../world/road/roadPlace";
+import { createRoadPose, locateOnRoad, placeOnRoad, speedAlong } from "../../world/road/roadPlace";
 import type RoadWorld from "../../world/RoadWorld";
 import TrafficFlow, { TrafficCar } from "./TrafficFlow";
 
@@ -72,22 +72,22 @@ export default class Traffic {
 
 	/**
 	 * Depois da física de cada quadro: solta quem o jogador atingiu
-	 * @returns quantos foram atingidos agora
+	 * @returns impulso trocado com o trânsito neste quadro (N·s); 0 = nenhum contato
 	 */
 	collectHits(): number {
 		const driver = this.driverBody();
-		let hits = 0;
+		let total = 0;
 		for (let i = 0; i < this.physicsWorld.contactEventCount(); i++) {
-			const { bodyA, bodyB } = this.physicsWorld.getContactEvent(i);
+			const { bodyA, bodyB, impulse } = this.physicsWorld.getContactEvent(i);
 			const other = bodyA === driver ? bodyB : bodyB === driver ? bodyA : null;
 			if (!other) continue;
 			for (const { car, body } of this.entries) {
-				if (body !== other || car.loose) continue;
+				if (body !== other) continue;
 				car.loose = true;
-				hits++;
+				total += impulse;
 			}
 		}
-		return hits;
+		return total;
 	}
 
 	dispose(): void {
@@ -121,9 +121,7 @@ export default class Traffic {
 		const { origin, path } = this.world;
 		const { x, z } = body.getPosition(this.position);
 		locateOnRoad(path, x + origin.x, z + origin.z, this.driver);
-		const row = 4 * Math.max(0, Math.min(path.rows - 1, Math.round(this.driver.along / 2)));
-		const velocity = body.getLinearVelocity(this.velocity);
-		this.driver.speed = velocity.x * path.axis[row + 3] - velocity.z * path.axis[row + 2];
+		this.driver.speed = speedAlong(path, this.driver.along, body.getLinearVelocity(this.velocity));
 	}
 
 	private step(dt: number): void {

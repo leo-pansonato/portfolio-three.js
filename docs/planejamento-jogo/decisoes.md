@@ -145,18 +145,18 @@ Status: **aceita** (já vale no projeto), **proposta** (recomendada por este pla
 - **Detalhe:** [06](06-streaming-e-desempenho.md#quando-o-próximo-trecho-não-está-pronto).
 
 <a id="d11"></a>
-### D11 — Pontos por avanço inédito e ritmo relativo ao lugar
+### D11 — Pontos por avanço inédito, combo e velocidade
 
-- **Status:** proposta. **Origem:** R04, R05.
-- **Contexto:** premiar só velocidade absoluta favorece o carro mais potente e a reta mais longa.
-- **Escolha:** cada metro novo da estrada vale conforme a velocidade do carro dividida pela velocidade de referência daquele ponto, para aquela classe.
-- **Consequência:** curva, areia e reta valem parecido para quem anda no limite. Ficar rodando no mesmo lugar não rende.
-- **Detalhe:** [08](08-direcao-adaptativa-e-pontuacao.md#fórmula).
+- **Status:** substituída em 2026-12-31 a pedido do usuário, que escolheu o No Hesi como modelo (antes: ritmo relativo à velocidade de referência do lugar). **Origem:** R04, R05.
+- **Contexto:** no trânsito, a tensão vem de passar perto dos carros, não da curva perfeita.
+- **Escolha:** cada metro novo vale combo × velocidade; o combo cresce ao passar perto dos carros. As regras são nossas: o No Hesi não publica os números dele.
+- **Consequência:** um carro potente leva vantagem na velocidade, mas o combo pesa igual. Ficar rodando no mesmo lugar não rende. Classes e velocidade de referência ficam para os recordes oficiais ([11](11-recordes-locais-e-fantasmas.md)).
+- **Detalhe:** [08](08-direcao-adaptativa-e-pontuacao.md#corrida-na-rodovia-implementada).
 
 <a id="d12"></a>
 ### D12 — A interface muda sozinha, a regra não
 
-- **Status:** proposta. **Origem:** R03, R04.
+- **Status:** aceita e implementada; o placar aparece ao passar de 80 km/h numa estrada sem fim e some quando a corrida acaba. **Origem:** R03, R04.
 - **Escolha:** a contagem de pontos roda sempre. O que aparece ou some é só a interface.
 - **Consequência:** esconder o HUD nunca apaga uma corrida, e uma corrida boa aparece mesmo para quem não a procurou.
 - **Detalhe:** [08](08-direcao-adaptativa-e-pontuacao.md#interface-adaptativa).

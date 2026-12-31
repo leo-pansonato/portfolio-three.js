@@ -134,7 +134,7 @@ Prova responde uma pergunta e pode ser jogada fora. Não conta como funcionalida
 | R07 Bairro inicial | [09](09-bairro-garagem-e-viagens.md) | T09.1 a T09.4 | Da vaga à saída em até 90 s |
 | R08 Garagem de três vagas e para cima | [09](09-bairro-garagem-e-viagens.md#garagem) | T09.2, T09.7 | Troca de foco sem quadro acima de 50 ms |
 | R09 Entradas progressivas | [07](07-biomas-e-jornadas.md#transição) | T07.3, T07.4, T09.4 | Teste cego do ponto de mudança |
-| R10 Sem trânsito agora | [D20](decisoes.md#d20) | — | Nenhuma tarefa de E0 a E9 depende de trânsito |
+| R10 Trânsito, antecipado pelo usuário | [D20](decisoes.md#d20) | — | Rodovia com trânsito e corrida de pontos na `master` |
 | R11 Comboio e visitas | [13](13-multiplayer-em-tempo-real.md) | T13.6, T13.8 | Sequência do comboio em teste |
 | R12 Bairros que crescem, regiões | [14](14-regioes-instancias-e-expansao.md) | T14.2 a T14.8 | Ensaios e gatilhos |
 | R13 Recorde e campeão por bairro | [11](11-recordes-locais-e-fantasmas.md), [12](12-bairros-persistentes-e-disputas-online.md) | T11.1 a T11.6, T12.3 a T12.6 | Disputa completa em teste |

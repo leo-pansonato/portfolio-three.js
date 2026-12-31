@@ -1,0 +1,89 @@
+import type { RunRecord } from "../../game/progress/progress";
+import { creditsFor, PassKind, RunMode } from "../../game/scoring/rules";
+import type ScoreRun from "../../game/scoring/ScoreRun";
+import type { RunEnd, RunResult } from "../../game/scoring/ScoreRun";
+
+/** Parte discreta do placar; pontos, combo e tempo são lidos da corrida a cada quadro */
+export interface ScoreView {
+	readonly mode: RunMode;
+	readonly lives: number;
+	readonly lightHits: number;
+	/** Fora das faixas a pontuação está por parar; suspensa, já parou */
+	readonly shoulder: "dentro" | "fora" | "suspensa";
+	readonly interior: boolean;
+	readonly manual: boolean;
+	readonly passes: number;
+	readonly lastPass: PassKind | null;
+	readonly lastPassPoints: number;
+	/** Quantas das melhores corridas do modo estão à frente desta */
+	readonly rank: number;
+}
+
+export interface RunSummary extends RunResult {
+	readonly credits: number;
+	readonly record: boolean;
+}
+
+export const PASS_NAMES: Readonly<Record<PassKind, string>> = {
+	limpo: "Ultrapassagem",
+	perto: "Passou perto",
+	raspando: "Raspando",
+	entre: "Entre dois carros",
+};
+
+export const END_NAMES: Readonly<Record<RunEnd, string>> = {
+	vidas: "Sem vidas",
+	tempo: "Tempo esgotado",
+	ritmo: "Corrida encerrada",
+	saida: "Corrida encerrada",
+};
+
+/** Placar da corrida em curso; devolve `now` se nada mudou e null se não há corrida */
+export function viewScore(
+	now: ScoreView | null,
+	run: ScoreRun,
+	best: readonly RunRecord[],
+	interior: boolean,
+	manual: boolean,
+): ScoreView | null {
+	if (!run.active) return null;
+	const { mode, lives, lightHits, passes, lastPass, lastPassPoints } = run;
+	const shoulder = run.suspended ? "suspensa" : run.shoulderTime > 0.5 ? "fora" : "dentro";
+	let rank = 0;
+	while (rank < best.length && best[rank].points >= run.points) rank++;
+	const same =
+		now?.mode === mode &&
+		now.lives === lives &&
+		now.lightHits === lightHits &&
+		now.shoulder === shoulder &&
+		now.interior === interior &&
+		now.manual === manual &&
+		now.passes === passes &&
+		now.rank === rank;
+	if (same) return now;
+	return { mode, lives, lightHits, shoulder, interior, manual, passes, lastPass, lastPassPoints, rank };
+}
+
+/** @param best melhores corridas do modo antes desta */
+export function summarize(result: RunResult, best: readonly RunRecord[]): RunSummary {
+	const record = result.points > (best[0]?.points ?? 0);
+	return { ...result, credits: creditsFor(result.points), record };
+}
+
+const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const integer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+export function formatPoints(points: number): string {
+	return integer.format(Math.floor(points));
+}
+
+/** Com uma casa até 10, para o ganho aparecer; depois, inteiro */
+export function formatMultiplier(value: number): string {
+	return `${value < 9.95 ? decimal.format(value) : integer.format(value)}X`;
+}
+
+/** @param seconds arredondados para cima: zero só quando acaba */
+export function formatClock(seconds: number): string {
+	const total = Math.ceil(seconds);
+	return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}

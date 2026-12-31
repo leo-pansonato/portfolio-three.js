@@ -24,6 +24,7 @@ export default class TestTrack implements Track {
 		this.surface = new RoadSurface(strip, new FlatSurface(GROUND.size / 2));
 		this.road = ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS));
 		scene.add(this.road);
+		night?.setRoadLanes(2);
 		night?.coverRoad(this.road);
 
 		const collider = buildRoadCollider(strip);
