@@ -22,11 +22,22 @@ export function applyLightHalo(shader: Shader, halo: LightHalo = NO_HALO): void 
 		.replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a += lightHalo;");
 }
 
-/** Faz o filtro de entrada do bloom aceitar também o que `applyLightHalo` marcou; chamar antes de compilar o passe */
+/**
+ * Brilho máximo (radiância) com que o céu e os reflexos entram no bloom. O sol passa de mil: sem limite, o halo dele
+ * cobre a pista inteira.
+ */
+const MAX_GLARE = 2;
+
+/**
+ * Limita o halo do que passa do limiar de brilho e faz o bloom aceitar também o que `applyLightHalo` marcou; chamar antes
+ * de compilar o passe
+ */
 export function acceptLightHalos(bloom: UnrealBloomPass): void {
 	const filter = bloom.materialHighPassFilter;
 	filter.fragmentShader = filter.fragmentShader.replace(
 		"gl_FragColor = mix( outputColor, texel, alpha );",
-		"gl_FragColor = mix( outputColor, texel, alpha );\ngl_FragColor.rgb += texel.rgb * max( texel.a - 1.0, 0.0 );",
+		"gl_FragColor = mix( outputColor, texel, alpha );\n" +
+			`gl_FragColor.rgb *= min( 1.0, ${MAX_GLARE.toFixed(1)} / max( v, 1.0 ) );\n` +
+			"gl_FragColor.rgb += texel.rgb * max( texel.a - 1.0, 0.0 );",
 	);
 }
