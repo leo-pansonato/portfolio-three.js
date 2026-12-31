@@ -50,6 +50,8 @@ function setup(definition: VehicleDefinition) {
 	const input: WheelStepInput = {
 		longitudinalSpeed: 0,
 		lateralSpeed: 0,
+		longitudinalDrift: 0,
+		lateralDrift: 0,
 		normalLoad: 0,
 		grip: 1,
 		driveTorque: 0,

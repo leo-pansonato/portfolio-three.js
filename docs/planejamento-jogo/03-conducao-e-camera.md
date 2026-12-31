@@ -19,7 +19,7 @@ Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estr
 
 | Abordagem | A favor | Contra | Veredito |
 | --- | --- | --- | --- |
-| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Falta aderência parada | **Manter** |
+| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Falta câmera e efeitos em relevo | **Manter** |
 | Controlador de veículo do Rapier | Pronto, pouco código | O projeto já saiu dele (ADR-0003); perde pneu, diferencial e eletrônica | Não |
 | Carro com quatro corpos e juntas | Massa das rodas e contatos completos | Mais caro, mais instável, difícil de calibrar | Não |
 
@@ -91,7 +91,12 @@ T03.2, 2026-12-30: função do piso contra raio na malha, no mesmo carro, trajet
 
 ## Pneu parado e baixa velocidade
 
-O modelo atual calcula força a partir do escorregamento, então precisa escorregar um pouco para segurar o carro numa subida. Proposta: abaixo de 0,5 m/s, com freio ou marcha engatada, prender cada roda por uma mola e um amortecedor virtuais ao ponto onde parou, limitados pela aderência disponível. A transição de volta ao modelo normal é gradual.
+**Implementado (T03.3), 2026-12-30.** O pneu calcula força a partir do escorregamento, então um carro parado numa rampa de 20% descia de 5 a 10 cm por segundo. Agora, abaixo de 0,25 m/s, cada pneu guarda a deformação que já sofreu, como uma mola presa ao chão, limitada pelo pico de aderência.
+
+- **Medido:** com o freio de mão, 0,00 cm em 10 s na rampa de 20%, subindo, descendo e atravessado, nos dois carros. Numa ladeira de 90% o carro continua descendo.
+- **Deslocamento, não velocidade:** a gravidade age em subpassos do motor de física, e o carro andava 1,2 cm/s terminando cada passo parado. A deformação conta o que ele andou de fato.
+- **Efeito colateral:** ao parar, o pneu devolve até 1,2 cm/s por um instante. Referências de condução não mudaram.
+- **Fora do escopo:** solto em D ou no pedal de freio (que parado engata a ré), o carro desce a rampa; assistente de partida em rampa fica para depois.
 
 ## Pista de prova
 

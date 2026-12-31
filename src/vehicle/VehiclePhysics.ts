@@ -105,6 +105,8 @@ export default class VehiclePhysics {
 	private readonly stepInput: WheelStepInput = {
 		longitudinalSpeed: 0,
 		lateralSpeed: 0,
+		longitudinalDrift: 0,
+		lateralDrift: 0,
 		normalLoad: 0,
 		grip: 1,
 		driveTorque: 0,
@@ -130,6 +132,9 @@ export default class VehiclePhysics {
 	private readonly wheelRight: THREE.Vector3[] = [];
 	private previousVelocity = new THREE.Vector3();
 	private hasPreviousVelocity = false;
+	private readonly previousPosition = new THREE.Vector3();
+	private hasPreviousPosition = false;
+	private readonly tempDrift = new THREE.Vector3();
 
 	static readonly LOCAL_FORWARD = new THREE.Vector3(1, 0, 0);
 	static readonly LOCAL_DOWN = new THREE.Vector3(0, -1, 0);
@@ -378,6 +383,17 @@ export default class VehiclePhysics {
 		const axleGrip = this.definition.tire.axleGrip;
 		const input = this.stepInput;
 
+		const position = chassis.getPosition(this.tempPosition);
+		// a gravidade age em subpassos do motor: na rampa o carro anda durante o passo e termina parado
+		const drift = this.tempDrift.set(0, 0, 0);
+		if (this.hasPreviousPosition)
+			drift
+				.subVectors(position, this.previousPosition)
+				.divideScalar(dt)
+				.sub(chassis.getLinearVelocity(this.tempVelocity));
+		this.previousPosition.copy(position);
+		this.hasPreviousPosition = true;
+
 		let totalLoad = 0;
 		for (let i = 0; i < this.suspension.wheels.length; i++) totalLoad += this.suspension.wheels[i].force;
 
@@ -393,6 +409,8 @@ export default class VehiclePhysics {
 			input.lateralContactMass = 0;
 			input.longitudinalSpeed = 0;
 			input.lateralSpeed = 0;
+			input.longitudinalDrift = 0;
+			input.lateralDrift = 0;
 
 			if (load <= 0) {
 				this.prepareWheel(i, input, dt);
@@ -417,6 +435,8 @@ export default class VehiclePhysics {
 			if (hit.body) velocity.sub(hit.body.getVelocityAtPoint(hit.point, this.tempGroundVelocity));
 			input.longitudinalSpeed = velocity.dot(forward);
 			input.lateralSpeed = velocity.dot(right);
+			input.longitudinalDrift = drift.dot(forward);
+			input.lateralDrift = drift.dot(right);
 
 			this.prepareWheel(i, input, dt);
 		}
@@ -594,9 +614,9 @@ export default class VehiclePhysics {
 		this.chassisBody.setLinearVelocity({ x: 0, y: 0, z: 0 });
 		this.chassisBody.setAngularVelocity({ x: 0, y: 0, z: 0 });
 		this.physicsWorld.resetInterpolation(this.chassisBody);
-		this.hasPreviousVelocity = false;
+		this.hasPreviousVelocity = this.hasPreviousPosition = false;
 		this.suspensionLengthsValid = false;
-		for (const wheel of this.wheelStates) wheel.angularVelocity = 0;
+		for (const wheel of this.wheelStates) wheel.angularVelocity = wheel.longitudinalHold = wheel.lateralHold = 0;
 		this.driveline.resetIterationStart();
 	}
 
@@ -627,7 +647,7 @@ export default class VehiclePhysics {
 		this.syncWheelSpeeds();
 		this.driveline.synchronize(this.wheelStates, this.drivelineCommands.gearRatio);
 		this.physicsWorld.resetInterpolation(this.chassisBody);
-		this.hasPreviousVelocity = false;
+		this.hasPreviousVelocity = this.hasPreviousPosition = false;
 	}
 
 	/** Remove o chassi (corpo e colisor) do mundo */
