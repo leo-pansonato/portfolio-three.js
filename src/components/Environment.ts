@@ -9,14 +9,22 @@ import NightStage from "../render/NightStage";
 import Sky, { ENVIRONMENT_WIDTH } from "../render/Sky";
 import { SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
+import RoadTrack from "./tracks/RoadTrack";
 import TestTrack from "./tracks/TestTrack";
-import { Track, TrackContext } from "./tracks/Track";
+import { OriginShift, Track, TrackContext } from "./tracks/Track";
 import YardTrack from "./tracks/YardTrack";
 
 const TRACK_TYPES: Readonly<Record<TrackId, new (context: TrackContext) => Track>> = {
 	patio: YardTrack,
+	estrada: RoadTrack,
 	prova: TestTrack,
 };
+
+/** Pista e, na estrada sem fim, qual delas */
+export interface Place {
+	readonly trackId: TrackId;
+	readonly roadSeed: number;
+}
 
 /** Barreira de testes: metades do comprimento, da altura e da espessura (m); entra no piso para servir em relevo */
 const BARRIER = { x: 30, y: 2, z: 0.3 };
@@ -50,7 +58,7 @@ export default class Environment extends GameComponent {
 		physicsWorld: PhysicsWorld,
 		private readonly renderer: THREE.WebGLRenderer | null = null,
 		private readonly night: NightStage | null = null,
-		private trackId: TrackId = "patio",
+		private place: Place = { trackId: "patio", roadSeed: 1 },
 	) {
 		super();
 		this.scene = scene;
@@ -69,16 +77,38 @@ export default class Environment extends GameComponent {
 
 	private createTrack(): Track {
 		const { scene, physicsWorld, ground, night } = this;
-		return new TRACK_TYPES[this.trackId]({ scene, physicsWorld, ground, night });
+		const { trackId, roadSeed } = this.place;
+		return new TRACK_TYPES[trackId]({ scene, physicsWorld, ground, night, roadSeed });
 	}
 
 	/** Troca a pista; quem dirige precisa voltar à largada */
-	setTrack(id: TrackId): void {
-		if (id === this.trackId) return;
-		this.trackId = id;
+	setPlace(place: Place): void {
+		if (place.trackId === this.place.trackId && place.roadSeed === this.place.roadSeed) return;
+		this.place = place;
 		this.track.dispose();
 		this.removeBarrier();
 		this.track = this.createTrack();
+	}
+
+	/** Resolve quando a pista em uso está montada até onde a vista alcança */
+	get trackReady(): Promise<void> {
+		return this.track.ready ?? Promise.resolve();
+	}
+
+	/**
+	 * Antes da física de cada quadro: a pista acompanha o carro.
+	 * @returns quanto o zero do mundo andou, se andou; cena e corpos daqui já recuaram, falta o que é do carro
+	 */
+	follow(position: Readonly<{ x: number; z: number }>): OriginShift | null {
+		const shift = this.track.follow?.(position.x, position.z) ?? null;
+		if (!shift) return null;
+		this.physicsWorld.shiftOrigin(shift.x, shift.z);
+		this.night?.shiftOrigin(shift.x, shift.z);
+		if (this.barrier) {
+			this.barrier.mesh.position.x -= shift.x;
+			this.barrier.mesh.position.z -= shift.z;
+		}
+		return shift;
 	}
 
 	/** Uma malha de cada material do piso, para compilar os das outras pistas antes de elas aparecerem */

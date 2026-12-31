@@ -70,6 +70,8 @@ export default class NightStage {
 	private readonly group = new THREE.Group();
 	private readonly boxes: THREE.Mesh[] = [];
 	private readonly road: THREE.Mesh;
+	/** O mesmo shader do plano, com as faixas de uma via ou sem pintura */
+	private readonly roadMaterials: Readonly<Record<"road" | "terrain", THREE.ShaderMaterial>>;
 	/** Vias com relevo, cobertas pela mesma pista escura; a geometria é de quem as criou */
 	private readonly roadCovers: THREE.Mesh[] = [];
 	private readonly wave = {
@@ -85,7 +87,11 @@ export default class NightStage {
 
 	constructor(scene: THREE.Scene) {
 		this.group.name = "madrugada";
-		this.road = this.createRoad();
+		this.road = this.createPlane();
+		this.roadMaterials = {
+			road: this.createRoadMaterial(GROUND.roadLanes),
+			terrain: this.createRoadMaterial(0),
+		};
 		this.group.add(this.createSky(), this.road);
 		this.group.traverse((object) => object.layers.set(NIGHT_LAYER));
 		scene.add(this.group);
@@ -93,7 +99,7 @@ export default class NightStage {
 
 	get materials(): THREE.Material[] {
 		const own = this.group.children.map((child) => (child as THREE.Mesh).material as THREE.Material);
-		return [...own, this.boxMaterial, this.edgeMaterial];
+		return [...own, ...Object.values(this.roadMaterials), this.boxMaterial, this.edgeMaterial];
 	}
 
 	/** Cobre `mesh` com um volume escuro de arestas acesas, que acompanha a mesh */
@@ -106,9 +112,10 @@ export default class NightStage {
 		this.boxes.push(box);
 	}
 
-	/** Cobre uma via com relevo com a pista escura, iluminada pelos faróis */
-	coverRoad(mesh: THREE.Mesh): void {
-		const cover = new THREE.Mesh(mesh.geometry, this.road.material);
+	/** Cobre uma via com relevo, ou o terreno em volta, com o piso escuro iluminado pelos faróis */
+	coverRoad(mesh: THREE.Mesh, kind: "road" | "terrain" = "road"): void {
+		const cover = new THREE.Mesh(mesh.geometry, this.roadMaterials[kind]);
+		cover.matrixAutoUpdate = false;
 		cover.layers.set(NIGHT_LAYER);
 		cover.visible = this.group.visible;
 		mesh.add(cover);
@@ -124,6 +131,17 @@ export default class NightStage {
 			cover.removeFromParent();
 			(cover.children[0] as THREE.LineSegments | undefined)?.geometry.dispose();
 		}
+	}
+
+	/** Mostra ou esconde a planície; sem ela, o chão é só o que foi coberto */
+	showPlane(visible: boolean): void {
+		this.road.visible = visible;
+	}
+
+	/** O zero do mundo andou (m) */
+	shiftOrigin(x: number, z: number): void {
+		this.wave.waveOrigin.value.x -= x;
+		this.wave.waveOrigin.value.z -= z;
 	}
 
 	set visible(visible: boolean) {
@@ -230,10 +248,25 @@ export default class NightStage {
 		return mesh;
 	}
 
-	private createRoad(): THREE.Mesh {
-		const material = new THREE.ShaderMaterial({
+	/** Planície, pintada ao longo de X */
+	private createPlane(): THREE.Mesh {
+		const cells = GROUND.size / GROUND.cell;
+		const geometry = new THREE.PlaneGeometry(GROUND.size, GROUND.size, cells, cells).rotateX(-Math.PI / 2);
+		const { array, count } = geometry.getAttribute("position");
+		const coords = new Float32Array(2 * count);
+		for (let i = 0; i < count; i++) coords.set([array[3 * i], array[3 * i + 2]], 2 * i);
+		geometry.setAttribute("roadCoord", new THREE.BufferAttribute(coords, 2));
+		const mesh = new THREE.Mesh(geometry, this.createRoadMaterial(GROUND.lanes));
+		mesh.frustumCulled = false;
+		return mesh;
+	}
+
+	/** @param lanes faixas pintadas em volta do eixo; 0 = sem pintura */
+	private createRoadMaterial(lanes: number): THREE.ShaderMaterial {
+		return new THREE.ShaderMaterial({
 			name: "night_road",
 			uniforms: {
+				lanes: { value: lanes },
 				dawn: this.dawn,
 				carPosition: this.car.position,
 				carHeading: this.car.heading,
@@ -241,9 +274,12 @@ export default class NightStage {
 				...this.wave,
 			},
 			vertexShader: /* glsl */ `
+				attribute vec2 roadCoord;
 				varying vec3 vWorld;
+				varying vec2 vLane; // ao longo da via e distância ao eixo (m)
 				void main() {
 					vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+					vLane = roadCoord;
 					gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 					${IN_FRONT}
 				}
@@ -254,7 +290,9 @@ export default class NightStage {
 				uniform vec3 carPosition;
 				uniform vec2 carHeading;
 				uniform float carReach;
+				uniform float lanes;
 				varying vec3 vWorld;
+				varying vec2 vLane;
 
 				${PAINT_BAND}
 
@@ -285,13 +323,14 @@ export default class NightStage {
 				void main() {
 					vec2 p = vWorld.xz;
 					vec2 pixel = fwidth(p);
-					float laneOffset = p.y / ${float(GROUND.laneWidth)} + ${float(GROUND.lanes / 2)};
+					vec2 lanePixel = fwidth(vLane);
+					float laneOffset = vLane.y / ${float(GROUND.laneWidth)} + 0.5 * lanes;
 					float line = abs(fract(laneOffset + 0.5) - 0.5) * ${float(GROUND.laneWidth)};
 					float index = floor(laneOffset + 0.5);
-					float inside = step(-0.5, index) * step(index, ${float(GROUND.lanes)} + 0.5);
-					float border = step(index, 0.5) + step(${float(GROUND.lanes)} - 0.5, index);
-					float dash = band(mod(p.x, 12.0) - 6.0, 2.0, pixel.x);
-					float paint = inside * band(line, 0.065, pixel.y) * max(min(border, 1.0), dash);
+					float inside = step(-0.5, index) * step(index, lanes + 0.5) * step(0.5, lanes);
+					float border = step(index, 0.5) + step(lanes - 0.5, index);
+					float dash = band(mod(vLane.x, 12.0) - 6.0, 2.0, lanePixel.x);
+					float paint = inside * band(line, 0.065, lanePixel.y) * max(min(border, 1.0), dash);
 
 					float detail = 1.0 - smoothstep(0.004, 0.03, max(pixel.x, pixel.y));
 					float albedo = 0.05 * mix(0.8, 0.45 + 0.7 * grain(p * 90.0), detail) * (0.8 + 0.4 * grain(p * 0.7));
@@ -317,13 +356,6 @@ export default class NightStage {
 				}
 			`,
 		});
-		const cells = GROUND.size / GROUND.cell;
-		const mesh = new THREE.Mesh(
-			new THREE.PlaneGeometry(GROUND.size, GROUND.size, cells, cells).rotateX(-Math.PI / 2),
-			material,
-		);
-		mesh.frustumCulled = false;
-		return mesh;
 	}
 
 	/** Remove a madrugada da cena e libera o que é dela */

@@ -54,6 +54,14 @@ export default function GameTab({ state, vehicleId, progress, actions }: GameTab
 						})}
 					</div>
 					<div className="menu-rows">
+						{state.game.trackId === "estrada" && (
+							<Action
+								label={`Estrada nº ${state.game.roadSeed}`}
+								hint="Curvas e relevo próprios. O mesmo número é sempre a mesma estrada"
+								button="Sortear outra"
+								onClick={actions.newRoad}
+							/>
+						)}
 						<Action
 							label="Reposicionar carro"
 							hint={`Volta ao último ponto seguro da pista. Tecla ${keyLabel(resolveKeys(state.keys).resetVehicle[0] ?? "—")}`}

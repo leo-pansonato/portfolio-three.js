@@ -121,6 +121,28 @@ Ordem de prioridade quando há mais de um piso no mesmo ponto: nó, via, terreno
 | T05.8 | Avaliar 10 seeds com pessoas e ajustar regras de qualidade | T05.7, T06.3 | M | `src/world/road/` |
 | T05.9 | **Prova:** medir tempo e tamanho de gerar um trecho e suas células em EQ-A e EQ-B | T05.4 | P | `test/` |
 
+## Andamento
+
+**Implementado, 2026-12-31**, em Esc → Jogo → Estrada sem fim: T04.2, T05.1 a T05.5, T05.7 sem acabamento, T05.9 em EQ-A, T02.6, T06.1, T06.3 e T06.6 em parte. Código em `src/world` e `src/components/tracks/RoadTrack.ts`.
+
+| O que foi medido em EQ-A | Resultado |
+| --- | --- |
+| Gerar uma célula fina, um quadro distante, um trecho de via | mediana de 1,0, 0,07 e 1,5 ms (Node) |
+| Mundo por quadro, no navegador | p99 de 0,5 ms, pior 3,7 ms |
+| Quadro em 1080p sem limite de FPS | 5,3 ms; pátio 4,5 a 4,7, pista de testes 5,4 |
+| 16 km simulados com cada carro, a 100 km/h | nenhuma roda sem piso, 19 deslocamentos da origem sem salto, pior 1,8 ms |
+| Divisas entre quadrados do terreno, em quatro estradas | alturas idênticas em 82 mil pontos |
+
+**Diferenças em relação ao plano, por simplicidade:**
+
+- **Sem workers (T06.2) nem fila com cancelamento:** a geração cabe em 2 ms por quadro, e a fila é refeita a cada 32 m. Rever em aparelho lento, ainda não medido.
+- **Trecho atrasado (T06.7):** o que falta a menos de 200 m é gerado na hora, então o carro nunca fica sem piso; o preço possível é um quadro longo.
+- **A via não tem colisor próprio:** o relevo passa logo abaixo dela e segura a lataria; as rodas seguem a consulta.
+- **O eixo avança sempre em +x**, o que evita que a estrada se cruze. Bifurcações, destinos e manifesto (T04.1, T04.3, T04.4, T04.6) ficam para quando houver para onde ir.
+- **Diagonal dos quadrados:** a mesma do campo de altura da Rapier, conferida por raio em teste.
+
+Pendente: viagem de 100 km (só 16 km foram simulados), EQ-B e a T05.8.
+
 ## Riscos
 
 | Risco | Resposta |

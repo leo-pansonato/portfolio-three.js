@@ -150,6 +150,22 @@ export interface PhysicsWorld {
 	 */
 	createTrimeshCollider(body: PhysicsBody, vertices: Float32Array, indices: Uint32Array, friction?: number): void;
 
+	/**
+	 * Quadrado de relevo centrado no corpo, para corpos estáticos
+	 * @param heights alturas (m) de (quads + 1)² pontos em grade, z variando primeiro
+	 * @param size lado do quadrado (m)
+	 */
+	createHeightfieldCollider(
+		body: PhysicsBody,
+		heights: Float32Array,
+		quads: number,
+		size: number,
+		friction?: number,
+	): void;
+
+	/** Leva o zero do mundo para (x, z): todos os corpos recuam esse tanto (m), com velocidades e contatos intactos */
+	shiftOrigin(x: number, z: number): void;
+
 	/** Registra o corpo para interpolação; corpos não estáticos têm a pose aplicada ao alvo a cada update */
 	addEntity(body: PhysicsBody, target: PoseTarget): void;
 	/** Fração do passo ainda não simulada (0–1) */

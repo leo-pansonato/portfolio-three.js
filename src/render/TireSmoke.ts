@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SurfaceSample } from "../world/SurfaceProbe";
+import { shiftPoints } from "./shiftPoints";
 
 const MAX_PUFFS = 256;
 /** Duração de uma baforada (s), entre mínimo e máximo, e a fração dela que a poeira dura */
@@ -233,6 +234,11 @@ export default class TireSmoke {
 		this.time += deltaTime;
 		this.mesh.material.uniforms.time.value = this.time;
 		this.mesh.visible = this.time < this.lastDeath;
+	}
+
+	/** O zero do mundo andou (m): o que está no ar fica onde está */
+	shiftOrigin(x: number, z: number): void {
+		shiftPoints(this.origins, x, z);
 	}
 
 	/** Apaga tudo o que está no ar */

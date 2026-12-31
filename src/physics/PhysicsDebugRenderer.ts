@@ -94,6 +94,19 @@ export default class PhysicsDebugRenderer {
 				solid.setIndex(new THREE.BufferAttribute(indices, 1));
 				break;
 			}
+			case RAPIER.ShapeType.HeightField: {
+				const quads = collider.heightfieldNRows();
+				const { x: size } = collider.heightfieldScale();
+				const heights = collider.heightfieldHeights();
+				solid = new THREE.PlaneGeometry(size, size, quads, quads).rotateX(-Math.PI / 2);
+				const position = solid.getAttribute("position");
+				// o plano varia x primeiro; o relevo, z
+				for (let i = 0; i < position.count; i++) {
+					const iz = Math.floor(i / (quads + 1));
+					position.setY(i, heights[iz + (i % (quads + 1)) * (quads + 1)]);
+				}
+				break;
+			}
 			default:
 				return null;
 		}

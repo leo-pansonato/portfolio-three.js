@@ -14,6 +14,8 @@ export interface MenuActions {
 	resetVehicle(): void;
 	selectVehicle(id: string): void;
 	selectTrack(id: TrackId): void;
+	/** Sorteia outra estrada sem fim e vai para ela */
+	newRoad(): void;
 	/** Superaquece os discos de freio e volta ao jogo */
 	heatBrakes(): void;
 	/** Põe um muro ao lado do carro e volta ao jogo */

@@ -147,7 +147,7 @@ export default class RoadWorld implements SurfaceProbe {
 				out.normal.x = -this.slope.x * scale;
 				out.normal.y = scale;
 				out.normal.z = -this.slope.z * scale;
-				copyMaterial(SURFACES.grass, out);
+				copyMaterial(SURFACES.dirt, out);
 			}
 		}
 		for (const { surface } of this.chunks.road.values()) found = surface.sampleOver(found, x, z, maxY, out);

@@ -72,14 +72,14 @@ describe("Environment", () => {
 		expect(surface.roadDirection!(0, 0.5, 1, direction)).toBe(false);
 
 		environment.placeBarrier(new THREE.Vector3(20, 0, 0), new THREE.Quaternion());
-		environment.setTrack("prova");
+		environment.setPlace({ trackId: "prova", roadSeed: 1 });
 		expect(scene.getObjectByName("road")).toBeDefined();
 		expect(surface.roadDirection!(0, 0.5, 1, direction)).toBe(true);
 		expect(direction.x).toBeCloseTo(1, 3);
 		// as caixas foram liberadas; o material da madrugada, compartilhado, não
 		expect([...disposed].filter((resource) => resource instanceof THREE.Material)).toHaveLength(boxes.length);
 
-		environment.setTrack("patio");
+		environment.setPlace({ trackId: "patio", roadSeed: 1 });
 		expect(scene.getObjectByName("road")).toBeUndefined();
 		expect(count()).toEqual(yard);
 		environment.dispose();

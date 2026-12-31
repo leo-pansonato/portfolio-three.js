@@ -389,6 +389,42 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 		this.debugRenderer?.invalidate();
 	}
 
+	createHeightfieldCollider(
+		body: PhysicsBody,
+		heights: Float32Array,
+		quads: number,
+		size: number,
+		friction: number = 0.8,
+	): void {
+		const scale = { x: size, y: 1, z: size };
+		const colliderDesc = RAPIER.ColliderDesc.heightfield(
+			quads,
+			quads,
+			heights,
+			scale,
+			RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES,
+		)
+			.setFriction(friction)
+			.setRestitution(0.0);
+
+		this.world.createCollider(colliderDesc, rapierBody(body).raw);
+		this.debugRenderer?.invalidate();
+	}
+
+	shiftOrigin(x: number, z: number): void {
+		for (const { raw } of this.bodyByHandle.values()) {
+			const position = raw.translation();
+			position.x -= x;
+			position.z -= z;
+			raw.setTranslation(position, false);
+		}
+		for (const { previousPosition } of this.entities) {
+			previousPosition.x -= x;
+			previousPosition.z -= z;
+		}
+		this.world.propagateModifiedBodyPositionsToColliders();
+	}
+
 	addEntity(body: PhysicsBody, target: PoseTarget): void {
 		const entity = {
 			body: rapierBody(body),

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SurfaceSample } from "../world/SurfaceProbe";
+import { shiftPoints } from "./shiftPoints";
 
 /** Trechos guardados; os mais antigos somem aos poucos */
 const MAX_SEGMENTS = 1536;
@@ -174,6 +175,17 @@ export default class TireMarks {
 		this.writeSegment(trail);
 		const length = SEGMENT_LENGTH[ground.looseness > 0.5 ? 1 : 0];
 		if (Math.hypot(x - start.x, z - start.z) >= length) this.beginSegment(trail);
+	}
+
+	/** O zero do mundo andou (m): os rastros ficam onde estão */
+	shiftOrigin(x: number, z: number): void {
+		shiftPoints(this.positions, x, z);
+		for (const { start, end } of this.trails) {
+			for (const point of [start, end]) {
+				point.x -= x;
+				point.z -= z;
+			}
+		}
 	}
 
 	/** Apaga todos os rastros */
