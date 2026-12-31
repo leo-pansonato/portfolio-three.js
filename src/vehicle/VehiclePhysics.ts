@@ -136,6 +136,8 @@ export default class VehiclePhysics {
 	private hasPreviousPosition = false;
 	private readonly tempDrift = new THREE.Vector3();
 
+	/** Onde o carro nasce (m) */
+	static readonly START_POSITION: Readonly<Vec3Like> = { x: 0, y: 1, z: 3 };
 	static readonly LOCAL_FORWARD = new THREE.Vector3(1, 0, 0);
 	static readonly LOCAL_DOWN = new THREE.Vector3(0, -1, 0);
 	static readonly LOCAL_RIGHT = new THREE.Vector3(0, 0, 1);
@@ -163,7 +165,7 @@ export default class VehiclePhysics {
 
 		this.chassisBody = physicsWorld.createRigidBody({
 			type: "dynamic",
-			position: { x: 0, y: 1, z: 3 },
+			position: VehiclePhysics.START_POSITION,
 			// as resistências são o arrasto e o rolamento
 			linearDamping: 0,
 			angularDamping: 0.01,
@@ -606,18 +608,36 @@ export default class VehiclePhysics {
 		return this.suspension.wheels[index]?.inContact ?? false;
 	}
 
-	/** Teleporta 1 m acima, nivelado e parado, com as rodas paradas */
-	reset(): void {
-		const currentPos = this.chassisBody.getPosition(this.tempVector3);
-		this.chassisBody.setPosition({ x: currentPos.x, y: currentPos.y + 1, z: currentPos.z });
-		this.chassisBody.setRotation({ x: 0, y: 0, z: 0, w: 1 });
-		this.chassisBody.setLinearVelocity({ x: 0, y: 0, z: 0 });
-		this.chassisBody.setAngularVelocity({ x: 0, y: 0, z: 0 });
-		this.physicsWorld.resetInterpolation(this.chassisBody);
-		this.hasPreviousVelocity = this.hasPreviousPosition = false;
-		this.suspensionLengthsValid = false;
-		for (const wheel of this.wheelStates) wheel.angularVelocity = wheel.longitudinalHold = wheel.lateralHold = 0;
-		this.driveline.resetIterationStart();
+	/** Frente do chassi, em eixos do mundo; o vetor é reaproveitado */
+	forwardDirection(): THREE.Vector3 {
+		return this.tempVector3
+			.copy(VehiclePhysics.LOCAL_FORWARD)
+			.applyQuaternion(this.chassisBody.getRotation(this.tempQuaternion));
+	}
+
+	/**
+	 * Põe o carro parado sobre o piso, nivelado com ele, pouco acima da altura de repouso.
+	 * @param position ponto do mundo (m); vale o piso mais alto até 1 m acima dele
+	 * @param direction frente do carro no plano (qualquer comprimento)
+	 * @returns false, sem mexer no carro, se não há piso ali
+	 */
+	placeOnSurface(position: Readonly<Vec3Like>, direction: Readonly<{ x: number; z: number }>): boolean {
+		const ground = createSurfaceSample();
+		if (!this.surface.sample(position.x, position.z, position.y + 1, ground)) return false;
+		const up = new THREE.Vector3().copy(ground.normal);
+		const forward = new THREE.Vector3(direction.x, 0, direction.z);
+		if (forward.lengthSq() < 1e-6) forward.copy(VehiclePhysics.LOCAL_FORWARD);
+		forward.addScaledVector(up, -forward.dot(up)).normalize();
+		const right = new THREE.Vector3().crossVectors(forward, up);
+		// suspensão esticada, com as rodas encostando no piso
+		const height = this.suspensionRestLength + this.definition.physics.wheelRadius - this.connectionPoints[0].y;
+		this.restoreChassisState({
+			position: new THREE.Vector3(position.x, ground.height, position.z).addScaledVector(up, height),
+			rotation: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(forward, up, right)),
+			linearVelocity: { x: 0, y: 0, z: 0 },
+			angularVelocity: { x: 0, y: 0, z: 0 },
+		});
+		return true;
 	}
 
 	/** Velocidade angular de cada roda = velocidade do chassi no ponto de fixação, ao longo da frente, / raio */
@@ -644,6 +664,7 @@ export default class VehiclePhysics {
 		this.chassisBody.setLinearVelocity(state.linearVelocity);
 		this.chassisBody.setAngularVelocity(state.angularVelocity);
 		this.suspensionLengthsValid = false;
+		for (const wheel of this.wheelStates) wheel.longitudinalHold = wheel.lateralHold = 0;
 		this.syncWheelSpeeds();
 		this.driveline.synchronize(this.wheelStates, this.drivelineCommands.gearRatio);
 		this.physicsWorld.resetInterpolation(this.chassisBody);

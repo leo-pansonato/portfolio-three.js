@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bmwF82 } from "../../src/data/vehicles/bmwF82";
 import { mercedesG63 } from "../../src/data/vehicles/mercedesG63";
+import VehiclePhysics from "../../src/vehicle/VehiclePhysics";
 import FlatSurface from "../../src/world/FlatSurface";
 import { createVehicleRig, VehicleRig } from "../support/vehicleRig";
 
@@ -27,7 +28,7 @@ describe.each([
 		const probe = await createVehicleRig(definition, STEP, 1000, new FlatSurface(1000), false);
 		// a Rapier só enxerga colisores depois do primeiro passo; aqui os dois mundos já começam vendo o chão
 		for (const rig of [collider, probe]) rig.steps(1);
-		for (const rig of [collider, probe]) rig.physics.reset();
+		for (const rig of [collider, probe]) rig.physics.placeOnSurface(VehiclePhysics.START_POSITION, { x: 1, z: 0 });
 		const [a, b] = [drive(collider), drive(probe)];
 		expect(a.x).toBeGreaterThan(20);
 		expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(0.01);

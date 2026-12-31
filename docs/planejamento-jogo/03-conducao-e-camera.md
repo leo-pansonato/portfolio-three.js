@@ -30,18 +30,19 @@ Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estr
 Contrato único entre o mundo e o carro. A etapa [05](05-estrada-terreno-e-colisoes.md) entrega a versão da estrada; a [02](02-fundamentos-da-simulacao.md#tarefas) entrega a versão plana.
 
 ```ts
-/** src/world/SurfaceProbe.ts — posições locais da bolha (m). `surface` e `onRoad` entram quando houver quem os use (T03.6 e T03.7) */
+/** src/world/SurfaceProbe.ts — posições locais da bolha (m). `surface` entra quando houver quem o use (T03.6) */
 interface SurfaceSample {
 	height: number;          // altura do piso (m)
 	normal: Vec3Like;        // unitária
 	surface: SurfaceId;      // material dominante, para som e efeitos
 	grip: number;            // multiplica a carga efetiva do pneu (1 = asfalto seco)
 	rollingCoefficient: number; // resistência adicional ao rolamento (adimensional)
-	onRoad: boolean;         // dentro da área que vale como via
 }
 interface SurfaceProbe {
 	/** Piso mais alto que não passe de `maxY`; false se não houver. Escreve em `out`, sem alocar */
 	sample(x: number, z: number, maxY: number, out: SurfaceSample): boolean;
+	/** Sentido da via, unitário; false se o ponto não está nela, a pelo menos `margin` m da borda */
+	roadDirection?(x: number, z: number, margin: number, out: { x: number; z: number }): boolean;
 }
 ```
 
@@ -108,7 +109,8 @@ Volta fechada de cerca de 1,6 km, desenhada à mão com dados no mesmo formato d
 - A 250 km/h numa rampa constante, a carga da roda oscila até 0,4% com alturas arredondadas em 0,1 mm (meta: menos de 5%). Com 1 mm, chega a 3,8%: por isso o arredondamento é de 0,1 mm.
 - Desenho e piso das rodas diferem menos de 1 cm (teste).
 - Passo da física do M4, na reta: mediana de 0,031 ms, igual ao piso plano (0,031 ms).
-- Pendente: câmera (T03.5), marcas e fumaça (T03.6) e volta à pista (T03.7) ainda supõem piso plano.
+- Voltar à pista (T03.7, R): o carro volta parado ao último ponto da via em que andava para a frente com as quatro rodas no chão (`vehicle/SafePoint`), alinhado à via no sentido em que ia e apoiado na inclinação do piso. Onde não há via, é endireitado no lugar; fora do mundo, volta à largada.
+- Pendente: câmera (T03.5), marcas e fumaça (T03.6) ainda supõem piso plano.
 
 
 | Parte | Testa |

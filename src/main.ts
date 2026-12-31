@@ -346,13 +346,18 @@ class Game {
 		this.needsRedraw = true;
 	}
 
+	private resetCar(): void {
+		this.player.resetCar();
+		this.cameraController.snap();
+	}
+
 	private mountMenu(): void {
 		const menu = this.ui.mountMenu(
 			this.settings,
 			{
 				resume: () => this.setPaused(false),
 				resetVehicle: () => {
-					this.player.resetCar();
+					this.resetCar();
 					this.setPaused(false);
 				},
 				selectVehicle: (id) => {
@@ -430,7 +435,7 @@ class Game {
 		input.on("resetCamera", () => this.cameraController.resetCamera());
 		input.on("selectVehicle1", () => this.selectVehicle("bmw_f82"));
 		input.on("selectVehicle2", () => this.selectVehicle("mercedes_g63"));
-		input.on("resetVehicle", () => this.player.resetCar());
+		input.on("resetVehicle", () => this.resetCar());
 		input.on("shiftUp", () => this.player.shiftGear(1));
 		input.on("shiftDown", () => this.player.shiftGear(-1));
 		input.on("toggleTransmission", () => this.toggleTransmission());

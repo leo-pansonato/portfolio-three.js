@@ -76,10 +76,8 @@ export default class RoadSurface implements SurfaceProbe {
 
 	sample(x: number, z: number, maxY: number, out: SurfaceSample): boolean {
 		let found = this.base.sample(x, z, maxY, out);
-		const cellX = Math.floor((x - this.minX) / CELL);
-		const cellZ = Math.floor((z - this.minZ) / CELL);
-		if (cellX < 0 || cellZ < 0 || cellX >= this.cellsX || cellZ >= this.cellsZ) return found;
-		const cell = cellZ * this.cellsX + cellX;
+		const cell = this.cellAt(x, z);
+		if (cell < 0) return found;
 		for (let i = this.cellStart[cell]; i < this.cellStart[cell + 1]; i++) {
 			const row = this.rowsInCell[i];
 			if (!this.project(row, x, z) || !this.evaluate(row)) continue;
@@ -94,6 +92,33 @@ export default class RoadSurface implements SurfaceProbe {
 			out.normal.z = -this.slopeZ * scale;
 		}
 		return found;
+	}
+
+	roadDirection(x: number, z: number, margin: number, out: { x: number; z: number }): boolean {
+		const cell = this.cellAt(x, z);
+		if (cell < 0) return false;
+		const { axis, halfWidth, rows } = this.strip;
+		for (let i = this.cellStart[cell]; i < this.cellStart[cell + 1]; i++) {
+			const row = this.rowsInCell[i];
+			if (!this.project(row, x, z) || Math.abs(this.offset) > halfWidth - margin) continue;
+			// a frente da via é o caminho entre as duas linhas
+			const next = (row + 1) % rows;
+			const stepX = axis[next * 4] - axis[row * 4];
+			const stepZ = axis[next * 4 + 1] - axis[row * 4 + 1];
+			const length = Math.sqrt(stepX * stepX + stepZ * stepZ);
+			out.x = stepX / length;
+			out.z = stepZ / length;
+			return true;
+		}
+		return false;
+	}
+
+	/** Célula do índice espacial em (x, z); −1 fora dele */
+	private cellAt(x: number, z: number): number {
+		const cellX = Math.floor((x - this.minX) / CELL);
+		const cellZ = Math.floor((z - this.minZ) / CELL);
+		if (cellX < 0 || cellZ < 0 || cellX >= this.cellsX || cellZ >= this.cellsZ) return -1;
+		return cellZ * this.cellsX + cellX;
 	}
 
 	/** Acha `fraction` e `offset` do ponto no vão que começa em `row`; false se ele está fora do vão */
