@@ -102,6 +102,8 @@ export const bmwF82: VehicleDefinition = {
 	},
 	configs: {
 		brakeTorque: { front: 2900, rear: 1500 },
+		// discos de 380 e 370 mm: ~10 e ~8 kg de ferro (estimativa)
+		brakeDiscs: { heatCapacity: { front: 5500, rear: 4400 }, fadeTemperature: 500 },
 		rollingResistanceTorque: 15.6,
 		handbrakeTorque: 2000,
 		maxSteerVal: 0.5,

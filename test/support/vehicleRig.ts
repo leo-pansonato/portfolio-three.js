@@ -68,6 +68,7 @@ export async function createVehicleRig(
 			physics.frontTravelAngle(),
 			physics.rearTravelAngle(),
 		);
+		physics.fadeBrakes(commands);
 		assists.step(commands, physics.telemetry, dt);
 		physics.applyCommands(commands, dt);
 		physics.updateVehicle(dt);

@@ -5,6 +5,7 @@ import { VehicleDefinition } from "../data/vehicles/types";
 import { createRaycastHit, PhysicsBody, PhysicsWorld, QuatLike, RaycastHit, Vec3Like } from "../physics/PhysicsWorld";
 import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import { aerodynamicDragImpulse } from "./aerodynamics";
+import BrakeHeat from "./BrakeHeat";
 import Driveline, { DrivelineCommands } from "./Driveline";
 import { RAD_PER_SECOND_TO_RPM } from "./Engine";
 import { surfaceContact } from "./surfaceContact";
@@ -72,6 +73,7 @@ export default class VehiclePhysics {
 	readonly driveline: Driveline;
 
 	private readonly tireHeat: TireHeat[] = [];
+	private readonly brakeHeat: BrakeHeat[] = [];
 	private readonly wheelDynamics: WheelDynamics;
 	/** Passo de cada roda (preparado e resolvido a cada passo de física) */
 	private readonly wheelSteps: WheelStep[] = [];
@@ -198,6 +200,8 @@ export default class VehiclePhysics {
 			this.wheelRight.push(new THREE.Vector3(0, 0, 1));
 			this.wheelStates.push(createWheelState());
 			this.tireHeat.push(new TireHeat(physicsData.wheelRadius, physicsData.treadWidth));
+			const { heatCapacity, fadeTemperature } = definition.configs.brakeDiscs;
+			this.brakeHeat.push(new BrakeHeat(index < 2 ? heatCapacity.front : heatCapacity.rear, fadeTemperature));
 			this.driven.push(this.driveline.isDriven(index));
 			this.steering.push(0);
 			this.brakeTorques.push(0);
@@ -218,6 +222,15 @@ export default class VehiclePhysics {
 			wheel.previousSteering = this.wheelSteering(i);
 			wheel.previousRotation = this.wheelRotation(i);
 		}
+	}
+
+	/**
+	 * Tira do freio pedido a força que os discos quentes não entregam. Chamar antes das assistências: o ABS conta com o
+	 * torque que pede.
+	 */
+	fadeBrakes(commands: VehicleCommands): void {
+		const torques = commands.wheelBrakeTorques;
+		for (let i = 0; i < torques.length; i++) torques[i] *= this.brakeHeat[i].force;
 	}
 
 	/**
@@ -256,7 +269,18 @@ export default class VehiclePhysics {
 	updateVehicle(dt: number): void {
 		this.updateSuspension(dt);
 		this.updateTires(dt);
+		this.updateBrakeHeat(dt);
 		this.applyWheelImpulses(dt);
+	}
+
+	/** O rolamento do pneu entra no torque de freio da roda, mas não esquenta o disco */
+	private updateBrakeHeat(dt: number): void {
+		const speed = Math.abs(this.forwardSpeed());
+		const rolling = this.definition.configs.rollingResistanceTorque;
+		for (let i = 0; i < this.brakeHeat.length; i++) {
+			const torque = Math.max(0, this.brakeTorques[i] - rolling);
+			this.brakeHeat[i].step(torque * Math.abs(this.wheelStates[i].angularVelocity), speed, dt);
+		}
 	}
 
 	/**
@@ -538,6 +562,7 @@ export default class VehiclePhysics {
 				tireSlideSpeed(telemetry, i, radius);
 			if (dt > 0) heat.step(friction, Math.abs(tire.angularVelocity) * radius, telemetry.speed, dt);
 			wheel.surfaceTemperature = heat.surface;
+			wheel.brakeTemperature = this.brakeHeat[i].temperature;
 			wheel.vaporPower = heat.vaporPower;
 		}
 	}

@@ -13,6 +13,7 @@ const CONFIG: VehicleDrivingConfig = Object.freeze({
 	brakeTorque: { front: 1000, rear: 600 }, // N·m
 	rollingResistanceTorque: 25, // N·m
 	handbrakeTorque: 800, // N·m
+	brakeDiscs: { heatCapacity: { front: 5000, rear: 4000 }, fadeTemperature: 500 },
 	maxSteerVal: 0.5, // rad
 	steerSpeed: 1, // rad/s
 	steerReturn: 2, // rad/s

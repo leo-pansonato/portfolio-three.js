@@ -217,6 +217,13 @@ export interface VehicleAerodynamicsConfig {
 export interface VehicleDrivingConfig {
 	/** Torque de freio por roda com o pedal no fundo, por eixo (N·m) */
 	brakeTorque: { front: number; rear: number };
+	/** Discos de freio: esquentam ao frear e, quentes demais, seguram menos */
+	brakeDiscs: {
+		/** Energia que esquenta cada disco em um grau (J/K): massa da pista de ferro × ~550 J/(kg·K) */
+		heatCapacity: { front: number; rear: number };
+		/** A pastilha começa a perder força (°C) */
+		fadeTemperature: number;
+	};
 	/** Resistência ao rolamento por roda, sempre presente (N·m): Crr·m·g·r/4, com Crr ≈ 0,012–0,014 */
 	rollingResistanceTorque: number;
 	/** Torque do freio de mão por roda traseira (N·m) */

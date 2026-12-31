@@ -105,6 +105,8 @@ export const mercedesG63: VehicleDefinition = {
 	},
 	configs: {
 		brakeTorque: { front: 5200, rear: 2400 },
+		// discos de 400 e 370 mm: ~15 e ~11 kg de ferro (estimativa)
+		brakeDiscs: { heatCapacity: { front: 8200, rear: 6000 }, fadeTemperature: 500 },
 		rollingResistanceTorque: 34,
 		handbrakeTorque: 2900,
 		maxSteerVal: 0.5,

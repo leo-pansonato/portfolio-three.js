@@ -112,6 +112,7 @@ export default class Player extends Entity {
 			physics.frontTravelAngle(),
 			physics.rearTravelAngle(),
 		);
+		physics.fadeBrakes(commands);
 		this.assists.step(commands, physics.telemetry, dt);
 		physics.applyCommands(commands, dt);
 	}
