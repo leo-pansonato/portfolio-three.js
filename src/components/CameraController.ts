@@ -157,6 +157,11 @@ export default class CameraController extends GameComponent {
 		this.camera.up.set(0, 1, 0);
 	}
 
+	/** Alinha ao carro sem transição, depois de um teleporte */
+	snap(): void {
+		this.chase.reset();
+	}
+
 	/** Volta a câmera ativa ao enquadramento padrão: olhar ao centro e sem zoom */
 	resetCamera(): void {
 		this.lookYaw = 0;

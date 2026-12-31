@@ -10,6 +10,7 @@ import VehicleControl from "../vehicle/VehicleControl";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../vehicle/VehicleState";
 import { createVehicleSettings, VehicleSettings } from "../vehicle/VehicleSettings";
+import SafePoint from "../vehicle/SafePoint";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 import Entity from "./Entity";
 import { SurfaceProbe } from "../world/SurfaceProbe";
@@ -26,6 +27,7 @@ export default class Player extends Entity {
 	private state!: VehicleState;
 	private control!: VehicleControl;
 	private assists!: DriverAssists;
+	private safePoint!: SafePoint;
 	/** Escolhas do motorista para cada carro, por id */
 	private readonly vehicleSettings = new Map<string, Readonly<VehicleSettings>>();
 	/** Ajuste fino do contraesterço automático, comum a todos os veículos */
@@ -71,11 +73,13 @@ export default class Player extends Entity {
 		this.control = new VehicleControl(definition, this.state);
 		this.physics = new VehiclePhysics(this.physicsManager, this.surface, definition);
 		this.assists = new DriverAssists(definition, this.settings);
+		this.safePoint = new SafePoint(this.physics, this.surface);
 		this.control.powertrain.gears.mode = this.settings.transmission;
 
 		// controle por passo: InputFrame do quadro → volante e forças → controlador
 		this.physicsPreStepCallback = (dt: number) => {
 			this.physics.updateTelemetry(dt, this.state);
+			this.safePoint.step();
 			this.physics.savePreviousWheelStates();
 			this.updateControl(dt);
 			this.physics.updateVehicle(dt);
@@ -147,8 +151,9 @@ export default class Player extends Entity {
 		return this.loadVehicle();
 	}
 
+	/** Volta parado ao último ponto seguro da via; onde não há via, endireita o carro no lugar */
 	resetCar(): void {
-		this.physics.reset();
+		this.safePoint.restore();
 		this.assists.reset();
 	}
 

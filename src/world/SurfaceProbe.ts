@@ -26,4 +26,11 @@ export interface SurfaceProbe {
 	 * @returns false se não há piso ali
 	 */
 	sample(x: number, z: number, maxY: number, out: SurfaceSample): boolean;
+
+	/**
+	 * Sentido da via em (x, z), no plano e unitário; ausente onde não há vias.
+	 * @param margin distância mínima até a borda da via (m)
+	 * @returns false se o ponto não está na via
+	 */
+	roadDirection?(x: number, z: number, margin: number, out: { x: number; z: number }): boolean;
 }
