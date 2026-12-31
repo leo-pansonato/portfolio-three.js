@@ -31,14 +31,14 @@ export default class RoadSurface implements SurfaceProbe {
 
 	/** @param base piso em volta e por baixo da via; entre os dois vale o mais alto */
 	constructor(
-		private readonly strip: RoadStrip,
-		private readonly base: SurfaceProbe,
+		readonly strip: RoadStrip,
+		private readonly base: SurfaceProbe | null = null,
 	) {
-		const { rows, columns, axis, offsets } = strip;
+		const { rows, columns, axis, offsets, firstSpan, spans } = strip;
 		// caixa de cada vão entre linhas, pelos quatro cantos
 		const boxes = new Float64Array(rows * 4);
 		let [minX, minZ, maxX, maxZ] = [Infinity, Infinity, -Infinity, -Infinity];
-		for (let row = 0; row < rows; row++) {
+		for (let row = firstSpan; row < firstSpan + spans; row++) {
 			const box = [Infinity, Infinity, -Infinity, -Infinity];
 			for (const r of [row, (row + 1) % rows]) {
 				for (const column of [0, columns - 1]) {
@@ -63,7 +63,7 @@ export default class RoadSurface implements SurfaceProbe {
 		this.cellsZ = Math.floor((maxZ - minZ) / CELL) + 1;
 
 		const lists: number[][] = Array.from({ length: this.cellsX * this.cellsZ }, () => []);
-		for (let row = 0; row < rows; row++) {
+		for (let row = firstSpan; row < firstSpan + spans; row++) {
 			const [x0, z0, x1, z1] = [0, 1, 2, 3].map((i) =>
 				Math.floor((boxes[row * 4 + i] - (i % 2 === 0 ? minX : minZ)) / CELL),
 			);
@@ -75,7 +75,14 @@ export default class RoadSurface implements SurfaceProbe {
 	}
 
 	sample(x: number, z: number, maxY: number, out: SurfaceSample): boolean {
-		let found = this.base.sample(x, z, maxY, out);
+		return this.sampleOver(this.base?.sample(x, z, maxY, out) ?? false, x, z, maxY, out);
+	}
+
+	/**
+	 * Sobrepõe a via a um piso já consultado, se ela estiver mais alta
+	 * @param found já há piso em `out`
+	 */
+	sampleOver(found: boolean, x: number, z: number, maxY: number, out: SurfaceSample): boolean {
 		const cell = this.cellAt(x, z);
 		if (cell < 0) return found;
 		for (let i = this.cellStart[cell]; i < this.cellStart[cell + 1]; i++) {
