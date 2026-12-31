@@ -1,3 +1,4 @@
+import { atan2, exp } from "../../core/math";
 import { StabilityMode, VehicleDefinition } from "../../data/vehicles/types";
 import { STANDARD_GRAVITY, VehicleTelemetry } from "../VehicleTelemetry";
 
@@ -46,7 +47,7 @@ export default class StabilityControl {
 		this.wheelbase = front.x - wheels.adjustments[2].position.x;
 		this.rearDistance = physics.centerOfMass.x - wheels.adjustments[2].position.x;
 		this.halfTrack = Math.abs(front.z);
-		this.yawInertia = (physics.mass / 12) * (physics.size.x ** 2 + physics.size.z ** 2);
+		this.yawInertia = (physics.mass / 12) * (physics.size.x * physics.size.x + physics.size.z * physics.size.z);
 		const { stiffness, shape, peakFriction } = tire.lateral;
 		this.understeer =
 			(1 / tire.axleGrip.front - 1 / tire.axleGrip.rear) / (stiffness * shape * peakFriction * STANDARD_GRAVITY);
@@ -68,12 +69,12 @@ export default class StabilityControl {
 		const wanted =
 			(speed * (telemetry.steeringAngle - selfSteering)) / (this.wheelbase + this.understeer * speed * speed);
 		const bounded = Math.min(limit, Math.max(-limit, wanted));
-		this.reference += (bounded - this.reference) * (1 - Math.exp(-dt / REFERENCE_LAG));
+		this.reference += (bounded - this.reference) * (1 - exp(-dt / REFERENCE_LAG));
 		const yawError = beyond(yawRate - this.reference, mode.yawTolerance);
 		// no eixo traseiro: no centro do carro, uma curva fechada já daria deriva sem escorregar nada;
 		// positiva com a traseira indo para a esquerda do nariz
 		const rearLateral = -telemetry.lateralSpeed - yawRate * this.rearDistance;
-		const sideslip = beyond(Math.atan2(rearLateral, speed), mode.sideslipTolerance);
+		const sideslip = beyond(atan2(rearLateral, speed), mode.sideslipTolerance);
 		const demand = authority * (SIDESLIP_STIFFNESS * sideslip - yawError / YAW_RESPONSE_TIME);
 		if (demand === 0) return;
 

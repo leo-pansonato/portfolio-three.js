@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from "../core/math";
 import * as THREE from "three";
 import { copyMaterial, MutableMaterial, SURFACES } from "../data/surfaces";
 import { VehicleDefinition } from "../data/vehicles/types";
@@ -425,7 +426,7 @@ export default class VehiclePhysics {
 			input.lateralContactMass = share / (1 / mass + (height * height) / this.rollInertia);
 			const normal = this.tempNormal.set(hit.normal.x, hit.normal.y, hit.normal.z);
 			const steer = this.steering[i];
-			const forward = this.wheelForward[i].set(Math.cos(steer), 0, -Math.sin(steer)).applyQuaternion(rotation);
+			const forward = this.wheelForward[i].set(cos(steer), 0, -sin(steer)).applyQuaternion(rotation);
 			forward.addScaledVector(normal, -forward.dot(normal)).normalize();
 			const right = this.wheelRight[i].crossVectors(forward, normal);
 
@@ -523,7 +524,7 @@ export default class VehiclePhysics {
 			wheel.surfaceRoughness = suspension.inContact ? this.wheelSurface[i].roughness : 0;
 			wheel.surfaceLooseness = suspension.inContact ? this.wheelSurface[i].looseness : 0;
 			wheel.driveTorque = this.driven[i] ? this.wheelSteps[i].driveTorque : 0;
-			wheel.normalizedSlip = Math.hypot(
+			wheel.normalizedSlip = hypot(
 				tire.slipRatio / this.tire.peakSlipRatio,
 				tire.slipAngle / this.tire.peakSlipAngle,
 			);
@@ -533,7 +534,7 @@ export default class VehiclePhysics {
 			// em piso solto o trabalho revolve o chão em vez de queimar a borracha
 			const friction =
 				(1 - wheel.surfaceLooseness) *
-				Math.hypot(tire.longitudinalForce, tire.lateralForce) *
+				hypot(tire.longitudinalForce, tire.lateralForce) *
 				tireSlideSpeed(telemetry, i, radius);
 			if (dt > 0) heat.step(friction, Math.abs(tire.angularVelocity) * radius, telemetry.speed, dt);
 			wheel.surfaceTemperature = heat.surface;
@@ -573,10 +574,7 @@ export default class VehiclePhysics {
 		const velocity = this.chassisBody.getVelocityAtPoint(point, this.tempPointVelocity);
 		const forward = velocity.dot(this.tempVector3.copy(VehiclePhysics.LOCAL_FORWARD).applyQuaternion(rotation));
 		if (forward <= 0) return 0;
-		return Math.atan2(
-			-velocity.dot(this.tempRight.copy(VehiclePhysics.LOCAL_RIGHT).applyQuaternion(rotation)),
-			forward,
-		);
+		return atan2(-velocity.dot(this.tempRight.copy(VehiclePhysics.LOCAL_RIGHT).applyQuaternion(rotation)), forward);
 	}
 
 	/**

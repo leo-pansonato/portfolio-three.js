@@ -68,12 +68,38 @@ export default tseslint.config(
 			"no-restricted-properties": [
 				"error",
 				{ object: "Math", property: "random", message: "O núcleo precisa repetir o mesmo resultado." },
+				...[
+					"sin",
+					"cos",
+					"tan",
+					"asin",
+					"acos",
+					"atan",
+					"atan2",
+					"sinh",
+					"cosh",
+					"tanh",
+					"exp",
+					"log",
+					"log2",
+					"log10",
+				]
+					.concat("pow", "hypot", "cbrt")
+					.map((property) => ({
+						object: "Math",
+						property,
+						message: "Varia entre navegadores; use src/core/math.",
+					})),
 			],
 			"no-restricted-syntax": [
 				"error",
 				{
 					selector: `:matches(MemberExpression[object.name="THREE"][property.name=${THREE_OUTSIDE_CORE}], TSQualifiedName[left.name="THREE"][right.name=${THREE_OUTSIDE_CORE}])`,
 					message: "Do Three, o núcleo só usa a matemática.",
+				},
+				{
+					selector: 'BinaryExpression[operator="**"]',
+					message: "Varia entre navegadores; use pow de src/core/math.",
 				},
 			],
 		},

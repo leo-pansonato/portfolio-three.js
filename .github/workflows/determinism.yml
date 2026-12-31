@@ -1,0 +1,33 @@
+name: Determinismo
+
+# a mesma simulação, bit a bit, nos motores do Chrome, do Firefox e do Safari
+on:
+  pull_request:
+    paths:
+      - "src/core/**"
+      - "src/data/**"
+      - "src/physics/**"
+      - "src/vehicle/**"
+      - "src/world/**"
+      - "test/support/**"
+      - "tools/determinism/**"
+      - "package-lock.json"
+      - ".github/workflows/determinism.yml"
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-package-lock
+        working-directory: tools/determinism
+      - run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: tools/determinism
+      - run: node compare.mjs
+        working-directory: tools/determinism

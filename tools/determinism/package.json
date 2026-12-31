@@ -1,0 +1,9 @@
+{
+	"name": "determinism-tools",
+	"private": true,
+	"type": "module",
+	"description": "Compara a simulação entre motores de JavaScript, bit a bit",
+	"dependencies": {
+		"playwright": "1.66.1"
+	}
+}

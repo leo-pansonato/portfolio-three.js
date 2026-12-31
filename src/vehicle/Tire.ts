@@ -1,3 +1,4 @@
+import { atan, hypot, pow, sin, tan } from "../core/math";
 import { PacejkaCurve, VehicleTireConfig } from "../data/vehicles/types";
 
 /** Forças do pneu no plano de contato (N), nos eixos da roda */
@@ -11,7 +12,7 @@ export interface TireForces {
 /** Curva de Pacejka normalizada (D = 1) no escorregamento x */
 export function magicFormula(curve: Readonly<PacejkaCurve>, x: number): number {
 	const bx = curve.stiffness * x;
-	return Math.sin(curve.shape * Math.atan(bx - curve.curvature * (bx - Math.atan(bx))));
+	return sin(curve.shape * atan(bx - curve.curvature * (bx - atan(bx))));
 }
 
 /**
@@ -22,10 +23,10 @@ export function peakSlip(curve: Readonly<PacejkaCurve>): number {
 	if (!(curve.shape > 1)) throw new Error(`Curva de pneu sem pico: C = ${curve.shape} (precisa ser > 1)`);
 	if (!(curve.curvature <= 1))
 		throw new Error(`Curvatura de pneu inválida: E = ${curve.curvature} (precisa ser ≤ 1)`);
-	const target = Math.tan(Math.PI / (2 * curve.shape));
+	const target = tan(Math.PI / (2 * curve.shape));
 	const argument = (x: number) => {
 		const bx = curve.stiffness * x;
-		return bx - curve.curvature * (bx - Math.atan(bx));
+		return bx - curve.curvature * (bx - atan(bx));
 	};
 	let low = 0;
 	let high = 1 / curve.stiffness;
@@ -55,7 +56,7 @@ export function slipRatio(wheelSurfaceSpeed: number, longitudinalSpeed: number, 
  * @param lowSpeedThreshold vMin (m/s)
  */
 export function slipAngle(longitudinalSpeed: number, lateralSpeed: number, lowSpeedThreshold: number): number {
-	return Math.atan(lateralSpeed / Math.max(Math.abs(longitudinalSpeed), lowSpeedThreshold));
+	return atan(lateralSpeed / Math.max(Math.abs(longitudinalSpeed), lowSpeedThreshold));
 }
 
 /**
@@ -82,7 +83,7 @@ export default class Tire {
 	effectiveLoad(normalLoad: number): number {
 		if (normalLoad <= 0) return 0;
 		const { referenceLoad, loadExponent } = this.config;
-		return referenceLoad * Math.pow(normalLoad / referenceLoad, loadExponent);
+		return referenceLoad * pow(normalLoad / referenceLoad, loadExponent);
 	}
 
 	/**
@@ -94,7 +95,7 @@ export default class Tire {
 	computeForces(ratio: number, angle: number, normalLoad: number, out: TireForces): TireForces {
 		const sx = ratio / this.peakSlipRatio;
 		const sy = angle / this.peakSlipAngle;
-		const s = Math.hypot(sx, sy);
+		const s = hypot(sx, sy);
 		if (normalLoad <= 0 || s < 1e-12) {
 			out.longitudinal = 0;
 			out.lateral = 0;

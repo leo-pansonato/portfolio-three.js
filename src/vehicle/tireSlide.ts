@@ -1,3 +1,4 @@
+import { cos, hypot, sin } from "../core/math";
 import { VehicleTelemetry } from "./VehicleTelemetry";
 
 /**
@@ -7,9 +8,9 @@ import { VehicleTelemetry } from "./VehicleTelemetry";
 export function tireSlideSpeed(telemetry: Readonly<VehicleTelemetry>, index: number, wheelRadius: number): number {
 	const wheel = telemetry.wheels[index];
 	if (!wheel?.inContact || wheel.normalizedSlip <= 1) return 0;
-	const along = telemetry.speed * Math.cos(wheel.slipAngle) * Math.sign(telemetry.forwardSpeed || 1);
-	const across = telemetry.speed * Math.sin(wheel.slipAngle);
-	const slide = Math.hypot(wheel.angularVelocity * wheelRadius - along, across);
+	const along = telemetry.speed * cos(wheel.slipAngle) * Math.sign(telemetry.forwardSpeed || 1);
+	const across = telemetry.speed * sin(wheel.slipAngle);
+	const slide = hypot(wheel.angularVelocity * wheelRadius - along, across);
 	// entrada gradual logo depois do pico
 	return slide * Math.min(1, (wheel.normalizedSlip - 1) / 0.5);
 }

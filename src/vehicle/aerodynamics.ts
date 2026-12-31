@@ -1,3 +1,4 @@
+import { hypot } from "../core/math";
 import { VehicleAerodynamicsConfig } from "../data/vehicles/types";
 import { Vec3Like } from "../physics/PhysicsWorld";
 
@@ -23,7 +24,7 @@ export function aerodynamicDragImpulse<T extends Vec3Like>(
 	dt: number,
 	out: T,
 ): T {
-	const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+	const speed = hypot(velocity.x, velocity.y, velocity.z);
 	const scale = speed > 0 ? (-aerodynamicDragForce(config, speed) * dt) / speed : 0;
 	out.x = velocity.x * scale;
 	out.y = velocity.y * scale;
