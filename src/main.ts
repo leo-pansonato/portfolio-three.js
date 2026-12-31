@@ -129,9 +129,6 @@ class Game {
 	 * Inicializa o jogo de forma assíncrona (aguarda o WASM do Rapier)
 	 */
 	async initialize(): Promise<void> {
-		// gerenciador de desempenho
-		this.performanceManager = new PerformanceManager();
-
 		if (this.url.get("ao") === "0") vehicleOcclusion.value = 0;
 		devMode.setEnabled(this.settings.getState().game.devMode);
 
@@ -164,6 +161,12 @@ class Game {
 
 		this.applyPixelRatio();
 		this.renderer.setSize(window.innerWidth, window.innerHeight, true);
+		this.performanceManager = new PerformanceManager(this.renderer, () => ({
+			vehicle: this.player.vehicleId,
+			quality: this.quality,
+			resolutionScale: this.adaptiveResolution?.scale ?? 1,
+			track: this.url.get("pista"),
+		}));
 
 		// linkando o renderizador ao container no HTML
 		const container = document.getElementById("main");
@@ -246,7 +249,6 @@ class Game {
 			this.cameraController,
 			// depois da câmera: as cascatas de sombra seguem a pose dela neste quadro
 			this.lightingManager,
-			this.performanceManager,
 		];
 
 		this.opening = new GarageOpening(this.cameraController, this.player, this.inputManager, this.dawn, (hint) => {
@@ -479,6 +481,9 @@ class Game {
 			return;
 		}
 
+		const interval = deltaTime;
+		const { performanceManager } = this;
+		performanceManager.begin(interval);
 		if (this.adaptiveResolution?.update(deltaTime)) this.applyPixelRatio();
 
 		// limitar deltaTime para evitar saltos grandes
@@ -491,18 +496,24 @@ class Game {
 
 		// atualizar fisica
 		this.physicsManager.update(deltaTime);
+		performanceManager.lap("física");
 
 		// atualizar lógica do Jogo (componentes)
 		this.update(deltaTime);
+		performanceManager.lap("cena");
 
 		this.audio.setInterior(this.cameraController.mode === CameraMode.FIRST_PERSON);
 		this.audio.update(deltaTime);
+		performanceManager.lap("som");
 
 		// atualizar UI
 		this.ui.updatePlayerInfo(deltaTime, this.player);
+		performanceManager.lap("painel");
 
 		// renderizar cena (Three.js)
+		performanceManager.beginDraw();
 		this.render();
+		performanceManager.endDraw(interval);
 	}
 
 	/** Um quadro com o tempo parado: a câmera pode ter mudado no menu */
