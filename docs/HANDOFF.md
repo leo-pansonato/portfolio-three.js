@@ -55,6 +55,7 @@ PRs 9 a 15. Desenho em ARCHITECTURE §3.5.
 - **Shaders no loading** (PR 17): compilam durante o download e são comuns aos dois carros. Contra a versão anterior, intercalado, RTX 3050 sem cache: carro completo 7,2 → 5,0 s (rede local) e 11,6 → 9,2 s (4G simulado); shaders compilados na troca de carro, 10 → 0. O custo por quadro não mudou.
 - **Oclusão assada ligada** (`render/vertexOcclusion`; `?ao=0` compara): o `_AO` dos modelos era gerado e nenhum shader o lia.
 - **Correções pedidas:** pneu com o relevo original; fim da oclusão de contato por caixas (o usuário não quer sombra artificial sob o carro); marcas de pneu que sumiam conforme a câmera (piso em quadrados de 50 m).
+- **Faíscas e som de metal no freio** (`vehicle/brakeScrape` → `render/BrakeSparks` e `SurfaceSynth`): perto de 420 °C, antes de perder força, e mais densas quanto mais quente. Para ver: várias freadas fortes seguidas de 180 km/h. Ajuste: `SPARK_RATE` e `SPARK_REACH` (`VehicleView`), `LEVEL.brake`. Ninguém ouviu ainda.
 - **Discos de freio** incandescentes (`render/BrakeGlow`); os modelos não têm pinças.
 - **Aberto:** a página caiu uma vez em dezenas de aberturas automatizadas, com a máquina carregada, e não se repetiu; causa desconhecida.
 

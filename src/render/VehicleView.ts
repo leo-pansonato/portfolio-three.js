@@ -2,9 +2,11 @@ import * as THREE from "three";
 import { Vec3, VehicleDefinition } from "../data/vehicles/types";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
 import VehicleManager from "../managers/VehicleManager";
+import { brakeScrape } from "../vehicle/brakeScrape";
 import { tireSlideSpeed } from "../vehicle/tireSlide";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
 import BrakeGlow from "./BrakeGlow";
+import BrakeSparks from "./BrakeSparks";
 import LightCar, { LightCarModels } from "./LightCar";
 import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import TireMarks from "./TireMarks";
@@ -26,6 +28,14 @@ const DUST_MIN_SPEED = 3;
 const DUST_ROLL_POWER = 2000;
 const DUST_SLIDE_POWER = 3500;
 const DUST_SPACING = 0.6;
+
+/** Faíscas por segundo de um freio raspando por inteiro */
+const SPARK_RATE = 2400;
+/** Até onde vão a partir do disco (m): somem antes da metade do carro, a maioria logo ao sair */
+const SPARK_REACH = [0.25, 2.1] as const;
+/** Raio do disco sobre o da roda e distância do centro da roda, para fora, de onde a faísca sai pelos raios (m) */
+const DISC_RADIUS = 0.5;
+const SPARK_OFFSET = [0.05, 0.13] as const;
 
 /** Pose visual de uma roda, interpolada entre os dois últimos passos */
 interface WheelPose {
@@ -98,9 +108,13 @@ export default class VehicleView {
 	private details: VehicleDetails | null = null;
 	private readonly marks = new TireMarks(VehicleView.WHEEL_COUNT);
 	private readonly smoke = new TireSmoke();
+	private readonly sparks = new BrakeSparks();
 	private readonly ground = createSurfaceSample();
 	/** Fração de baforada acumulada por roda */
 	private readonly smokeDebt = new Float32Array(VehicleView.WHEEL_COUNT);
+	private readonly sparkDebt = new Float32Array(VehicleView.WHEEL_COUNT);
+	private readonly carVelocity = new THREE.Vector3();
+	private readonly sideways = new THREE.Vector3();
 	private definition!: VehicleDefinition;
 	private physics!: VehiclePhysics;
 	/** Discos do modelo completo; null até ele aparecer */
@@ -136,7 +150,7 @@ export default class VehicleView {
 		private readonly preparation: ModelPreparation | null = null,
 		private readonly lightCar: LightCar | null = null,
 	) {
-		scene.add(this.marks.mesh, this.smoke.mesh);
+		scene.add(this.marks.mesh, this.smoke.mesh, this.sparks.mesh);
 	}
 
 	/**
@@ -288,6 +302,57 @@ export default class VehicleView {
 		this.details?.update(this.physics.telemetry, this.wheelPoses[0].steering, deltaTime);
 		this.brakes?.update(this.physics.telemetry, this.definition.physics.wheelRadius, deltaTime);
 		this.updateTireEffects(deltaTime);
+		this.updateBrakeSparks(deltaTime);
+	}
+
+	/** Solta faíscas do disco que freia no limite de temperatura */
+	private updateBrakeSparks(deltaTime: number): void {
+		const { telemetry } = this.physics;
+		const { fadeTemperature } = this.definition.configs.brakeDiscs;
+		const velocity = this.carVelocity
+			.set(telemetry.forwardSpeed, 0, telemetry.lateralSpeed)
+			.applyQuaternion(this.renderQuaternion);
+		this.sparks.update(velocity, deltaTime);
+		const radius = DISC_RADIUS * this.definition.physics.wheelRadius;
+		for (let i = 0; i < this.wheelPoses.length; i++) {
+			const wheel = telemetry.wheels[i];
+			const scrape = brakeScrape(wheel, fadeTemperature);
+			this.sparkDebt[i] = scrape > 0 ? this.sparkDebt[i] + SPARK_RATE * scrape * deltaTime : 0;
+			if (this.sparkDebt[i] < 1) continue;
+
+			const { connectionPoint, worldPosition, steering } = this.wheelPoses[i];
+			if (!this.surface.sample(worldPosition.x, worldPosition.z, worldPosition.y, this.ground)) continue;
+			const forward = this.tempVector3
+				.set(Math.cos(steering), 0, -Math.sin(steering))
+				.applyQuaternion(this.renderQuaternion);
+			const outward = this.sideways
+				.set(Math.sin(steering), 0, Math.cos(steering))
+				.multiplyScalar(Math.sign(connectionPoint.z))
+				.applyQuaternion(this.renderQuaternion);
+			const rim = wheel.angularVelocity * radius;
+			for (; this.sparkDebt[i] >= 1; this.sparkDebt[i]--) {
+				// jato: sai de um ponto só, embaixo e atrás no disco, no sentido em que a borda anda
+				const angle = 0.55 + 0.2 * (Math.random() - 0.5);
+				const back = radius * Math.sin(angle);
+				const down = radius * Math.cos(angle);
+				const offset = THREE.MathUtils.lerp(SPARK_OFFSET[0], SPARK_OFFSET[1], Math.random());
+				// a maioria segue o jato; poucas se espalham
+				const spread = Math.random() ** 3;
+				const along = -rim * (1 - 0.7 * spread * Math.random());
+				const up = 0.12 * rim + (Math.random() - 0.35) * (0.8 + 4 * spread);
+				const out = 0.8 + 1.2 * Math.random() + 3 * spread;
+				this.sparks.emit(
+					worldPosition.x - back * forward.x + offset * outward.x,
+					worldPosition.y - back * forward.y + offset * outward.y - down,
+					worldPosition.z - back * forward.z + offset * outward.z,
+					this.ground,
+					velocity.x + along * forward.x + out * outward.x,
+					velocity.y + along * forward.y + up,
+					velocity.z + along * forward.z + out * outward.z,
+					THREE.MathUtils.lerp(SPARK_REACH[0], SPARK_REACH[1], Math.random() ** 2),
+				);
+			}
+		}
 	}
 
 	/** Marca o piso e solta fumaça onde a borracha desliza; em piso solto, deixa sulco e levanta poeira */

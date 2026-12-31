@@ -111,8 +111,8 @@ describe("ciclo de vida do veículo", () => {
 		// raio da roda do G63 em m (o BMW usa 0.33)
 		expect(wheelRadii).toEqual([0.38, 0.38, 0.38, 0.38]);
 		// chassi + 4 rodas do veículo atual
-		// chassi, 4 rodas, marcas de pneu e fumaça
-		expect(scene.children.length).toBe(7);
+		// chassi, 4 rodas, marcas de pneu, fumaça e faíscas
+		expect(scene.children.length).toBe(8);
 	});
 });
 
