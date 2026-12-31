@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
 import { CameraConfig, CameraMode, getVehicleDefinition, VehicleDefinition } from "../data/vehicles";
+import { STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
+import { buildVehicle } from "../game/garage/buildVehicle";
 import { InputFrame } from "../input/InputFrame";
 import LightCar from "../render/LightCar";
 import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
@@ -49,6 +51,8 @@ export default class Player extends Entity {
 		preparation: ModelPreparation | null = null,
 		lightCar: LightCar | null = null,
 		vehicleId = "bmw_f82",
+		/** Peças instaladas em cada carro, por id; lidas quando o carro é montado */
+		private readonly partsOf: (vehicleId: string) => VehicleParts = () => STOCK_PARTS,
 	) {
 		super(scene);
 		this.input = input;
@@ -65,9 +69,10 @@ export default class Player extends Entity {
 	 * Cria definição, estado, controle, física e placeholders visuais do veículo atual
 	 */
 	private initVehicle(): void {
-		const definition = getVehicleDefinition(this.currentVehicleId);
-		if (!definition) throw new Error(`Configuração do veículo ${this.currentVehicleId} não encontrada.`);
+		const stock = getVehicleDefinition(this.currentVehicleId);
+		if (!stock) throw new Error(`Configuração do veículo ${this.currentVehicleId} não encontrada.`);
 
+		const definition = buildVehicle(stock, this.partsOf(this.currentVehicleId));
 		this.vehicleData = definition;
 		this.state = createVehicleState(definition.powertrain.idleRpm);
 		this.control = new VehicleControl(definition, this.state);
@@ -237,7 +242,7 @@ export default class Player extends Entity {
 		return this.view.chassisPose;
 	}
 
-	/** Definição (imutável) do veículo atual */
+	/** Definição (imutável) do veículo atual, com as peças instaladas */
 	getDefinition(): Readonly<VehicleDefinition> {
 		return this.vehicleData;
 	}

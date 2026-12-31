@@ -1,5 +1,6 @@
 import { atan2, exp } from "../../core/math";
 import { StabilityMode, VehicleDefinition } from "../../data/vehicles/types";
+import { aerodynamicDownforce } from "../aerodynamics";
 import { STANDARD_GRAVITY, VehicleTelemetry } from "../VehicleTelemetry";
 
 /** Entra em ação por inteiro entre estas velocidades (m/s) */
@@ -39,7 +40,8 @@ export default class StabilityControl {
 	private readonly yawInertia: number;
 	/** Esterço a mais por aceleração lateral, das curvas dos pneus (rad por m/s²) */
 	private readonly understeer: number;
-	private readonly lateralLimit: number;
+	/** Aceleração lateral que o motorista pode pedir por aceleração contra o chão (adimensional) */
+	private readonly lateralShare: number;
 
 	constructor(private readonly definition: Readonly<VehicleDefinition>) {
 		const { physics, wheels, tire } = definition;
@@ -51,7 +53,7 @@ export default class StabilityControl {
 		const { stiffness, shape, peakFriction } = tire.lateral;
 		this.understeer =
 			(1 / tire.axleGrip.front - 1 / tire.axleGrip.rear) / (stiffness * shape * peakFriction * STANDARD_GRAVITY);
-		this.lateralLimit = GRIP_SHARE * peakFriction * STANDARD_GRAVITY;
+		this.lateralShare = GRIP_SHARE * peakFriction;
 	}
 
 	/** @param selfSteering parte do esterço que o motorista não pediu (rad): não conta como intenção dele */
@@ -65,7 +67,9 @@ export default class StabilityControl {
 		}
 
 		const { yawRate } = telemetry;
-		const limit = this.lateralLimit / speed;
+		const { aerodynamics, physics } = this.definition;
+		const pressing = STANDARD_GRAVITY + aerodynamicDownforce(aerodynamics, speed) / physics.mass;
+		const limit = (this.lateralShare * pressing) / speed;
 		const wanted =
 			(speed * (telemetry.steeringAngle - selfSteering)) / (this.wheelbase + this.understeer * speed * speed);
 		const bounded = Math.min(limit, Math.max(-limit, wanted));

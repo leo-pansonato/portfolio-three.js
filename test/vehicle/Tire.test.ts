@@ -10,6 +10,7 @@ const CONFIG: VehicleTireConfig = {
 	referenceLoad: 4000,
 	loadExponent: 1,
 	axleGrip: { front: 1, rear: 1 },
+	looseGrip: 1,
 };
 const LOAD = 4000; // N
 

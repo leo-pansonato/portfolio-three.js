@@ -41,7 +41,7 @@ export default tseslint.config(
 	},
 	{
 		// núcleo: roda no navegador e em Node, com o mesmo resultado (docs/planejamento-jogo/02, "Limites")
-		files: ["src/{core,data,vehicle,world}/**/*.ts", "src/physics/PhysicsWorld.ts"],
+		files: ["src/{core,data,game,vehicle,world}/**/*.ts", "src/physics/PhysicsWorld.ts"],
 		rules: {
 			"no-restricted-imports": [
 				"error",

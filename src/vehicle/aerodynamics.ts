@@ -14,6 +14,15 @@ export function aerodynamicDragForce(config: Readonly<VehicleAerodynamicsConfig>
 }
 
 /**
+ * Módulo da pressão vertical 0,5·ρ·Cl·A·v² (N)
+ * @param forwardSpeed velocidade para a frente (m/s); de ré as asas não trabalham
+ */
+export function aerodynamicDownforce(config: Readonly<VehicleAerodynamicsConfig>, forwardSpeed: number): number {
+	const speed = Math.max(0, forwardSpeed);
+	return 0.5 * AIR_DENSITY * config.downforceArea * speed * speed;
+}
+
+/**
  * Impulso de arrasto de um passo (N·s), oposto à velocidade, escrito em `out`
  * @param velocity velocidade do chassi no mundo (m/s)
  * @param dt passo de física (s)
