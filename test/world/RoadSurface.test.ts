@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { SURFACES } from "../../src/data/surfaces";
+import { copyMaterial, MutableMaterial, SURFACES } from "../../src/data/surfaces";
 import { testTrack } from "../../src/data/world/testTrack";
 import FlatSurface from "../../src/world/FlatSurface";
 import RoadSurface from "../../src/world/road/RoadSurface";
@@ -116,7 +116,9 @@ describe("consulta do piso da pista", () => {
 	it("cada zona dá o seu material, só do lado em que está, com passagem gradual", () => {
 		const material = (s: number, d: number) => {
 			expect(surface.sample(...at(s, d), 100, sample)).toBe(true);
-			return { grip: sample.grip, rollingCoefficient: sample.rollingCoefficient };
+			const material: MutableMaterial = { ...SURFACES.asphalt };
+			copyMaterial(sample, material);
+			return material;
 		};
 		expect(material(300, 2)).toEqual(SURFACES.asphalt);
 		// areia só à direita de 1262 a 1307 m, dos dois lados até 1357 m

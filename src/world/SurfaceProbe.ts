@@ -1,10 +1,8 @@
-import { SURFACES, SurfaceMaterial } from "../data/surfaces";
+import { MutableMaterial, SURFACES } from "../data/surfaces";
 import { Vec3Like } from "../physics/PhysicsWorld";
 
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-
 /** Piso num ponto do mundo; reescrito no lugar por SurfaceProbe.sample */
-export interface SurfaceSample extends Mutable<SurfaceMaterial> {
+export interface SurfaceSample extends MutableMaterial {
 	/** Altura do piso (m) */
 	height: number;
 	/** Normal do piso, unitária, em eixos do mundo */

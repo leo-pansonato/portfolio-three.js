@@ -1,3 +1,4 @@
+import { copyMaterial, MutableMaterial, SURFACES } from "../../data/surfaces";
 import { SurfaceProbe, SurfaceSample } from "../SurfaceProbe";
 import { MATERIAL_CHANNELS, RoadStrip } from "./RoadStrip";
 
@@ -24,8 +25,7 @@ export default class RoadSurface implements SurfaceProbe {
 	private offset = 0;
 	/** Resultado de `evaluate`: altura (m), gradiente dela no mundo e material */
 	private height = 0;
-	private grip = 1;
-	private rollingCoefficient = 0;
+	private readonly material: MutableMaterial = { ...SURFACES.asphalt };
 	private slopeX = 0;
 	private slopeZ = 0;
 
@@ -84,8 +84,7 @@ export default class RoadSurface implements SurfaceProbe {
 			if (this.height > maxY || (found && this.height <= out.height)) continue;
 			found = true;
 			out.height = this.height;
-			out.grip = this.grip;
-			out.rollingCoefficient = this.rollingCoefficient;
+			copyMaterial(this.material, out);
 			const scale = 1 / Math.sqrt(1 + this.slopeX * this.slopeX + this.slopeZ * this.slopeZ);
 			out.normal.x = -this.slopeX * scale;
 			out.normal.y = scale;
@@ -153,7 +152,7 @@ export default class RoadSurface implements SurfaceProbe {
 		return offsets[from + column] + u * (offsets[to + column] - offsets[from + column]);
 	}
 
-	/** Aderência (`component` 0) ou resistência (1) entre quatro células, pela média ponderada */
+	/** Um canal do material entre quatro células, pela média ponderada */
 	private materialAt(from: number, to: number, column: number, component: number, u: number, v: number): number {
 		const { materials } = this.strip;
 		const near = (from + column) * MATERIAL_CHANNELS + component;
@@ -181,8 +180,9 @@ export default class RoadSurface implements SurfaceProbe {
 		const width = this.offsetAt(from, to, column + 1, u) - inner;
 		const v = (d - inner) / width;
 
-		this.grip = this.materialAt(from, to, column, 0, u, v);
-		this.rollingCoefficient = this.materialAt(from, to, column, 1, u, v);
+		this.material.grip = this.materialAt(from, to, column, 0, u, v);
+		this.material.rollingCoefficient = this.materialAt(from, to, column, 1, u, v);
+		this.material.roughness = this.materialAt(from, to, column, 2, u, v);
 
 		// pesos da Catmull-Rom e das derivadas em u
 		const before = ((row + rows - 1) % rows) * columns;

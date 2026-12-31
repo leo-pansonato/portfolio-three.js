@@ -223,6 +223,7 @@ class Game {
 			this.camera,
 			this.player,
 			this.inputManager.look,
+			this.environment.surface,
 			this.physicsManager,
 		);
 		this.audio = new VehicleAudio(this.player, this.physicsManager);
@@ -301,6 +302,9 @@ class Game {
 		if (now.camera !== before?.camera) {
 			this.cameraController.sensitivity = now.camera.sensitivity;
 			this.cameraController.invertY = now.camera.invertY;
+			this.cameraController.dynamicFov = now.camera.dynamicFov && !this.reducedMotion;
+			this.cameraController.shake = this.reducedMotion ? 0 : now.camera.shake;
+			this.cameraController.stableHorizon = now.camera.stableHorizon;
 			// na abertura, a câmera escolhida só entra quando o carro completo aparecer
 			if (before) this.cameraController.setMode(now.camera.mode);
 		}

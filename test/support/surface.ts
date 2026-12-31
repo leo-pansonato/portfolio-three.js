@@ -1,4 +1,4 @@
-import { SurfaceMaterial, SURFACES } from "../../src/data/surfaces";
+import { copyMaterial, SurfaceMaterial, SURFACES } from "../../src/data/surfaces";
 import FlatSurface from "../../src/world/FlatSurface";
 import { SurfaceProbe, SurfaceSample } from "../../src/world/SurfaceProbe";
 
@@ -34,9 +34,7 @@ export class SplitSurface extends FlatSurface {
 
 	sample(x: number, z: number, maxY: number, out: SurfaceSample): boolean {
 		if (!super.sample(x, z, maxY, out)) return false;
-		const { grip, rollingCoefficient } = z > this.edge ? this.right : this.left;
-		out.grip = grip;
-		out.rollingCoefficient = rollingCoefficient;
+		copyMaterial(z > this.edge ? this.right : this.left, out);
 		return true;
 	}
 }

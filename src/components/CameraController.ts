@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import InspectionCamera, { createInspectionShots } from "../camera/InspectionCamera";
-import ChaseCamera, { CameraRaycast, ChaseFraming } from "../camera/ChaseCamera";
+import ChaseCamera, { CameraRaycast, ChaseFraming, GroundHeight } from "../camera/ChaseCamera";
 import { wrapAngle } from "../camera/criticalSpring";
 import { CameraConfig, CameraMode } from "../data/vehicles";
 import { LookInput } from "../input/InputFrame";
 import { createRaycastHit, PhysicsWorld } from "../physics/PhysicsWorld";
+import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
 import Player from "./Player";
 
@@ -31,7 +32,19 @@ export default class CameraController extends GameComponent {
 	sensitivity = 1;
 	/** Mouse para a frente olha para baixo */
 	invertY = false;
+	/** O campo de visão abre com a velocidade */
+	dynamicFov = true;
+	/** Força do tremor em piso áspero e alta velocidade (0–1) */
+	shake = 0;
+	/** Nas câmeras presas, o horizonte não inclina nem mergulha com a carroceria */
+	stableHorizon = false;
 
+	private readonly FOV_SPEEDS = [80 / 3.6, 250 / 3.6] as const; // m/s em que o campo de visão começa e termina de abrir
+	private readonly FOV_GAIN = 10; // graus
+	private readonly FOV_TIME = 0.6; // s
+	private readonly SHAKE_SPEEDS = [40 / 3.6, 160 / 3.6] as const; // m/s em que o tremor começa e chega ao máximo
+	private readonly SHAKE_ANGLE = 0.008; // rad, com a opção em 100%
+	private readonly HORIZON_TIME = 0.5; // s
 	private readonly MOUSE_SENSITIVITY = 0.002; // rad/px
 	private readonly AUTO_CENTER_DELAY = 0.6; // s
 	private readonly AUTO_CENTER_RATE = 3.0; // 1/s
@@ -65,6 +78,18 @@ export default class CameraController extends GameComponent {
 	private readonly framing: ChaseFraming = { distance: 0, height: 0, lookAtHeight: 0, fov: 60 };
 	private readonly raycast: CameraRaycast | undefined;
 	private readonly hit = createRaycastHit();
+	private readonly groundHeight: GroundHeight;
+	private readonly groundSample = createSurfaceSample();
+
+	/** Quanto o campo de visão está aberto pela velocidade (graus) */
+	private speedFov = 0;
+	/** Tremor atual (0–1) e a fase dele (s) */
+	private tremor = 0;
+	private tremorTime = 0;
+	/** Inclinação da subida ou descida seguida com o horizonte estável (rad) */
+	private stablePitch = 0;
+	private readonly _view = new THREE.Quaternion();
+	private readonly _euler = new THREE.Euler(0, 0, 0, "YXZ");
 
 	private readonly _lookAtPos = new THREE.Vector3();
 	private readonly _offset = new THREE.Vector3();
@@ -75,6 +100,7 @@ export default class CameraController extends GameComponent {
 		camera: THREE.PerspectiveCamera,
 		target: Player,
 		look: Readonly<LookInput>,
+		surface: SurfaceProbe,
 		physicsWorld: PhysicsWorld | null = null,
 	) {
 		super();
@@ -82,6 +108,8 @@ export default class CameraController extends GameComponent {
 		this.target = target;
 		this.look = look;
 		this.physicsWorld = physicsWorld;
+		this.groundHeight = (x, z, maxY) =>
+			surface.sample(x, z, maxY, this.groundSample) ? this.groundSample.height : null;
 
 		if (physicsWorld) {
 			this.raycast = (origin, direction, maxDistance) =>
@@ -177,13 +205,15 @@ export default class CameraController extends GameComponent {
 
 		this.updateLook(deltaTime, rigid);
 		this.updateZoom(deltaTime);
+		this.updateSpeedFov(deltaTime);
 
 		if (rigid) {
-			this.updateRigidCamera(config);
-			this.camera.fov = (config.fov || 75) * this.zoom;
+			this.updateRigidCamera(deltaTime, config);
+			this.camera.fov = (config.fov || 75) * this.zoom + this.speedFov;
 		} else {
 			this.updateChaseCamera(deltaTime, config);
 		}
+		this.applyShake(deltaTime);
 		if (this.inspection) {
 			this.inspection.update(deltaTime, this.camera, this.target.chassisPose, this.target.isModelComplete);
 			if (this.inspection.finished) this.inspection = null;
@@ -233,6 +263,31 @@ export default class CameraController extends GameComponent {
 		this.zoom += (this.zoomTarget[mode] - this.zoom) * (1 - Math.exp(-this.ZOOM_RATE * deltaTime));
 	}
 
+	private updateSpeedFov(deltaTime: number): void {
+		const speed = Math.abs(this.target.getTelemetry().forwardSpeed);
+		const open = this.dynamicFov
+			? THREE.MathUtils.clamp(THREE.MathUtils.inverseLerp(...this.FOV_SPEEDS, speed), 0, 1)
+			: 0;
+		this.speedFov += (open * this.FOV_GAIN - this.speedFov) * (1 - Math.exp(-deltaTime / this.FOV_TIME));
+	}
+
+	/** Tremor pequeno, só de rotação, pela aspereza média do piso sob as rodas */
+	private applyShake(deltaTime: number): void {
+		const { forwardSpeed, wheels } = this.target.getTelemetry();
+		let roughness = 0;
+		for (let i = 0; i < wheels.length; i++) roughness += wheels[i].surfaceRoughness / wheels.length;
+		const strength =
+			this.shake * roughness * THREE.MathUtils.smoothstep(Math.abs(forwardSpeed), ...this.SHAKE_SPEEDS);
+		this.tremor += (strength - this.tremor) * (1 - Math.exp(-deltaTime / 0.1));
+		if (this.tremor < 1e-3) return;
+		this.tremorTime += deltaTime;
+		const t = this.tremorTime;
+		const angle = this.tremor * this.SHAKE_ANGLE;
+		// frequências sem múltiplo comum: não se percebe repetição
+		this.camera.rotateX(angle * (0.6 * Math.sin(83 * t) + 0.4 * Math.sin(131 * t + 1)));
+		this.camera.rotateZ(angle * (0.6 * Math.sin(71 * t + 2) + 0.4 * Math.sin(109 * t)));
+	}
+
 	/** Perseguição: pivô no mesh (pose interpolada), rumo e velocidades do chassi */
 	private updateChaseCamera(deltaTime: number, config: CameraConfig): void {
 		const target = this.chaseTarget;
@@ -248,9 +303,9 @@ export default class CameraController extends GameComponent {
 		framing.distance = config.distance * this.zoom;
 		framing.height = config.height * this.zoom;
 		framing.lookAtHeight = config.lookAtOffset.y;
-		framing.fov = config.fov || 60;
+		framing.fov = (config.fov || 60) + this.speedFov;
 
-		this.chase.update(deltaTime, target, framing, this.lookYaw, -this.lookPitch, this.raycast);
+		this.chase.update(deltaTime, target, framing, this.lookYaw, -this.lookPitch, this.raycast, this.groundHeight);
 
 		this.camera.up.set(0, 1, 0);
 		this.camera.position.copy(this.chase.position);
@@ -259,19 +314,25 @@ export default class CameraController extends GameComponent {
 	}
 
 	/** Capô e 1ª pessoa: offset e olhar no referencial do mesh do veículo (frente em +Z do modelo) */
-	private updateRigidCamera(config: CameraConfig): void {
+	private updateRigidCamera(deltaTime: number, config: CameraConfig): void {
 		const carQuaternion = this.target.getQuaternion();
 		if (!carQuaternion) return;
 		const carPosition = this.target.getPosition();
 
-		this.camera.up.copy(this._up.set(0, 1, 0).applyQuaternion(carQuaternion));
+		const view = this._view.copy(carQuaternion);
+		if (this.stableHorizon) {
+			const euler = this._euler.setFromQuaternion(carQuaternion);
+			this.stablePitch += (euler.x - this.stablePitch) * (1 - Math.exp(-deltaTime / this.HORIZON_TIME));
+			view.setFromEuler(euler.set(this.stablePitch, euler.y, 0));
+		}
+		this.camera.up.copy(this._up.set(0, 1, 0).applyQuaternion(view));
 
 		this._offset.set(config.offset?.x ?? 0.175, config.offset?.y ?? 0.53, config.offset?.z ?? -0.2);
 		this._offset.applyQuaternion(carQuaternion);
 		this.camera.position.copy(carPosition).add(this._offset);
 
 		this._lookEuler.set(-this.lookPitch, -this.lookYaw, 0);
-		this._lookAtPos.set(0, 0, 20).applyEuler(this._lookEuler).applyQuaternion(carQuaternion);
+		this._lookAtPos.set(0, 0, 20).applyEuler(this._lookEuler).applyQuaternion(view);
 		this._lookAtPos.add(this.camera.position);
 		this.camera.lookAt(this._lookAtPos);
 	}

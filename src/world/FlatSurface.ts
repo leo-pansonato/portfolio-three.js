@@ -1,4 +1,4 @@
-import { SURFACES } from "../data/surfaces";
+import { copyMaterial, SURFACES } from "../data/surfaces";
 import { SurfaceProbe, SurfaceSample } from "./SurfaceProbe";
 
 /** Asfalto plano em y = 0, quadrado e centrado na origem */
@@ -12,8 +12,7 @@ export default class FlatSurface implements SurfaceProbe {
 		out.normal.x = 0;
 		out.normal.y = 1;
 		out.normal.z = 0;
-		out.grip = SURFACES.asphalt.grip;
-		out.rollingCoefficient = SURFACES.asphalt.rollingCoefficient;
+		copyMaterial(SURFACES.asphalt, out);
 		return true;
 	}
 }
