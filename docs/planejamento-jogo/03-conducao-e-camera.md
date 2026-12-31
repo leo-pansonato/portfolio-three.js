@@ -19,7 +19,7 @@ Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estr
 
 | Abordagem | A favor | Contra | Veredito |
 | --- | --- | --- | --- |
-| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Falta câmera e efeitos em relevo | **Manter** |
+| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Faltam efeitos em relevo | **Manter** |
 | Controlador de veículo do Rapier | Pronto, pouco código | O projeto já saiu dele (ADR-0003); perde pneu, diferencial e eletrônica | Não |
 | Carro com quatro corpos e juntas | Massa das rodas e contatos completos | Mais caro, mais instável, difícil de calibrar | Não |
 
@@ -37,6 +37,7 @@ interface SurfaceSample {
 	surface: SurfaceId;      // material dominante, para som e efeitos
 	grip: number;            // multiplica a carga efetiva do pneu (1 = asfalto seco)
 	rollingCoefficient: number; // resistência adicional ao rolamento (adimensional)
+	roughness: number;       // aspereza, para tremor e som (0–1)
 }
 interface SurfaceProbe {
 	/** Piso mais alto que não passe de `maxY`; false se não houver. Escreve em `out`, sem alocar */
@@ -110,7 +111,7 @@ Volta fechada de cerca de 1,6 km, desenhada à mão com dados no mesmo formato d
 - Desenho e piso das rodas diferem menos de 1 cm (teste).
 - Passo da física do M4, na reta: mediana de 0,031 ms, igual ao piso plano (0,031 ms).
 - Voltar à pista (T03.7, R): o carro volta parado ao último ponto da via em que andava para a frente com as quatro rodas no chão (`vehicle/SafePoint`), alinhado à via no sentido em que ia e apoiado na inclinação do piso. Onde não há via, é endireitado no lugar; fora do mundo, volta à largada.
-- Pendente: câmera (T03.5), marcas e fumaça (T03.6) ainda supõem piso plano.
+- Pendente: marcas e fumaça (T03.6) ainda supõem piso plano.
 
 
 | Parte | Testa |
@@ -153,7 +154,14 @@ Volta fechada de cerca de 1,6 km, desenhada à mão com dados no mesmo formato d
 | Vibração, 0 a 100% | 60% |
 | Movimento reduzido do sistema | desliga campo de visão dinâmico e tremor |
 
-Assistências, volumes e teclas já têm lugar no menu; as opções acima entram em Câmera e Controles.
+Assistências, volumes e teclas já têm lugar no menu; as opções da câmera ficam na aba Jogo.
+
+**Implementado (T03.5), 2026-12-30**, menos a vibração do controle, que ainda não tem tarefa e depende de um controle físico para testar. Medido no navegador:
+
+- **Relevo:** na volta inteira a câmera externa ficou a pelo menos 1,5 m do piso, com o mesmo enquadramento na reta, na rampa e na crista. A inclinação acompanhada é a do piso entre a câmera e o carro; a mira sobe ou desce com a do trecho à frente, no arco que o carro descreve.
+- **Campo de visão:** de 60° a 69° a 230 km/h.
+- **Tremor:** só de rotação, pela aspereza do piso (`roughness`) e pela velocidade. Na areia a 130 km/h, 0,1° com a opção em 40% e 0,2° em 100%.
+- **Horizonte estável:** numa curva a 70 km/h a imagem inclinava 2,3°; com a opção, 0°.
 
 ## Dirigir já é divertido?
 

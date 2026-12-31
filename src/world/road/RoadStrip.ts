@@ -39,12 +39,12 @@ export interface RoadStrip {
 	readonly heights: Float64Array;
 	/** Areia, zebra e desgaste (0–1), por linha e coluna */
 	readonly zones: Float32Array;
-	/** Aderência e coeficiente de resistência ao rolamento (`SurfaceMaterial`, adimensionais), por linha e coluna */
+	/** `SurfaceMaterial` (aderência, resistência ao rolamento, aspereza), por linha e coluna */
 	readonly materials: Float64Array;
 }
 
 export const ZONE_CHANNELS = 3;
-export const MATERIAL_CHANNELS = 2;
+export const MATERIAL_CHANNELS = 3;
 
 /** Valor de uma B-spline cúbica uniforme fechada no vão `i`, em `t` (0–1) */
 function spline(points: RoadLayout["points"], component: number, i: number, t: number): number {
@@ -145,7 +145,7 @@ export function buildRoadStrip(layout: RoadLayout): RoadStrip {
 			const kerbWeight = ring === 5 ? weights.kerb : 0;
 			const wornWeight = ring <= 4 ? weights.worn : 0;
 			y += wornWeight * WORN_AMPLITUDE * noise(row, column) + kerbWeight * KERB_HEIGHT;
-			let { grip, rollingCoefficient }: SurfaceMaterial = SURFACES.asphalt;
+			let { grip, rollingCoefficient, roughness }: SurfaceMaterial = SURFACES.asphalt;
 			for (const [weight, surface] of [
 				[wornWeight, SURFACES.wornAsphalt],
 				[kerbWeight, SURFACES.kerb],
@@ -153,8 +153,9 @@ export function buildRoadStrip(layout: RoadLayout): RoadStrip {
 			] as const) {
 				grip += weight * (surface.grip - grip);
 				rollingCoefficient += weight * (surface.rollingCoefficient - rollingCoefficient);
+				roughness += weight * (surface.roughness - roughness);
 			}
-			materials.set([grip, rollingCoefficient], cell * MATERIAL_CHANNELS);
+			materials.set([grip, rollingCoefficient, roughness], cell * MATERIAL_CHANNELS);
 
 			if (ring > half.length) {
 				const run = Math.max(EMBANKMENT_MIN_LENGTH, EMBANKMENT_SLOPE * (y - TOE_HEIGHT));

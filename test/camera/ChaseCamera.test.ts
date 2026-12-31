@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import ChaseCamera, { CameraRaycast, ChaseFraming } from "../../src/camera/ChaseCamera";
+import ChaseCamera, { CameraRaycast, ChaseFraming, GroundHeight } from "../../src/camera/ChaseCamera";
 import { SpringState, stepCriticalSpring, wrapAngle } from "../../src/camera/criticalSpring";
 import { createRaycastHit } from "../../src/physics/PhysicsWorld";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
@@ -223,5 +223,57 @@ describe("módulo de câmera desacoplado", () => {
 			expect(source, file).not.toMatch(/from\s+"[^"]*(components\/|physics\/|main|render\/)[^"]*"/);
 			expect(source, file).not.toMatch(/document|window|requestAnimationFrame|THREE\.Scene/);
 		}
+	});
+});
+
+describe("relevo", () => {
+	/** Carro andando para +X sobre `height(x)`, apoiado no piso */
+	function drive(height: (x: number) => number, from: number, to: number, speed: number, fps = 60) {
+		const camera = new ChaseCamera();
+		const pose = createPose();
+		const ground: GroundHeight = (x) => height(x);
+		let lowest = Infinity;
+		for (let x = from; x <= to; x += speed / fps) {
+			pose.position.set(x, height(x), 0);
+			pose.velocity.set(speed, 0, 0);
+			camera.update(1 / fps, pose, FRAMING, 0, 0, undefined, ground);
+			lowest = Math.min(lowest, camera.position.y - height(camera.position.x));
+		}
+		return { camera, pose, lowest };
+	}
+	/** Para onde a câmera olha, para cima (rad) */
+	const pitch = ({ position, lookAt }: ChaseCamera) =>
+		Math.atan2(lookAt.y - position.y, Math.hypot(lookAt.x - position.x, lookAt.z - position.z));
+	const flat = pitch(run(60, 1, (_t, pose) => straight(0, 0)(pose)));
+
+	it("piso plano: igual a sem consulta ao piso", () => {
+		const { camera } = drive(() => 3, 0, 20, 20);
+		expect(camera.position.y).toBeCloseTo(3 + FRAMING.height, 10);
+		expect(camera.lookAt.y).toBeCloseTo(3 + FRAMING.lookAtHeight, 10);
+	});
+
+	it.each([0.12, -0.12])("rampa de %f: mesma altura sobre o piso, olhando ao longo dela", (slope) => {
+		const { camera } = drive((x) => slope * x, 0, 60, 20);
+		expect(camera.position.y - slope * camera.position.x).toBeCloseTo(FRAMING.height, 2);
+		expect(pitch(camera) - flat).toBeCloseTo(Math.atan(slope), 1);
+	});
+
+	it("olha para cima antes de começar a subir e para baixo antes da descida", () => {
+		const climb = (x: number) => Math.max(0, 0.12 * x);
+		expect(pitch(drive(climb, -60, -3, 20).camera)).toBeGreaterThan(flat + 0.01);
+		const crest = (x: number) => Math.min(0, 0.12 * x);
+		const onRamp = pitch(drive(crest, -60, -20, 20).camera);
+		expect(pitch(drive(crest, -60, -3, 20).camera)).toBeLessThan(onRamp - 0.01);
+	});
+
+	it("nunca chega a menos de 0,5 m do piso, nem num barranco", () => {
+		const cliff = (x: number) => (x < 0 ? 6 : Math.max(0, 6 - 2 * x));
+		expect(drive(cliff, -20, 20, 30).lowest).toBeGreaterThanOrEqual(0.5 - 1e-9);
+	});
+
+	it("o mesmo enquadramento a 30 e 144 FPS", () => {
+		const hill = (x: number) => 2 * Math.sin(x / 15);
+		const [slow, fast] = [30, 144].map((fps) => drive(hill, 0, 60, 20, fps).camera);
+		expect(Math.abs(slow.position.y - slow.lookAt.y - (fast.position.y - fast.lookAt.y))).toBeLessThan(0.05);
 	});
 });

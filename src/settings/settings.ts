@@ -20,6 +20,12 @@ export interface GameSettings {
 		/** Fator sobre a sensibilidade padrão do mouse e do analógico */
 		readonly sensitivity: number;
 		readonly invertY: boolean;
+		/** O campo de visão abre com a velocidade */
+		readonly dynamicFov: boolean;
+		/** Tremor da câmera em piso áspero (0–1) */
+		readonly shake: number;
+		/** Horizonte nivelado nas câmeras internas */
+		readonly stableHorizon: boolean;
 	};
 	/** Ajuste fino do contraesterço automático; ligar ou não é de cada carro */
 	readonly counterSteer: Readonly<CounterSteerSettings>;
@@ -45,7 +51,14 @@ export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], autho
 
 export const DEFAULT_SETTINGS: GameSettings = {
 	game: { vehicleId: "bmw_f82", speedUnit: "kmh", devMode: false },
-	camera: { mode: CameraMode.THIRD_PERSON, sensitivity: 1, invertY: false },
+	camera: {
+		mode: CameraMode.THIRD_PERSON,
+		sensitivity: 1,
+		invertY: false,
+		dynamicFov: true,
+		shake: 0.4,
+		stableHorizon: false,
+	},
 	counterSteer: DEFAULT_COUNTER_STEER,
 	graphics: { quality: "media", adaptiveResolution: true },
 	audio: { muted: false, master: 1, engine: 1, surface: 1 },
@@ -75,6 +88,9 @@ export function parseSettings(value: unknown): GameSettings {
 			mode: oneOf(camera.mode, Object.values(CameraMode), base.camera.mode),
 			sensitivity: ranged(camera.sensitivity, ...SENSITIVITY_RANGE, base.camera.sensitivity),
 			invertY: flag(camera.invertY, base.camera.invertY),
+			dynamicFov: flag(camera.dynamicFov, base.camera.dynamicFov),
+			shake: ranged(camera.shake, 0, 1, base.camera.shake),
+			stableHorizon: flag(camera.stableHorizon, base.camera.stableHorizon),
 		},
 		counterSteer: {
 			strength: ranged(counterSteer.strength, ...COUNTER_STEER_RANGES.strength, base.counterSteer.strength),

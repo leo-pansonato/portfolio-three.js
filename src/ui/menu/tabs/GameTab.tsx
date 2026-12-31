@@ -45,6 +45,28 @@ export default function GameTab({ settings, state, actions }: TabProps & { actio
 					value={camera.invertY}
 					onChange={(invertY) => settings.set("camera", { invertY })}
 				/>
+				<Toggle
+					label="Visão abre com a velocidade"
+					hint="Mais sensação de rapidez"
+					value={camera.dynamicFov}
+					onChange={(dynamicFov) => settings.set("camera", { dynamicFov })}
+				/>
+				<Range
+					label="Tremor da câmera"
+					hint="Em piso áspero e alta velocidade"
+					min={0}
+					max={1}
+					step={0.1}
+					value={camera.shake}
+					format={(value) => `${Math.round(value * 100)}%`}
+					onChange={(shake) => settings.set("camera", { shake })}
+				/>
+				<Toggle
+					label="Horizonte estável"
+					hint="No capô e no cockpit, a imagem não balança com o carro"
+					value={camera.stableHorizon}
+					onChange={(stableHorizon) => settings.set("camera", { stableHorizon })}
+				/>
 				<Choice
 					label="Velocidade"
 					value={game.speedUnit}
