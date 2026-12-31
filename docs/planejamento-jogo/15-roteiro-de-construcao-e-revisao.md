@@ -6,7 +6,7 @@ Transformar o plano em entregas jogáveis, na ordem certa, e registrar a revisã
 
 - **Resultado observável:** cada entrega pode ser jogada, medida e recusada.
 - **Dependências:** todas as etapas.
-- **Situação:** E0 e E1 em andamento; T02.1 e T03.1 concluídas.
+- **Situação:** E0 e E1 em andamento; T02.1, T03.1 e T03.2 concluídas.
 
 ## Entregas
 
@@ -41,6 +41,23 @@ flowchart LR
     E7 --> E8 --> G{Gatilhos de<br/>capacidade?}
     G -- sim --> E9
 ```
+
+### Ordem de execução: funcional primeiro
+
+Pedido do usuário em 2026-12-30: primeiro o que faz o jogo funcionar, depois mapa e estruturas 3D. As entregas e seus critérios não mudam; muda a ordem das tarefas entre elas. Até o bloco 6, o cenário usa desenho simples. Ordem conferida por script contra as dependências.
+
+| Bloco | Tarefas, em ordem |
+| --- | --- |
+| 1. Carro e piso | T03.2, T03.4, T03.3, T03.7, T03.5, T03.6, T03.8 |
+| 2. Simulação repetível | T01.1, T01.2, T02.2 a T02.5 |
+| 3. Progresso e peças | T10.1, T10.3 |
+| 4. Estrada gerada | T04.2, T04.1, T04.3, T05.1 a T05.5, T05.9, T02.6, T05.7 (sem acabamento), T04.5, T06.1 a T06.3, T06.7, T06.6, T04.4, T04.6, T05.8 |
+| 5. Pontos e ritmo | T07.1, T08.1 a T08.6 |
+| 6. Fluxo e economia | T02.7, T09.1, T10.2, T10.4, T10.6 |
+| 7. Mapa e estruturas 3D | T01.3, T07.2, acabamento de T05.7, T06.4, T06.5, T05.6, T04.7, T07.3 a T07.9, T09.2 a T09.6, T10.5, T09.7, T10.7 |
+| 8. Recordes locais | T11.1 a T11.6 |
+
+Recordes locais vêm depois do mapa porque os percursos dependem das rotas entre bairros (T09.5). E7 a E9 seguem como estavam.
 
 ### Critério para avançar
 
@@ -77,7 +94,7 @@ Prova responde uma pergunta e pode ser jogada fora. Não conta como funcionalida
 | Prova | Pergunta | Quando | Se falhar |
 | --- | --- | --- | --- |
 | T02.4 | A simulação é igual em todo navegador? | E0 | Marcas provisórias em E7 |
-| T03.2 | O contato por função é liso e fiel? | E1 | Raio contra malha |
+| T03.2 | O contato por função é liso e fiel? **Sim** ([medição](03-conducao-e-camera.md#prova-do-contato)) | E1 | Raio contra malha |
 | T05.9 | Gerar um trecho cabe no tempo? | E2 | Baixar perfis prontos |
 | T08.5 | Carro fraco compete na própria classe? | E2 | Rever referência e teto |
 | T11.4 | O servidor refaz a tentativa? | E6 | Plano alternativo da etapa 12 |
@@ -194,7 +211,6 @@ Feita em 2026-12-30, sobre os arquivos salvos. É revisão de planejamento: nada
 | Assunto | Impacto | Resolve em |
 | --- | --- | --- |
 | Simulação igual entre navegadores | Recorde oficial | T02.4, T11.4 |
-| Contato por função do piso | Condução e colisores | T03.2 |
 | Tempo de gerar um trecho | Antecipação e download | T05.9 |
 | Aderência e resistência por superfície | Areia, pontos | T03.4, T07.1 |
 | Limites das classes | Economia e quadros | T10.2 |
