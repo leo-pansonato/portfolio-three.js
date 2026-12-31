@@ -26,9 +26,9 @@ import WheelDynamics, {
 
 /**
  * Força de contato do chassi (N) a partir da qual o PhysicsWorld reporta o contato (impactos e raspagens);
- * ~17 N·s num passo de 1/60 s
+ * 2,5 N·s num passo de 1/60 s, o bastante para uma raspagem sumir aos poucos
  */
-const CHASSIS_CONTACT_FORCE_THRESHOLD = 1000;
+const CHASSIS_CONTACT_FORCE_THRESHOLD = 150;
 
 /**
  * Diferença (m) até a qual o raio e a consulta do piso são o mesmo chão, visto pelo colisor e pela função: vale o raio.

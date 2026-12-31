@@ -15,6 +15,10 @@ import GameComponent from "./GameComponent";
 
 /** Lado das caixas (m) */
 const OBSTACLE_SIZE = 3;
+/** Barreira de testes: metades do comprimento, da altura e da espessura (m); entra no piso para servir em relevo */
+const BARRIER = { x: 30, y: 2, z: 0.3 };
+/** Quanto da barreira fica acima do ponto em que é posta (m) */
+const BARRIER_HEIGHT = 1.1;
 /** Metade do lado do piso (m) */
 const GROUND_HALF_SIZE = 1000;
 /** Vãos desenhados entre duas linhas da grade da via: a malha fica a poucos milímetros da curva que as rodas seguem */
@@ -29,6 +33,7 @@ export default class Environment extends GameComponent {
 	private bodies: PhysicsBody[] = [];
 	private readonly ground = new Ground();
 	private obstacles: THREE.Mesh[] = [];
+	private barrier: { mesh: THREE.Mesh; body: PhysicsBody } | null = null;
 	/** Piso que as rodas consultam; o colisor do plano segura o chassi e os objetos */
 	surface: SurfaceProbe = new FlatSurface(GROUND_HALF_SIZE);
 	private sky: Sky | null = new Sky();
@@ -197,6 +202,35 @@ export default class Environment extends GameComponent {
 			this.physicsWorld.addEntity(boxBody, boxMesh);
 			this.bodies.push(boxBody);
 		});
+	}
+
+	/**
+	 * Põe a barreira de testes, um muro reto, ou muda de lugar a que já existe
+	 * @param position centro da barreira no nível do piso (m)
+	 * @param rotation o comprimento segue o eixo X
+	 */
+	placeBarrier(position: Readonly<THREE.Vector3>, rotation: Readonly<THREE.Quaternion>): THREE.Mesh {
+		if (!this.barrier) {
+			const mesh = new THREE.Mesh(
+				new THREE.BoxGeometry(2 * BARRIER.x, 2 * BARRIER.y, 2 * BARRIER.z),
+				new THREE.MeshStandardMaterial({ roughness: 0.8, color: 0x9a9a96 }),
+			);
+			mesh.castShadow = true;
+			mesh.receiveShadow = true;
+			this.scene.add(mesh);
+			this.obstacles.push(mesh);
+			const body = this.physicsWorld.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
+			this.physicsWorld.createCollider({ shape: "cuboid", halfExtents: BARRIER }, body);
+			this.bodies.push(body);
+			this.barrier = { mesh, body };
+		}
+		const { mesh, body } = this.barrier;
+		mesh.position.copy(position);
+		mesh.position.y += BARRIER_HEIGHT - BARRIER.y;
+		mesh.quaternion.copy(rotation);
+		body.setPosition(mesh.position);
+		body.setRotation(mesh.quaternion);
+		return mesh;
 	}
 
 	/** Remove da cena e do mundo físico o que o ambiente criou e libera geometrias, materiais e o céu */

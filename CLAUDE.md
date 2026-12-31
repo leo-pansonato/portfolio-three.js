@@ -31,6 +31,7 @@ npm run build         # tsc + vite build
 npm test              # Vitest em Node: cenários de referência da física (test/)
 cd tools/determinism && npm install && npx playwright install && node compare.mjs  # mesma simulação, bit a bit, em cada navegador (roda no CI)
 python tools/audio/build_engine_bank.py tools/audio/bmw_s55.json <pasta das gravações> public/audio/engines  # banco do motor
+python tools/audio/build_impact_bank.py tools/audio/body_impacts.json <pasta das gravações> public/audio/impacts  # batidas e raspagens
 cd tools/assets && npm install && node build_models.mjs [modelo]  # compila assets-src/models em public/assets/models
 node build_sky.mjs ../../assets-src/sky/dawn_4k.hdr ../../public/textures/sky  # céu HDR em base + ganho (dentro de tools/assets)
 node build_ground.mjs  # asfaltos fotografados em public/textures/ground (dentro de tools/assets)

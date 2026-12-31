@@ -69,10 +69,10 @@ Integrado por PR (1 a 7), uma branch por escopo. Detalhes em ARCHITECTURE §3.5 
 - **Assets compilados:** originais em `assets-src/`, versões do jogo em `public/`, ferramentas em `tools/assets/`. Download inicial de 51 para 15 MB.
 - **Desempenho (RTX 3050, 1080p, quadro mediano):** câmera externa 13,2 → 3,1 ms; cockpit 8,5 → 2,7; capô 9,3 → 2,2; G63 14,6 → 3,2. Primeira troca para o G63: maior quadro de 2761 para 59 ms (`render/ModelWarmup`). Resolução adaptativa (`?adaptive=0` desliga).
 - **Gráficos:** asfalto fotografado (Poly Haven, CC0) com pista pintada; volante, ponteiros e luzes vivos; marcas de pneu e fumaça.
-- **Áudio:** motor síncrono ao virabrequim em AudioWorklet, com o mesmo banco; pneus, vento, rolamento e batidas sintéticos em barramento próprio. O usuário ainda não ouviu: níveis em `EVENT_MIX` (`EngineSynth`), `LEVEL` (`SurfaceSynth`), `SURFACE_BUS_GAIN` e `CABIN` (`VehicleAudio`).
+- **Áudio:** motor síncrono ao virabrequim em AudioWorklet, com o mesmo banco; pneus, vento e rolamento sintéticos em barramento próprio; batidas e raspagens por gravações reais (níveis em `LEVEL`, `BodyContactSampler`, e nas faixas de `bodyContact`). Para ouvir: Esc → Testes → Muro ao lado do carro. O usuário ainda não ouviu: níveis em `EVENT_MIX` (`EngineSynth`), `LEVEL` (`SurfaceSynth`), `SURFACE_BUS_GAIN` e `CABIN` (`VehicleAudio`).
 - **Regras novas do usuário:** uma branch, PR e merge por escopo; nenhuma atribuição ao Claude em commit, PR ou texto; preferir material fotografado ou gravado a gerado, que só entra se ficar bom.
 - **Não verificado:** GPU integrada, celular, Firefox e Safari; luz de ré em captura; ponteiros do G63 em movimento.
-- **Aberto:** gravações reais de pneu e batida (OpenGameArt e Kenney pedem login no proxy da rede do usuário); abertura ainda com quadros longos antes de o carro aparecer; remoção de assets sem uso (`textures/realisticSkybox/golden_gate_hills_4k.hdr`, `cartoonSkybox/`, `cartoonSKY.jpg`, `logo.png`, `assets/models/wheel2/`) e de `components/Material.ts` (P3-5), que depende do usuário.
+- **Aberto:** gravações reais de pneu (OpenGameArt e Kenney pedem login no proxy da rede do usuário); abertura ainda com quadros longos antes de o carro aparecer; remoção de assets sem uso (`textures/realisticSkybox/golden_gate_hills_4k.hdr`, `cartoonSkybox/`, `cartoonSKY.jpg`, `logo.png`, `assets/models/wheel2/`) e de `components/Material.ts` (P3-5), que depende do usuário.
 
 ## Estado (2026-11-04)
 

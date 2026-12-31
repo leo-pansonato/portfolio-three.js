@@ -1,6 +1,7 @@
 import { VehicleDefinition } from "../data/vehicles/types";
 import { PhysicsBody } from "../physics/PhysicsWorld";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
+import BodyContactSampler from "./BodyContactSampler";
 import ContactImpactDetector, { ContactEventSource } from "./ContactImpactDetector";
 import EngineEventDetector from "./EngineEventDetector";
 import SampledEngine from "./SampledEngine";
@@ -39,13 +40,15 @@ const FADE_TIME = 0.025;
 const SUSPEND_DELAY = 150;
 /** Duração da amostra de som ao mexer num volume com o jogo pausado (ms) */
 const PREVIEW_TIME = 1200;
+/** Batida que abaixa o motor por um instante: quanto (fração, na mais forte) e constantes de tempo (s) */
+const DUCK = { depth: 0.6, hold: 0.12, attack: 0.008, release: 0.35 };
 /** Constante de tempo da passagem entre cabine e exterior (s) */
 const CABIN_TIME = 0.05;
 
 /**
  * Áudio do veículo em Web Audio, em dois barramentos: o motor (SampledEngine e EngineEventDetector) com o próprio
- * compressor, e os sons de fora (pneus, piso, vento e batidas, no SurfaceSynth), abafados na câmera interna. Separados,
- * um pneu cantando não abaixa o motor. A síntese roda na thread de áudio; aqui só se passam parâmetros por quadro.
+ * compressor, e os sons de fora (pneus, piso e vento, no SurfaceSynth), abafados na câmera interna. Separados, um pneu
+ * cantando não abaixa o motor. As batidas (BodyContactSampler) chegam pela estrutura e soam iguais dentro e fora. A síntese roda na thread de áudio; aqui só se passam parâmetros por quadro.
  * O `AudioContext` só nasce no primeiro gesto (política de autoplay).
  */
 export default class VehicleAudio {
@@ -59,6 +62,7 @@ export default class VehicleAudio {
 	private interior = false;
 	private masterBus!: GainNode;
 	private engineBus!: GainNode;
+	private engineDuck!: GainNode;
 	private surfaceBus!: GainNode;
 	private surfaceVolume!: GainNode;
 	private cabinFilter!: BiquadFilterNode;
@@ -66,6 +70,7 @@ export default class VehicleAudio {
 	/** Parâmetro do worklet e o campo de `params` que o alimenta */
 	private surfaceParams: { param: AudioParam; name: keyof VehicleSoundParams }[] = [];
 	private sampledEngine: SampledEngine | null = null;
+	private body: BodyContactSampler | null = null;
 
 	private readonly params = createVehicleSoundParams();
 	private definition: Readonly<VehicleDefinition> | null = null;
@@ -148,7 +153,8 @@ export default class VehicleAudio {
 
 		computeVehicleSound(telemetry, definition, this.params);
 		for (const { param, name } of this.surfaceParams) param.value = this.params[name];
-		if (impact > 0) this.surface?.port.postMessage(impact);
+		if (impact > 0) this.duckEngine(this.body!.hit(impact));
+		this.body!.setScrape(this.impacts.scrape);
 	}
 
 	dispose(): void {
@@ -162,6 +168,8 @@ export default class VehicleAudio {
 		this.surfaceParams = [];
 		this.sampledEngine?.dispose();
 		this.sampledEngine = null;
+		this.body?.dispose();
+		this.body = null;
 		void this.context?.close();
 		this.context = null;
 	}
@@ -210,7 +218,8 @@ export default class VehicleAudio {
 		this.masterBus.connect(context.destination);
 		// o volume do motor vem depois do compressor, para não mudar o timbre
 		this.engineBus = context.createGain();
-		this.engineBus.connect(this.masterBus);
+		this.engineDuck = context.createGain();
+		this.engineBus.connect(this.engineDuck).connect(this.masterBus);
 		const compressor = context.createDynamicsCompressor();
 		compressor.connect(this.engineBus);
 		const engineInput = context.createGain();
@@ -220,6 +229,7 @@ export default class VehicleAudio {
 
 		this.surfaceVolume = context.createGain();
 		this.surfaceVolume.connect(this.masterBus);
+		this.body = new BodyContactSampler(context, this.surfaceVolume);
 		this.surfaceBus = context.createGain();
 		this.surfaceBus.connect(this.surfaceVolume);
 		this.cabinFilter = context.createBiquadFilter();
@@ -228,8 +238,18 @@ export default class VehicleAudio {
 		this.cabinFilter.connect(this.surfaceBus);
 		this.applyCabin(0.001);
 		this.createSurface(context).catch((error: unknown) => {
-			console.warn("Sons de pneus, vento e batidas indisponíveis", error);
+			console.warn("Sons de pneus e vento indisponíveis", error);
 		});
+	}
+
+	/** @param level nível da batida (cerca de 0–1) */
+	private duckEngine(level: number): void {
+		const { depth, hold, attack, release } = DUCK;
+		const now = this.context!.currentTime;
+		const { gain } = this.engineDuck;
+		gain.cancelScheduledValues(now);
+		gain.setTargetAtTime(1 - depth * Math.min(1, level) ** 2, now, attack);
+		gain.setTargetAtTime(1, now + hold, release);
 	}
 
 	private async createSurface(context: AudioContext): Promise<void> {

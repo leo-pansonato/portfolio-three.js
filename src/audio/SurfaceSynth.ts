@@ -6,7 +6,7 @@ const BLOCK = 128;
 const PARAM_TIME = 0.03;
 
 /** Nível de cada som na saída, no máximo do parâmetro */
-const LEVEL = { squeal: 0.17, scrub: 0.75, wind: 0.8, road: 1.1, grit: 2.2, impact: 0.5 };
+const LEVEL = { squeal: 0.17, scrub: 0.75, wind: 0.8, road: 1.1, grit: 2.2 };
 
 /** Frequência do canto de cada pneu com carga estática (Hz): próximas e diferentes, como um conjunto real */
 const SQUEAL_HZ = [
@@ -24,23 +24,6 @@ const LOOSE_SCRUB = { pitch: 0.7, level: 0.7 };
 const ROUGH_ROAD = 1.4;
 /** Grãos estalando sob as rodas: centro (Hz) e variação com a velocidade (Hz por m/s) */
 const GRIT_HZ = { base: 700, perSpeed: 12 };
-
-/**
- * Modos da carroceria numa batida: frequência (Hz), decaimento (s), nível e quanto o nível depende da força.
- * Os graves são o baque da estrutura; os agudos, a chapa, que só aparece em batida forte.
- */
-const BODY_MODES: readonly (readonly [number, number, number, number])[] = [
-	[62, 0.11, 0.8, 0],
-	[104, 0.09, 0.7, 0],
-	[183, 0.08, 0.75, 0.1],
-	[297, 0.07, 0.65, 0.2],
-	[463, 0.06, 0.5, 0.4],
-	[741, 0.05, 0.36, 0.7],
-	[1187, 0.04, 0.26, 1],
-	[1893, 0.03, 0.18, 1.3],
-	[2910, 0.02, 0.12, 1.6],
-];
-const IMPACT_VOICES = 3;
 
 /** Onda de aderir devagar e soltar de repente: assimétrica, rica em harmônicos (fase 0–1) */
 function stickSlipWave(phase: number): number {
@@ -94,25 +77,10 @@ class AxleVoice {
 	}
 }
 
-/** Batida: modos amortecidos (rotação complexa) e o amassar da lataria (ruído com envelope) */
-class ImpactVoice {
-	readonly re = new Float64Array(BODY_MODES.length);
-	readonly im = new Float64Array(BODY_MODES.length);
-	readonly cos = new Float64Array(BODY_MODES.length);
-	readonly sin = new Float64Array(BODY_MODES.length);
-	readonly crunch = new StateFilter(0.9);
-	/** Envelope do ruído, seu decaimento por amostra e o ataque restante (0–1) */
-	envelope = 0;
-	decay = 0;
-	attack = 0;
-	/** Amostras restantes; 0 = livre */
-	left = 0;
-}
-
 /**
- * Pneus, rolamento, vento e batidas, sem Web Audio (testável em Node). Cada pneu que desliza canta por ciclos de aderir e
+ * Pneus, rolamento e vento, sem Web Audio (testável em Node). Cada pneu que desliza canta por ciclos de aderir e
  * soltar: um tom saturado cuja altura oscila e desce com o deslize, somado ao raspar da borracha. Vento e rolamento são
- * ruído contínuo (não um laço) que clareia com a velocidade. Batidas excitam modos da carroceria. `process` não aloca.
+ * ruído contínuo (não um laço) que clareia com a velocidade. `process` não aloca.
  */
 export default class SurfaceSynth {
 	/** Parâmetros pedidos; suavizados por bloco */
@@ -122,8 +90,6 @@ export default class SurfaceSynth {
 	private readonly wind = new StateFilter(1.3);
 	private readonly road = new StateFilter(0.9);
 	private readonly grit = new StateFilter(1.2);
-	private readonly impacts: ImpactVoice[] = [];
-	private nextImpact = 0;
 	private windGain = 0;
 	private roadGain = 0;
 	private gritGain = 0;
@@ -139,29 +105,6 @@ export default class SurfaceSynth {
 		this.step = 1 - Math.exp(-BLOCK / (PARAM_TIME * sampleRate));
 		this.target = createVehicleSoundParams();
 		this.current = { ...this.target };
-		for (let i = 0; i < IMPACT_VOICES; i++) this.impacts.push(new ImpactVoice());
-	}
-
-	/** Batida de intensidade 0–1 */
-	hit(intensity: number): void {
-		const { sampleRate } = this;
-		const voice = this.impacts[this.nextImpact];
-		this.nextImpact = (this.nextImpact + 1) % IMPACT_VOICES;
-		for (let m = 0; m < BODY_MODES.length; m++) {
-			const [frequency, decay, level, hardness] = BODY_MODES[m];
-			// cada batida acerta um ponto diferente: modos e níveis variam um pouco
-			const angle = (2 * Math.PI * frequency * (1 + 0.07 * this.noise())) / sampleRate;
-			const damping = Math.exp(-1 / (decay * (0.6 + 0.6 * intensity) * sampleRate));
-			voice.cos[m] = Math.cos(angle) * damping;
-			voice.sin[m] = Math.sin(angle) * damping;
-			voice.re[m] = level * intensity ** (1 + hardness) * (1 + 0.35 * this.noise());
-			voice.im[m] = 0;
-		}
-		voice.crunch.tune(900 + 3600 * intensity, sampleRate);
-		voice.envelope = 2.2 * intensity ** 1.3;
-		voice.decay = Math.exp(-1 / ((0.025 + 0.09 * intensity) * sampleRate));
-		voice.attack = 0;
-		voice.left = Math.round(1.2 * sampleRate);
 	}
 
 	/** Preenche `out` com o próximo trecho */
@@ -199,7 +142,6 @@ export default class SurfaceSynth {
 		this.roadGain = roadTo;
 		this.addGrit(out, start, count, LEVEL.grit * rolling * looseness * Math.min(1, speed / 30));
 
-		for (const voice of this.impacts) if (voice.left > 0) this.addImpact(out, start, count, voice);
 		for (let i = start; i < start + count; i++) out[i] = Math.tanh(out[i]);
 	}
 
@@ -273,25 +215,6 @@ export default class SurfaceSynth {
 		}
 		axle.squealGain = squealTo;
 		axle.scrubGain = scrubTo;
-	}
-
-	private addImpact(out: Float32Array, start: number, count: number, voice: ImpactVoice): void {
-		const { re, im, cos, sin } = voice;
-		const attackStep = 1 / (0.0015 * this.sampleRate);
-		for (let i = 0; i < count; i++) {
-			let body = 0;
-			for (let m = 0; m < BODY_MODES.length; m++) {
-				const x = re[m] * cos[m] - im[m] * sin[m];
-				im[m] = re[m] * sin[m] + im[m] * cos[m];
-				re[m] = x;
-				body += im[m];
-			}
-			voice.attack = Math.min(1, voice.attack + attackStep);
-			voice.envelope *= voice.decay;
-			voice.crunch.step(this.noise() * voice.envelope * voice.attack);
-			out[start + i] += LEVEL.impact * (body * voice.attack + voice.crunch.low);
-		}
-		voice.left = Math.max(0, voice.left - count);
 	}
 
 	/** Ruído branco em [−1, 1) (xorshift) */

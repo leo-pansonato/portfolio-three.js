@@ -43,6 +43,7 @@ import ProgressStore from "./persistence/ProgressStore";
 import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
 import { GameSettings } from "./settings/settings";
+import { createSurfaceSample } from "./world/SurfaceProbe";
 
 /** Configuração do pipeline de cor. A exposição pode ser sobrescrita com `?exposure=<n>` na URL. */
 const RENDER_CONFIG = {
@@ -61,6 +62,9 @@ const QUALITY: Record<PostQuality, { pixelRatio: number; shadowMapSize: number }
 	media: { pixelRatio: 2, shadowMapSize: 2048 },
 	alta: { pixelRatio: 2, shadowMapSize: 2048 },
 };
+
+/** Centro do muro de testes a partir do carro (m) */
+const BARRIER_OFFSET = { ahead: 25, right: 3.5 };
 
 function createVehicleSamples(): THREE.Group {
 	const geometry = new THREE.PlaneGeometry();
@@ -393,6 +397,10 @@ class Game {
 					this.player.physics.heatBrakes(SCRAPE_EFFICIENCY - 0.05);
 					this.ui.notify("Freios superaquecidos: acelere e freie forte");
 				},
+				placeBarrier: () => {
+					this.setPaused(false);
+					this.placeBarrier();
+				},
 				onTestTrack: this.onTestTrack,
 				switchTrack: () => {
 					const url = new URL(window.location.href);
@@ -409,6 +417,20 @@ class Game {
 		);
 		this.menuStore = menu?.store ?? null;
 		this.inputManager.onMenuCommand = this.menuStore?.command ?? null;
+	}
+
+	/** Muro de testes à direita do carro, paralelo a ele, para ouvir batidas e raspagens */
+	private placeBarrier(): void {
+		const { chassisBody } = this.player.physics;
+		const heading = chassisBody.getRotation(new THREE.Quaternion());
+		// só a direção: num carro inclinado o muro continua em pé
+		heading.set(0, heading.y, 0, heading.w).normalize();
+		const position = new THREE.Vector3(BARRIER_OFFSET.ahead, 0, BARRIER_OFFSET.right).applyQuaternion(heading);
+		position.add(chassisBody.getPosition(new THREE.Vector3()));
+		const ground = createSurfaceSample();
+		if (this.environment.surface.sample(position.x, position.z, Infinity, ground)) position.y = ground.height;
+		this.lightingManager.setupCSMMaterials(this.environment.placeBarrier(position, heading));
+		this.ui.notify("Muro à direita: encoste, raspe ou bata nele");
 	}
 
 	/** Pausa física, som, animações e desenho; a volta não dá salto porque o tempo parado não conta */

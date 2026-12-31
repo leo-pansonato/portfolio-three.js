@@ -1,4 +1,5 @@
-import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
+import { PhysicsBody, PhysicsWorld, Vec3Like } from "../physics/PhysicsWorld";
+import { ScrapeContact } from "./bodyContact";
 
 /** O que o detector lê do mundo físico */
 export type ContactEventSource = Pick<PhysicsWorld, "contactEventCount" | "getContactEvent">;
@@ -12,16 +13,22 @@ const MIN_INTENSITY = 0.25;
 const CONTACT_GAP = 0.1;
 /** Intervalo mínimo entre impactos do mesmo par (s) */
 const MIN_INTERVAL = 0.15;
+/** O contato raspa depois deste tempo (s): antes, é a própria batida */
+const SCRAPE_DELAY = 0.04;
 const MAX_PAIRS = 8;
 
 interface PairSlot {
 	used: boolean;
 	other: PhysicsBody | null;
+	/** Início do contato em curso (s) */
+	since: number;
 	/** Último instante com evento do par (s) */
 	lastSeen: number;
 	lastTrigger: number;
 	/** Impulso somado do par no quadro (N·s) */
 	impulse: number;
+	/** Deslize entre os dois corpos no ponto de contato (m/s) */
+	slide: number;
 	/** Quadro em que o par teve evento */
 	frame: number;
 	/** O contato em curso já soou (ou foi descartado pelo intervalo mínimo) */
@@ -36,12 +43,17 @@ export function impactIntensityFromImpulse(impulse: number): number {
 }
 
 /**
- * Impactos de um corpo pelos eventos de força de contato do PhysicsWorld: cada contato soa uma vez, no primeiro
- * quadro com impulso audível (contato contínuo, como empurrar uma caixa, não repete), com intervalo mínimo por par.
+ * Impactos e raspagens de um corpo pelos eventos de força de contato do PhysicsWorld: cada contato soa uma vez, no primeiro
+ * quadro com impulso audível (contato contínuo, como empurrar uma caixa, não repete), com intervalo mínimo por par; enquanto
+ * continua, `scrape` diz com que força e velocidade ele desliza.
  * Estado fixo por par, sem alocação por quadro.
  */
 export default class ContactImpactDetector {
+	/** Contato deslizando com mais força neste quadro; zerado se não há */
+	readonly scrape: ScrapeContact = { impulse: 0, slide: 0 };
 	private readonly slots: PairSlot[] = [];
+	private readonly velocity = { x: 0, y: 0, z: 0 };
+	private readonly otherVelocity = { x: 0, y: 0, z: 0 };
 	private time = 0;
 	private frame = 0;
 
@@ -50,9 +62,11 @@ export default class ContactImpactDetector {
 			this.slots.push({
 				used: false,
 				other: null,
+				since: -Infinity,
 				lastSeen: -Infinity,
 				lastTrigger: -Infinity,
 				impulse: 0,
+				slide: 0,
 				frame: -1,
 				triggered: false,
 			});
@@ -77,11 +91,25 @@ export default class ContactImpactDetector {
 			const slot = this.slotFor(other);
 			if (slot.frame !== this.frame) {
 				slot.frame = this.frame;
-				if (this.time - slot.lastSeen > CONTACT_GAP) slot.triggered = false;
+				if (this.time - slot.lastSeen > CONTACT_GAP) {
+					slot.triggered = false;
+					slot.since = this.time;
+				}
 				slot.lastSeen = this.time;
 				slot.impulse = 0;
+				slot.slide = 0;
 			}
 			slot.impulse += event.impulse;
+			slot.slide = Math.max(slot.slide, this.slideAt(event.point, body, other));
+		}
+
+		this.scrape.impulse = this.scrape.slide = 0;
+		for (const slot of this.slots) {
+			// entre dois passos da física o último contato continua valendo
+			const touching = this.time - slot.lastSeen <= CONTACT_GAP && this.time - slot.since > SCRAPE_DELAY;
+			if (!touching || slot.impulse <= this.scrape.impulse) continue;
+			this.scrape.impulse = slot.impulse;
+			this.scrape.slide = slot.slide;
 		}
 
 		let intensity = 0;
@@ -97,6 +125,14 @@ export default class ContactImpactDetector {
 		return intensity;
 	}
 
+	/** Velocidade relativa no ponto (m/s): em contato, a parte que aproximaria os corpos é quase nula e resta o deslize */
+	private slideAt(point: Readonly<Vec3Like>, body: PhysicsBody, other: PhysicsBody | null): number {
+		const v = body.getVelocityAtPoint(point, this.velocity);
+		if (!other) return Math.hypot(v.x, v.y, v.z);
+		const o = other.getVelocityAtPoint(point, this.otherVelocity);
+		return Math.hypot(v.x - o.x, v.y - o.y, v.z - o.z);
+	}
+
 	/** Par do corpo dado; sem par, reaproveita o visto há mais tempo */
 	private slotFor(other: PhysicsBody | null): PairSlot {
 		let oldest = this.slots[0];
@@ -106,6 +142,7 @@ export default class ContactImpactDetector {
 		}
 		oldest.used = true;
 		oldest.other = other;
+		oldest.since = -Infinity;
 		oldest.lastSeen = -Infinity;
 		oldest.lastTrigger = -Infinity;
 		return oldest;

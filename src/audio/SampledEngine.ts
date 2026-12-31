@@ -1,6 +1,7 @@
 import { EngineEventName } from "./EngineEventDetector";
 import { parseEngineBank } from "./EngineLayerMixer";
 import type { EngineMessage } from "./engine.worklet";
+import { loadSampleBank } from "./loadSampleBank";
 import workletUrl from "./engine.worklet.ts?worker&url";
 
 /** Constante de tempo do nível geral do motor (s) */
@@ -84,16 +85,10 @@ export default class SampledEngine {
 		});
 	}
 
-	/** Busca o manifesto e o áudio do banco (relativo ao manifesto), decodifica e envia à thread de áudio */
+	/** Carrega o banco e o envia à thread de áudio */
 	private async loadBank(url: string): Promise<void> {
 		this.module ??= this.createNode();
-		const manifestUrl = new URL(url, document.baseURI);
-		const response = await fetch(manifestUrl);
-		if (!response.ok) throw new Error(`HTTP ${response.status}`);
-		const bank = parseEngineBank(await response.json());
-		const audio = await fetch(new URL(bank.audio, manifestUrl));
-		if (!audio.ok) throw new Error(`HTTP ${audio.status} em ${bank.audio}`);
-		const buffer = await this.context.decodeAudioData(await audio.arrayBuffer());
+		const { bank, buffer } = await loadSampleBank(this.context, url, parseEngineBank);
 		await this.module;
 		if (this.disposed) return;
 		const samples = buffer.getChannelData(0).slice();

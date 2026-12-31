@@ -3,7 +3,7 @@ import ContactImpactDetector, {
 	ContactEventSource,
 	impactIntensityFromImpulse,
 } from "../../src/audio/ContactImpactDetector";
-import { ContactForceEvent, createContactForceEvent, PhysicsBody } from "../../src/physics/PhysicsWorld";
+import { ContactForceEvent, createContactForceEvent, PhysicsBody, Vec3Like } from "../../src/physics/PhysicsWorld";
 import { createRapierSim } from "../support/rapierSim";
 
 vi.mock("../../src/loaders/ModelLoader", () => ({
@@ -16,9 +16,15 @@ vi.mock("../../src/loaders/ModelLoader", () => ({
 }));
 
 const FRAME = 1 / 60;
-const chassis = {} as PhysicsBody;
-const box = {} as PhysicsBody;
-const wall = {} as PhysicsBody;
+/** Corpo com velocidade constante no eixo X (m/s) */
+function movingBody(speed = 0): PhysicsBody {
+	return {
+		getVelocityAtPoint: (_point: Vec3Like, out: Vec3Like) => Object.assign(out, { x: speed, y: 0, z: 0 }),
+	} as unknown as PhysicsBody;
+}
+const chassis = movingBody(20);
+const box = movingBody(5);
+const wall = movingBody();
 
 /** Eventos do quadro: [outro corpo, impulso (N·s)] */
 function frameEvents(...pairs: Array<[PhysicsBody | null, number, PhysicsBody?]>): ContactEventSource {
@@ -92,6 +98,57 @@ describe("impactos por eventos de contato", () => {
 		);
 		const other = new ContactImpactDetector();
 		expect(other.update(frameEvents([box, 9000, wall]), chassis, FRAME)).toBe(0);
+	});
+
+	it("raspagem: começa depois da batida, usa a velocidade relativa do contato mais forte e acaba com ele", () => {
+		const detector = new ContactImpactDetector();
+		detector.update(frameEvents([wall, 900]), chassis, FRAME);
+		expect(detector.scrape).toEqual({ impulse: 0, slide: 0 });
+		for (let i = 0; i < 3; i++) detector.update(frameEvents([wall, 80], [box, 30]), chassis, FRAME);
+		expect(detector.scrape).toEqual({ impulse: 80, slide: 20 });
+		// sem passo da física neste quadro, o contato continua valendo
+		detector.update(none, chassis, FRAME);
+		expect(detector.scrape).toEqual({ impulse: 80, slide: 20 });
+		for (let i = 0; i < 7; i++) detector.update(none, chassis, FRAME);
+		expect(detector.scrape).toEqual({ impulse: 0, slide: 0 });
+	});
+
+	it("raspagem contra outro corpo conta o deslize entre os dois", () => {
+		const detector = new ContactImpactDetector();
+		for (let i = 0; i < 5; i++) detector.update(frameEvents([box, 60]), chassis, FRAME);
+		expect(detector.scrape).toEqual({ impulse: 60, slide: 15 });
+	});
+
+	it.each(["bmw_f82", "mercedes_g63"])("%s raspando num muro a 72 km/h: uma batida e o arranhado", async (id) => {
+		const sim = await createRapierSim(id);
+		const world = sim.physicsWorld;
+		const body = sim.player.physics.chassisBody;
+		for (let i = 0; i < 60; i++) sim.frame(FRAME);
+		const position = body.getPosition({ x: 0, y: 0, z: 0 });
+		const barrier = world.createRigidBody({
+			type: "static",
+			position: { x: position.x + 60, y: 0.5, z: position.z + 3 },
+		});
+		world.createCollider({ shape: "cuboid", halfExtents: { x: 60, y: 0.5, z: 0.3 } }, barrier);
+		const angle = 0.09;
+		body.setRotation({ x: 0, y: -Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) });
+		body.setLinearVelocity({ x: 20 * Math.cos(angle), y: 0, z: 20 * Math.sin(angle) });
+
+		const detector = new ContactImpactDetector();
+		let impacts = 0;
+		let scraping = 0;
+		for (let i = 0; i < 100; i++) {
+			sim.frame(FRAME);
+			if (detector.update(world, body, FRAME) > 0) impacts++;
+			if (detector.scrape.impulse > 0) {
+				scraping++;
+				expect(detector.scrape.slide).toBeGreaterThan(13);
+				expect(detector.scrape.slide).toBeLessThan(21);
+			}
+		}
+		expect(impacts).toBeGreaterThanOrEqual(1);
+		expect(impacts).toBeLessThanOrEqual(2);
+		expect(scraping).toBeGreaterThan(15);
 	});
 
 	it.each(["bmw_f82", "mercedes_g63"])(
