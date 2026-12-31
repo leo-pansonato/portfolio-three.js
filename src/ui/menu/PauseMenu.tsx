@@ -2,6 +2,7 @@ import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useSyncExternalStore
 
 import { VEHICLE_DEFINITIONS } from "../../data/vehicles";
 import type { MenuCommand } from "../../input/GamepadMenuReader";
+import type ProgressStore from "../../persistence/ProgressStore";
 import type SettingsStore from "../../settings/SettingsStore";
 import { SkewButton } from "./controls";
 import { adjust, moveFocus } from "./focusNavigation";
@@ -17,6 +18,7 @@ import VehicleTab from "./tabs/VehicleTab";
 interface PauseMenuProps {
 	store: MenuStore;
 	settings: SettingsStore;
+	progress: ProgressStore;
 	actions: MenuActions;
 }
 
@@ -25,7 +27,7 @@ export default function PauseMenu(props: PauseMenuProps) {
 	return open ? <OpenMenu {...props} /> : null;
 }
 
-function OpenMenu({ store, settings, actions }: PauseMenuProps) {
+function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 	const { tab, vehicleId } = useSyncExternalStore(store.subscribe, store.getState);
 	const state = useSyncExternalStore(settings.subscribe, settings.getState);
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -58,13 +60,19 @@ function OpenMenu({ store, settings, actions }: PauseMenuProps) {
 			<div className="menu-frame">
 				<Tabs tab={tab} onSelect={(next) => store.set({ tab: next })} />
 				<section className="menu-panel" key={tab} role="tabpanel" aria-label={tab}>
-					{tab === "Jogo" && <GameTab {...tabProps} actions={actions} />}
+					{tab === "Jogo" && <GameTab {...tabProps} progress={progress} actions={actions} />}
 					{tab === "Carro" && <VehicleTab {...tabProps} vehicleId={vehicleId} vehicle={vehicle} />}
 					{tab === "Gráficos" && <GraphicsTab {...tabProps} />}
 					{tab === "Áudio" && <AudioTab {...tabProps} />}
 					{tab === "Controles" && <ControlsTab {...tabProps} />}
 					{tab === "Testes" && (
-						<TestsTab {...tabProps} vehicleId={vehicleId} vehicle={vehicle} actions={actions} />
+						<TestsTab
+							{...tabProps}
+							vehicleId={vehicleId}
+							vehicle={vehicle}
+							progress={progress}
+							actions={actions}
+						/>
 					)}
 				</section>
 				<footer className="menu-footer">

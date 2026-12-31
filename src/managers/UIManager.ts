@@ -6,6 +6,7 @@ import { createHudVehicleSpec } from "../ui/gauge";
 import Telltales, { TelltaleInput } from "../ui/telltales";
 import { createAssistSettings } from "../vehicle/assists/DriverAssists";
 import { MountedHud, mountHud } from "../ui/mountHud";
+import type ProgressStore from "../persistence/ProgressStore";
 import type SettingsStore from "../settings/SettingsStore";
 import type { SpeedUnit } from "../settings/settings";
 import { MenuActions, MountedMenu, mountMenu } from "../ui/menu/mountMenu";
@@ -78,9 +79,14 @@ export default class UIManager extends GameComponent {
 	}
 
 	/** Monta o menu de pausa (React) no elemento `#menu`, fechado */
-	mountMenu(settings: SettingsStore, actions: MenuActions, vehicleId: string): MountedMenu | null {
+	mountMenu(
+		settings: SettingsStore,
+		progress: ProgressStore,
+		actions: MenuActions,
+		vehicleId: string,
+	): MountedMenu | null {
 		const container = document.getElementById("menu");
-		if (container) this.menu = mountMenu(container, settings, actions, vehicleId);
+		if (container) this.menu = mountMenu(container, settings, progress, actions, vehicleId);
 		return this.menu;
 	}
 

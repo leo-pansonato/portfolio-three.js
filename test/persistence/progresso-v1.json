@@ -1,0 +1,8 @@
+{
+	"version": 1,
+	"savedAt": "2026-12-31T12:00:00.000Z",
+	"progress": {
+		"credits": 4200,
+		"cars": { "bmw_f82": { "distance": 15300.5 }, "mercedes_g63": { "distance": 820 } }
+	}
+}

@@ -128,6 +128,8 @@ Calculada para este plano com as regras acima, comprando na ordem da tabela. Pre
 
 ## Progresso salvo
 
+**Implementado (T10.3), 2026-12-31**, em `src/persistence/`, com créditos e distância por carro. Os demais itens de "O quê" entram com quem os cria, por versão nova do formato.
+
 - **Onde:** IndexedDB, para comportar fantasmas; as configurações continuam no `localStorage`.
 - **O quê:** perfil, créditos, carros, peças, configurações por carro, garagem, descobertas, jornadas, melhores marcas.
 - **Transações:** cada ganho ou compra tem identificador único e é gravado junto com o saldo, na mesma operação. Repetir não soma duas vezes.
@@ -157,7 +159,7 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 | --- | --- | --- | --- | --- |
 | T10.1 | **Concluída.** Montagem: base + peças = definição nova, com validação | — | M | `src/data/vehicles/`, `src/game/garage/` |
 | T10.2 | Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
-| T10.3 | Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
+| T10.3 | **Concluída.** Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
 | T10.4 | Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
 | T10.5 | Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
 | T10.6 | Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
