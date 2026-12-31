@@ -1,7 +1,7 @@
 /** Páginas da telemetria, na ordem em que se passa por elas */
 export const TELEMETRY_PAGES = [
 	{ id: "geral", title: "Geral" },
-	{ id: "carroceria", title: "Carroceria" },
+	{ id: "carroceria", title: "Movimento" },
 	{ id: "pneus", title: "Pneus" },
 	{ id: "aderencia", title: "Aderência" },
 	{ id: "suspensao", title: "Suspensão" },

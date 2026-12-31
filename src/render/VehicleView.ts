@@ -30,7 +30,7 @@ const DUST_SLIDE_POWER = 3500;
 const DUST_SPACING = 0.6;
 
 /** Faíscas por segundo de um freio raspando por inteiro */
-const SPARK_RATE = 700;
+const SPARK_RATE = 1200;
 /** Até onde vão a partir do disco (m): somem antes da metade do carro, a maioria logo ao sair */
 const SPARK_REACH = [0.25, 2.1] as const;
 /** Raio do disco sobre o da roda e distância do centro da roda, para fora, de onde a faísca sai pelos raios (m) */

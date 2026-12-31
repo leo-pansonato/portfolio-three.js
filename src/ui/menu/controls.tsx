@@ -3,15 +3,13 @@ import { CSSProperties, KeyboardEvent, ReactNode, useId } from "react";
 interface RowProps {
 	label: string;
 	hint?: string;
-	icon?: ReactNode;
 	labelId: string;
 	children: ReactNode;
 }
 
-function Row({ label, hint, icon, labelId, children }: RowProps) {
+function Row({ label, hint, labelId, children }: RowProps) {
 	return (
-		<div className="menu-row" data-icon={icon !== undefined || undefined}>
-			{icon !== undefined && <span className="menu-row__icon">{icon}</span>}
+		<div className="menu-row">
 			<span className="menu-row__text">
 				<b id={labelId}>{label}</b>
 				{hint && <small>{hint}</small>}
@@ -24,7 +22,6 @@ function Row({ label, hint, icon, labelId, children }: RowProps) {
 interface FieldProps<T> {
 	label: string;
 	hint?: string;
-	icon?: ReactNode;
 	value: T;
 	onChange(value: T): void;
 }
@@ -120,6 +117,22 @@ export function Range({ value, onChange, min, max, step, format, ...row }: Range
 				/>
 				<output>{format(value)}</output>
 			</span>
+		</Row>
+	);
+}
+
+interface ActionProps {
+	label: string;
+	hint?: string;
+	button: string;
+	onClick(): void;
+}
+
+/** Linha com um botão */
+export function Action({ label, hint, button, onClick }: ActionProps) {
+	return (
+		<Row label={label} hint={hint} labelId={useId()}>
+			<SkewButton onClick={onClick}>{button}</SkewButton>
 		</Row>
 	);
 }

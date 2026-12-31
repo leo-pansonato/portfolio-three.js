@@ -8,7 +8,7 @@ import { createAssistSettings } from "../vehicle/assists/DriverAssists";
 import { MountedHud, mountHud } from "../ui/mountHud";
 import type ProgressStore from "../persistence/ProgressStore";
 import type SettingsStore from "../settings/SettingsStore";
-import type { SpeedUnit } from "../settings/settings";
+import type { UnitSettings } from "../settings/units";
 import { MenuActions, MountedMenu, mountMenu } from "../ui/menu/mountMenu";
 import type { TelemetryPageId } from "../ui/telemetry/pages";
 import type { PerformanceReading, TelemetrySource } from "../ui/telemetry/TelemetryFeed";
@@ -96,8 +96,8 @@ export default class UIManager extends GameComponent {
 		this.raceHud?.store.setVisible(!paused);
 	}
 
-	setSpeedUnit(unit: SpeedUnit): void {
-		this.raceHud?.store.setSpeedUnit(unit);
+	setUnits(units: UnitSettings): void {
+		this.raceHud?.store.setUnits(units);
 	}
 
 	/** Aviso passageiro no lugar da dica */
@@ -155,7 +155,7 @@ export default class UIManager extends GameComponent {
 		source.settings = player.settings;
 		source.input = player.getInput();
 		source.position = player.chassisPose.position;
-		source.speedUnit = this.raceHud!.store.getState().speedUnit;
+		source.units = this.raceHud!.store.getState().units;
 		source.readPerformance = this.readPerformance;
 		this.raceHud!.store.telemetry.update(deltaTime, source);
 	}

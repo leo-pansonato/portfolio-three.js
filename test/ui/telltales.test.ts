@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
 import Telltales, { describeAssists, LAMPS_IDLE, TelltaleInput } from "../../src/ui/telltales";
 import { createAssistSettings } from "../../src/vehicle/assists/DriverAssists";
 
@@ -67,9 +66,9 @@ describe("luzes do mostrador", () => {
 		expect(telltales.update(inputOf(), 3)).toEqual(LAMPS_IDLE);
 	});
 
-	it("o aviso usa os nomes do carro", () => {
-		expect(describeAssists(VEHICLE_DEFINITIONS.bmw_f82.assists, { stability: "sport" })).toBe("DSC: modo MDM");
-		expect(describeAssists(VEHICLE_DEFINITIONS.mercedes_g63.assists, { stability: "off" })).toBe("ESP desligado");
-		expect(describeAssists(VEHICLE_DEFINITIONS.bmw_f82.assists, { abs: false })).toBe("ABS desligado");
+	it("o aviso diz o que mudou", () => {
+		expect(describeAssists({ stability: "sport" })).toBe("Controle de estabilidade: modo esportivo");
+		expect(describeAssists({ stability: "off" })).toBe("Controle de estabilidade desligado");
+		expect(describeAssists({ abs: false })).toBe("ABS desligado");
 	});
 });

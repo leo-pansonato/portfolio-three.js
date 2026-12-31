@@ -1,7 +1,8 @@
 import { REVERSE_GEAR } from "../../vehicle/VehicleState";
 import { TRANSMISSION_NAMES } from "../format";
 import { Block, FieldProps, useReadout } from "./readouts";
-import { decimal, percent, speedText } from "./values";
+import { decimal, formatLength, formatQuantity } from "../../settings/units";
+import { percent } from "./values";
 
 const DEGREES = 180 / Math.PI;
 const RPM_TO_RADIANS = Math.PI / 30;
@@ -13,23 +14,22 @@ const onOff = (on: boolean) => (on ? "Ligado" : "Desligado");
 const ENGINE: readonly FieldProps[] = [
 	{
 		label: "Potência",
-		read: ({ telemetry }) =>
-			`${decimal((telemetry.engineTorque * telemetry.engineRpm * RPM_TO_RADIANS) / 1000)} kW`,
+		read: ({ telemetry, units }) =>
+			formatQuantity("power", telemetry.engineTorque * telemetry.engineRpm * RPM_TO_RADIANS, units),
 	},
-	{ label: "Torque", read: ({ telemetry }) => `${decimal(telemetry.engineTorque)} N·m` },
-	{ label: "Carga do motor", read: ({ telemetry }) => percent(telemetry.engineLoad) },
+	{ label: "Torque", read: ({ telemetry, units }) => formatQuantity("torque", telemetry.engineTorque, units) },
+	{ label: "Esforço do motor", read: ({ telemetry }) => percent(telemetry.engineLoad) },
 ];
 
 const DRIVETRAIN: readonly FieldProps[] = [
 	{
 		label: "Rotação",
-		read: ({ telemetry }) => `${decimal(telemetry.engineRpm)} rpm`,
+		read: ({ telemetry }) => `${decimal(telemetry.engineRpm)}\u00a0rpm`,
 		alert: ({ telemetry }) => telemetry.revLimiterActive,
 	},
 	{
 		label: "Embreagem",
-		read: ({ telemetry }) =>
-			telemetry.clutchLocked ? "Travada" : `Patina ${decimal(Math.abs(telemetry.clutchSlipRpm))} rpm`,
+		read: ({ telemetry }) => (telemetry.clutchLocked ? "Acoplada" : "Patinando"),
 	},
 	{
 		label: "Marcha",
@@ -45,7 +45,7 @@ const CONTROLS: readonly FieldProps[] = [
 	{
 		label: "Velocidade",
 		large: true,
-		read: ({ telemetry, speedUnit }) => speedText(Math.abs(telemetry.forwardSpeed), speedUnit),
+		read: ({ telemetry, units }) => formatQuantity("speed", Math.abs(telemetry.forwardSpeed), units),
 	},
 ];
 
@@ -58,7 +58,7 @@ export function GeneralPage() {
 			</section>
 			<section className="tele-column" data-side="right">
 				<div className="tele-block">
-					<span className="tele-label">Esterço</span>
+					<span className="tele-label">Volante</span>
 					<SteeringArc />
 				</div>
 				<Block fields={CONTROLS} />
@@ -85,14 +85,14 @@ function SteeringArc() {
 }
 
 const MOTION: readonly FieldProps[] = [
-	{ label: "Longitudinal", read: ({ telemetry }) => `${decimal(telemetry.longitudinalAccelerationG, 2)} g` },
-	{ label: "Lateral", read: ({ telemetry }) => `${decimal(telemetry.lateralAccelerationG, 2)} g` },
+	{ label: "Frente e trás", read: ({ telemetry }) => `${decimal(telemetry.longitudinalAccelerationG, 2)}\u00a0g` },
+	{ label: "Laterais", read: ({ telemetry }) => `${decimal(telemetry.lateralAccelerationG, 2)}\u00a0g` },
 ];
 
 const ROTATION: readonly FieldProps[] = [
-	{ label: "Guinada", read: ({ telemetry }) => `${decimal(telemetry.yawRate * DEGREES)} °/s` },
+	{ label: "Giro do carro", read: ({ telemetry }) => `${decimal(telemetry.yawRate * DEGREES)}\u00a0°/s` },
 	{
-		label: "Ângulo da derrapagem",
+		label: "Derrapagem",
 		read: ({ telemetry: { speed, lateralSpeed, forwardSpeed } }) =>
 			`${decimal(speed > 1 ? Math.atan2(lateralSpeed, Math.abs(forwardSpeed)) * DEGREES : 0, 1)}°`,
 	},
@@ -102,10 +102,15 @@ const PLACE: readonly FieldProps[] = [
 	{
 		label: "Velocidade",
 		large: true,
-		read: ({ telemetry, speedUnit }) => speedText(Math.abs(telemetry.forwardSpeed), speedUnit),
+		read: ({ telemetry, units }) => formatQuantity("speed", Math.abs(telemetry.forwardSpeed), units),
 	},
-	{ label: "Posição", read: ({ position }) => `${decimal(position.x)} · ${decimal(position.z)} m` },
-	{ label: "Altura", read: ({ position }) => `${decimal(position.y, 1)} m` },
+	{
+		label: "Posição",
+		wide: true,
+		read: ({ position, units }) =>
+			`${formatLength("place", position.x, units)} · ${formatLength("place", position.z, units)}`,
+	},
+	{ label: "Altura", read: ({ position, units }) => formatLength("place", position.y, units) },
 ];
 
 export function BodyPage() {
@@ -147,30 +152,33 @@ function GCircle() {
 
 const SAFETY: readonly FieldProps[] = [
 	{
-		label: "Estabilidade",
-		read: ({ assists, definition }) => {
+		label: "Controle de estabilidade",
+		wide: true,
+		read: ({ assists }) => {
 			if (assists.stabilityActive) return "Agindo";
 			const level = assists.settings.stability;
-			return level === "sport" ? definition.assists.stability.sport.label : onOff(level === "normal");
+			return level === "sport" ? "Esportivo" : onOff(level === "normal");
 		},
 		alert: ({ assists }) => assists.stabilityActive,
 	},
 	{
 		label: "Controle de tração",
+		wide: true,
 		read: ({ assists }) => (assists.tractionActive ? "Agindo" : onOff(assists.settings.traction)),
 		alert: ({ assists }) => assists.tractionActive,
 	},
 	{
-		label: "ABS",
+		label: "Freios ABS",
+		wide: true,
 		read: ({ assists }) => (assists.absActive ? "Agindo" : onOff(assists.settings.abs)),
 		alert: ({ assists }) => assists.absActive,
 	},
 ];
 
 const DRIVING: readonly FieldProps[] = [
-	{ label: "Câmbio", read: ({ settings }) => TRANSMISSION_NAMES[settings.transmission] },
-	{ label: "Contraesterço", read: ({ assists }) => onOff(assists.settings.counterSteer) },
-	{ label: "Ajuda no volante", read: ({ assists }) => onOff(assists.settings.steering) },
+	{ label: "Câmbio", wide: true, read: ({ settings }) => TRANSMISSION_NAMES[settings.transmission] },
+	{ label: "Assistência de drift", wide: true, read: ({ assists }) => onOff(assists.settings.counterSteer) },
+	{ label: "Assistência de direção", wide: true, read: ({ assists }) => onOff(assists.settings.steering) },
 ];
 
 export function AssistsPage() {

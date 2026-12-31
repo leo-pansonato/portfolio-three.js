@@ -7,8 +7,8 @@ export * from "./types";
 
 /** Catálogo de veículos (congelado: estado de runtime vai em VehicleState) */
 export const VEHICLE_DEFINITIONS: Readonly<Record<string, VehicleDefinition>> = deepFreeze({
-	mercedes_g63: mercedesG63,
 	bmw_f82: bmwF82,
+	mercedes_g63: mercedesG63,
 });
 
 export function getVehicleDefinition(vehicleId: string): VehicleDefinition | null {

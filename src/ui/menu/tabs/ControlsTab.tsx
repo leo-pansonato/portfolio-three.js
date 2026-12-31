@@ -17,13 +17,13 @@ const CONTROLS: readonly { control: BoundControl; label: string; pad?: string }[
 	{ control: "boost", label: "Impulso", pad: "RB" },
 	{ control: "cycleCamera", label: "Trocar câmera", pad: "Y" },
 	{ control: "resetVehicle", label: "Reposicionar o carro", pad: "Back" },
-	{ control: "toggleTransmission", label: "Câmbio" },
-	{ control: "cycleStability", label: "Estabilidade" },
+	{ control: "toggleTransmission", label: "Câmbio automático ou manual" },
+	{ control: "cycleStability", label: "Controle de estabilidade" },
 	{ control: "toggleTraction", label: "Controle de tração" },
-	{ control: "toggleAbs", label: "ABS" },
+	{ control: "toggleAbs", label: "Freios ABS" },
 	{ control: "selectVehicle1", label: "BMW M4", pad: "Direcional ←" },
 	{ control: "selectVehicle2", label: "Mercedes G63", pad: "Direcional →" },
-	{ control: "toggleAudio", label: "Som" },
+	{ control: "toggleAudio", label: "Ligar ou desligar o som" },
 ];
 
 export default function ControlsTab({ settings, state }: TabProps) {
@@ -54,10 +54,10 @@ export default function ControlsTab({ settings, state }: TabProps) {
 
 	return (
 		<>
-			<h2>Teclado e controle</h2>
+			<h2>Controles</h2>
 			<p className="menu-lead">
-				Escolha um comando e aperte a tecla nova. Mouse: clique na pista para olhar em volta, roda para o zoom,
-				clique da roda para centralizar.
+				Selecione um comando para trocar a tecla. Com o mouse, clique na pista para olhar em volta e use a roda
+				para aproximar.
 			</p>
 			<div className="menu-keys">
 				{CONTROLS.map(({ control, label, pad }) => (
@@ -72,7 +72,7 @@ export default function ControlsTab({ settings, state }: TabProps) {
 						<span>{label}</span>
 						{pad && <small>{pad}</small>}
 						{control === waiting ? (
-							<em>aperte uma tecla</em>
+							<em>Pressione uma tecla</em>
 						) : (
 							<span className="menu-key__caps">
 								{keys[control].map((key) => (
@@ -84,7 +84,7 @@ export default function ControlsTab({ settings, state }: TabProps) {
 				))}
 			</div>
 			<div className="menu-actions">
-				<SkewButton onClick={() => settings.restore("keys")}>Restaurar teclas</SkewButton>
+				<SkewButton onClick={() => settings.restore("keys")}>Restaurar padrão</SkewButton>
 			</div>
 		</>
 	);

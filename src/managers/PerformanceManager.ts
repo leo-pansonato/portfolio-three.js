@@ -9,9 +9,9 @@ type Section = (typeof SECTIONS)[number];
 
 /** Linhas do painel: o intervalo entre quadros, os totais de CPU e GPU e cada etapa da CPU */
 const ROWS = [
-	["frame", "quadro"],
-	["gpu", "GPU"],
-	["cpu", "CPU"],
+	["frame", "Quadro"],
+	["gpu", "Placa de vídeo"],
+	["cpu", "Processador"],
 	...SECTIONS.map((name) => [name, `· ${name}`] as const),
 ] as const;
 

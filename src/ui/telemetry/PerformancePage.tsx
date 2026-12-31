@@ -1,5 +1,5 @@
 import { useReadout } from "./readouts";
-import { decimal } from "./values";
+import { decimal } from "../../settings/units";
 
 /** Resumir ordena as amostras: duas vezes por segundo basta */
 const INTERVAL = 0.5;
@@ -13,7 +13,7 @@ export default function PerformancePage() {
 		const facts = [
 			frame ? decimal(1000 / frame) : "–",
 			resolution.join(" × "),
-			`${decimal(drawCalls)} chamadas`,
+			decimal(drawCalls),
 			`${decimal(triangles / 1000)} mil`,
 			heapMB === null ? "–" : `${decimal(heapMB)} MB`,
 		];
@@ -32,8 +32,13 @@ export default function PerformancePage() {
 		<div ref={ref}>
 			<section className="tele-column">
 				<div className="tele-block tele-block--fields">
-					{["Quadros por segundo", "Imagem", "Desenhos", "Triângulos", "Memória"].map((label, i) => (
-						<div key={label} className="tele-field" data-large={i === 0 || undefined}>
+					{["Quadros por segundo", "Resolução", "Objetos", "Triângulos", "Memória"].map((label, i) => (
+						<div
+							key={label}
+							className="tele-field"
+							data-large={i === 0 || undefined}
+							data-wide={i < 2 || undefined}
+						>
 							<span className="tele-label">{label}</span>
 							<b />
 						</div>
@@ -47,10 +52,10 @@ export default function PerformancePage() {
 						<thead>
 							<tr>
 								<th />
-								<th>med.</th>
-								<th>p95</th>
-								<th>p99</th>
-								<th>máx.</th>
+								<th>Típico</th>
+								<th>Pior 5%</th>
+								<th>Pior 1%</th>
+								<th>Máx.</th>
 							</tr>
 						</thead>
 						<tbody />

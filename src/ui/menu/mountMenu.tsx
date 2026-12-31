@@ -12,13 +12,15 @@ export interface MenuActions {
 	resume(): void;
 	resetVehicle(): void;
 	selectVehicle(id: string): void;
-	/** Leva os discos de freio ao limite de temperatura e volta ao jogo */
+	/** Superaquece os discos de freio e volta ao jogo */
 	heatBrakes(): void;
 	/** Recarrega o jogo no outro cenário */
 	switchTrack(): void;
 	readonly onTestTrack: boolean;
 	/** Ganho de teste (créditos) */
 	earnCredits(credits: number): void;
+	/** Mostra as ferramentas de desenvolvimento (endereço com `?dev`) */
+	readonly developer: boolean;
 	/** Baixa a última medição da página Desempenho */
 	exportPerformance(): void;
 }

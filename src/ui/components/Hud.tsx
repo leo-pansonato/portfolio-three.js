@@ -31,7 +31,7 @@ export default function Hud({ store }: { store: HudStore }) {
 							refusedShifts={state.refusedShifts}
 						/>
 					</Tachometer>
-					<Speedometer store={store} unit={state.speedUnit} />
+					<Speedometer store={store} unit={state.units.speed} />
 				</div>
 			)}
 		</div>

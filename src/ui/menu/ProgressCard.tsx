@@ -5,21 +5,19 @@ import type { Progress } from "../../game/progress/progress";
 import { openFile } from "../../persistence/progressRecord";
 import type ProgressStore from "../../persistence/ProgressStore";
 import type { ProgressStatus } from "../../persistence/ProgressStore";
-import type { SpeedUnit } from "../../settings/settings";
+import { formatLength, UnitSettings } from "../../settings/units";
 import { SkewButton } from "./controls";
 
 const STATUS_TEXT: Readonly<Record<ProgressStatus, string>> = {
-	carregando: "Abrindo…",
-	salvo: "Salvo neste navegador",
-	recuperado: "O último registro estava danificado; voltamos ao anterior",
-	falhou: "A última gravação falhou; vamos tentar de novo",
-	"outra-aba": "O jogo está aberto em outra aba, e só ela salva",
-	"sem-armazenamento": "O navegador não deixa salvar: exporte antes de sair",
-	danificado: "O progresso salvo não abre. Nada foi apagado: importe um arquivo para continuar",
-	"versao-nova": "Salvo por uma versão mais nova do jogo: recarregue a página",
+	carregando: "Carregando…",
+	salvo: "Salvo automaticamente neste navegador.",
+	recuperado: "O último salvamento estava danificado. Recuperamos o anterior.",
+	falhou: "Não foi possível salvar. Tentaremos novamente.",
+	"outra-aba": "O jogo está aberto em outra aba. Só ela salva o progresso.",
+	"sem-armazenamento": "Este navegador não permite salvar. Baixe uma cópia antes de sair.",
+	danificado: "Não foi possível abrir o progresso salvo. Nada foi apagado: restaure uma cópia para continuar.",
+	"versao-nova": "Salvo por uma versão mais recente do jogo. Recarregue a página.",
 };
-
-const METERS = { kmh: { unit: "km", length: 1000 }, mph: { unit: "mi", length: 1609.344 } } as const;
 
 function download(text: string): void {
 	const link = document.createElement("a");
@@ -30,13 +28,7 @@ function download(text: string): void {
 }
 
 /** Créditos, distância de cada carro, situação da gravação e o arquivo de cópia */
-export default function ProgressCard({
-	progress: store,
-	speedUnit,
-}: {
-	progress: ProgressStore;
-	speedUnit: SpeedUnit;
-}) {
+export default function ProgressCard({ progress: store, units }: { progress: ProgressStore; units: UnitSettings }) {
 	const { status, progress } = useSyncExternalStore(store.subscribe, store.getState);
 	const fileRef = useRef<HTMLInputElement>(null);
 	/** Lido do arquivo e à espera da confirmação */
@@ -50,32 +42,32 @@ export default function ProgressCard({
 		if (text === undefined) return;
 		const opened = openFile(text);
 		setIncoming(opened.state === "bom" ? opened.progress : null);
-		if (opened.state === "versao-nova") setMessage("Arquivo de uma versão mais nova do jogo");
-		else setMessage(opened.state === "bom" ? null : "Este arquivo não é um progresso válido");
+		if (opened.state === "versao-nova") setMessage("Esta cópia é de uma versão mais recente do jogo.");
+		else setMessage(opened.state === "bom" ? null : "Este arquivo não é uma cópia válida.");
 	};
 	const replace = async (next: Progress) => {
 		setIncoming(null);
-		setMessage(
-			(await store.import(next)) ? "Progresso importado" : "Não foi possível gravar o progresso importado",
-		);
+		setMessage((await store.import(next)) ? "Cópia restaurada." : "Não foi possível restaurar a cópia.");
 	};
 
 	return (
 		<aside className="menu-aside menu-tests">
 			<h3>Progresso</h3>
-			<Summary progress={progress} speedUnit={speedUnit} />
+			<Summary progress={progress} units={units} />
 			<p role="status">{message ?? STATUS_TEXT[status]}</p>
 			{incoming ? (
 				<>
-					<h3>No arquivo</h3>
-					<Summary progress={incoming} speedUnit={speedUnit} />
-					<SkewButton onClick={() => void replace(incoming)}>Substituir o atual</SkewButton>
+					<h3>Cópia escolhida</h3>
+					<Summary progress={incoming} units={units} />
+					<SkewButton onClick={() => void replace(incoming)}>Substituir progresso</SkewButton>
 					<SkewButton onClick={() => setIncoming(null)}>Cancelar</SkewButton>
 				</>
 			) : (
 				<>
-					<SkewButton onClick={() => download(store.export())}>Exportar</SkewButton>
-					{store.canImport && <SkewButton onClick={() => fileRef.current?.click()}>Importar</SkewButton>}
+					<SkewButton onClick={() => download(store.export())}>Baixar cópia</SkewButton>
+					{store.canImport && (
+						<SkewButton onClick={() => fileRef.current?.click()}>Restaurar cópia</SkewButton>
+					)}
 				</>
 			)}
 			<input ref={fileRef} type="file" accept="application/json" hidden onChange={(event) => void read(event)} />
@@ -83,21 +75,17 @@ export default function ProgressCard({
 	);
 }
 
-function Summary({ progress, speedUnit }: { progress: Progress; speedUnit: SpeedUnit }) {
-	const { unit, length } = METERS[speedUnit];
+function Summary({ progress, units }: { progress: Progress; units: UnitSettings }) {
 	return (
 		<dl>
-			<dt>Créditos</dt>
-			<dd>{progress.credits.toLocaleString("pt-BR")}</dd>
+			<div>
+				<dt>Créditos</dt>
+				<dd>{progress.credits.toLocaleString("pt-BR")}</dd>
+			</div>
 			{Object.entries(VEHICLE_DEFINITIONS).map(([id, { name }]) => (
-				<div key={id} style={{ display: "contents" }}>
+				<div key={id}>
 					<dt>{name}</dt>
-					<dd>
-						{((progress.cars[id]?.distance ?? 0) / length).toLocaleString("pt-BR", {
-							maximumFractionDigits: 1,
-						})}{" "}
-						{unit}
-					</dd>
+					<dd>{formatLength("road", progress.cars[id]?.distance ?? 0, units)}</dd>
 				</div>
 			))}
 		</dl>
