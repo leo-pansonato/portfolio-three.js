@@ -1,7 +1,10 @@
+import { SURFACES, SurfaceMaterial } from "../data/surfaces";
 import { Vec3Like } from "../physics/PhysicsWorld";
 
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
 /** Piso num ponto do mundo; reescrito no lugar por SurfaceProbe.sample */
-export interface SurfaceSample {
+export interface SurfaceSample extends Mutable<SurfaceMaterial> {
 	/** Altura do piso (m) */
 	height: number;
 	/** Normal do piso, unitária, em eixos do mundo */
@@ -9,12 +12,12 @@ export interface SurfaceSample {
 }
 
 export function createSurfaceSample(): SurfaceSample {
-	return { height: 0, normal: { x: 0, y: 1, z: 0 } };
+	return { height: 0, normal: { x: 0, y: 1, z: 0 }, ...SURFACES.asphalt };
 }
 
 /**
- * Contrato entre o mundo e o carro: onde está o piso. O veículo só conhece isto; quem gera a pista o implementa.
- * O material (aderência, resistência, som) entra em SurfaceSample na T03.4 de docs/planejamento-jogo.
+ * Contrato entre o mundo e o carro: onde está o piso e o que ele faz com o pneu. O veículo só conhece isto; quem gera
+ * a pista o implementa.
  */
 export interface SurfaceProbe {
 	/**

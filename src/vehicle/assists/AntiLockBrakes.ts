@@ -10,6 +10,13 @@ const CORRECTION = 0.6;
 const REAPPLY_TIME = 0.35;
 /** O freio pedido só conta como ABS agindo se o corte passar desta fração */
 const ACTIVE_CUT = 0.03;
+/** Desvio de rumo (rad) em que as duas rodas do eixo freiam igual, contando o giro com esta antecipação (s) */
+const SPLIT_HEADING = 0.035;
+const SPLIT_YAW_LEAD = 0.3;
+/** Até quantas vezes a diferença é tirada: acima de 1 o lado que segura mais freia menos, e o carro volta a ficar reto */
+const SPLIT_MAX_RELIEF = 2;
+/** Memória do desvio de rumo: numa curva longa ele não acumula (s) */
+const SPLIT_MEMORY = 2;
 
 /** O que o ABS mede em uma roda */
 export interface BrakedWheel {
@@ -21,18 +28,22 @@ export interface BrakedWheel {
 	longitudinalForce: number;
 	/** Torque que o trem de força faz na roda (N·m; positivo para a frente) */
 	driveTorque: number;
+	/** Torque com que o piso já segura a roda (N·m, ≥ 0) */
+	surfaceDragTorque: number;
 	/** Uso lateral do pneu: ângulo de deriva sobre o do pico (adimensional) */
 	lateralUse: number;
 }
 
 /**
  * ABS de um canal por roda: limita o torque de freio ao que o pneu transmite mais o que leva a roda ao escorregamento
- * alvo. Soltar é imediato; devolver a pressão leva o tempo do modulador. Virando, o alvo diminui para deixar aderência
+ * alvo. `balanceSides` corrige a diferença entre os lados. Soltar é imediato; devolver a pressão leva o tempo do modulador. Virando, o alvo diminui para deixar aderência
  * lateral.
  */
 export default class AntiLockBrakes {
 	private readonly limits: number[];
 	private readonly cutting: boolean[];
+	/** Desvio de rumo recente com o ABS agindo (rad; positivo para a esquerda) */
+	private drift = 0;
 
 	constructor(
 		wheelCount: number,
@@ -65,7 +76,8 @@ export default class AntiLockBrakes {
 		const slip = TARGET_SLIP * this.peakSlipRatio * Math.sqrt(1 - lateral * lateral);
 		const target = (speed * (1 - slip)) / this.radius;
 		const holding =
-			Math.abs(wheel.longitudinalForce) * this.radius +
+			Math.abs(wheel.longitudinalForce) * this.radius -
+			wheel.surfaceDragTorque +
 			Math.sign(wheel.contactSpeed) * wheel.driveTorque +
 			(CORRECTION * this.inertia * (wheelSpeed - target)) / dt;
 
@@ -78,7 +90,33 @@ export default class AntiLockBrakes {
 		return Math.min(requested, allowed);
 	}
 
+	/**
+	 * Com aderência diferente em cada lado, a freada gira o carro para o lado que segura mais. Como a limitação de
+	 * guinada dos carros reais, quanto mais ele gira para esse lado, menos a roda dele freia além da outra do eixo.
+	 * Em curva o carro gira para o lado que freia menos, e nada muda.
+	 * @param torques freio de cada roda (N·m), corrigido no lugar
+	 * @param extra freio da estabilidade em cada roda (N·m): a que ela freia não é aliviada
+	 * @param axles eixos corrigidos, a partir do dianteiro
+	 * @param yawRate giro do carro (rad/s; positivo para a esquerda)
+	 */
+	balanceSides(torques: number[], extra: readonly number[], axles: number, yawRate: number, dt: number): void {
+		if (!this.cutting.includes(true)) {
+			this.drift = 0;
+			return;
+		}
+		this.drift += (yawRate - this.drift / SPLIT_MEMORY) * dt;
+		const turned = (this.drift + SPLIT_YAW_LEAD * yawRate) / SPLIT_HEADING;
+		for (let left = 0; left < 2 * axles; left += 2) {
+			const difference = torques[left] - torques[left + 1];
+			const stronger = difference > 0 ? left : left + 1;
+			if (extra[stronger] > 0) continue;
+			const relief = Math.max(0, Math.min(SPLIT_MAX_RELIEF, turned * Math.sign(difference)));
+			torques[stronger] = Math.max(0, torques[stronger] - relief * Math.abs(difference));
+		}
+	}
+
 	reset(): void {
+		this.drift = 0;
 		this.limits.fill(Infinity);
 		this.cutting.fill(false);
 	}

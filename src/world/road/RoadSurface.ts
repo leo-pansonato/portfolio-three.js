@@ -1,5 +1,5 @@
 import { SurfaceProbe, SurfaceSample } from "../SurfaceProbe";
-import { RoadStrip } from "./RoadStrip";
+import { MATERIAL_CHANNELS, RoadStrip } from "./RoadStrip";
 
 /** Lado da célula do índice espacial (m) */
 const CELL = 8;
@@ -22,8 +22,10 @@ export default class RoadSurface implements SurfaceProbe {
 	/** Resultado de `project`: fração entre a linha e a seguinte, e distância ao eixo (m) */
 	private fraction = 0;
 	private offset = 0;
-	/** Resultado de `evaluate`: altura (m) e gradiente dela no mundo */
+	/** Resultado de `evaluate`: altura (m), gradiente dela no mundo e material */
 	private height = 0;
+	private grip = 1;
+	private rollingCoefficient = 0;
 	private slopeX = 0;
 	private slopeZ = 0;
 
@@ -84,6 +86,8 @@ export default class RoadSurface implements SurfaceProbe {
 			if (this.height > maxY || (found && this.height <= out.height)) continue;
 			found = true;
 			out.height = this.height;
+			out.grip = this.grip;
+			out.rollingCoefficient = this.rollingCoefficient;
 			const scale = 1 / Math.sqrt(1 + this.slopeX * this.slopeX + this.slopeZ * this.slopeZ);
 			out.normal.x = -this.slopeX * scale;
 			out.normal.y = scale;
@@ -124,7 +128,19 @@ export default class RoadSurface implements SurfaceProbe {
 		return offsets[from + column] + u * (offsets[to + column] - offsets[from + column]);
 	}
 
-	/** Altura e gradiente no ponto projetado; false se ele está além do pé do talude */
+	/** Aderência (`component` 0) ou resistência (1) entre quatro células, pela média ponderada */
+	private materialAt(from: number, to: number, column: number, component: number, u: number, v: number): number {
+		const { materials } = this.strip;
+		const near = (from + column) * MATERIAL_CHANNELS + component;
+		const far = (to + column) * MATERIAL_CHANNELS + component;
+		const left = materials[near] + u * (materials[far] - materials[near]);
+		const right =
+			materials[near + MATERIAL_CHANNELS] +
+			u * (materials[far + MATERIAL_CHANNELS] - materials[near + MATERIAL_CHANNELS]);
+		return left + v * (right - left);
+	}
+
+	/** Altura, gradiente e material no ponto projetado; false se ele está além do pé do talude */
 	private evaluate(row: number): boolean {
 		const { axis, columns, heights, offsets, rows } = this.strip;
 		const u = this.fraction;
@@ -139,6 +155,9 @@ export default class RoadSurface implements SurfaceProbe {
 		const inner = this.offsetAt(from, to, column, u);
 		const width = this.offsetAt(from, to, column + 1, u) - inner;
 		const v = (d - inner) / width;
+
+		this.grip = this.materialAt(from, to, column, 0, u, v);
+		this.rollingCoefficient = this.materialAt(from, to, column, 1, u, v);
 
 		// pesos da Catmull-Rom e das derivadas em u
 		const before = ((row + rows - 1) % rows) * columns;

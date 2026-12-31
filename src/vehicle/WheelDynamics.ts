@@ -28,7 +28,7 @@ export interface WheelStepInput {
 	lateralSpeed: number;
 	/** Carga normal (N; 0 sem contato) */
 	normalLoad: number;
-	/** Multiplicador da aderência e da rigidez do pneu (adimensional; eixo) */
+	/** Multiplicador da aderência e da rigidez do pneu (adimensional; eixo × piso) */
 	grip: number;
 	/** Torque de tração na roda (N·m; positivo para a frente) */
 	driveTorque: number;

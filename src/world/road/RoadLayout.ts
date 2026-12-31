@@ -1,6 +1,6 @@
 /** Trecho com piso ou borda diferente; posições em m ao longo do eixo */
 export interface RoadZone {
-	/** Areia sobre o asfalto, asfalto gasto (ondulado) ou zebra na borda */
+	/** Areia compacta cobrindo o asfalto, asfalto gasto (ondulado) ou zebra na borda */
 	kind: "sand" | "worn" | "kerb";
 	/** Lado de quem percorre a via */
 	side: "left" | "right" | "both";

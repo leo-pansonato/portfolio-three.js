@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { SURFACES } from "../../src/data/surfaces";
 import { testTrack } from "../../src/data/world/testTrack";
 import FlatSurface from "../../src/world/FlatSurface";
 import RoadSurface from "../../src/world/road/RoadSurface";
@@ -112,9 +113,33 @@ describe("consulta do piso da pista", () => {
 		expect(worst).toBeLessThan(0.004);
 	});
 
+	it("cada zona dá o seu material, só do lado em que está, com passagem gradual", () => {
+		const material = (s: number, d: number) => {
+			expect(surface.sample(...at(s, d), 100, sample)).toBe(true);
+			return { grip: sample.grip, rollingCoefficient: sample.rollingCoefficient };
+		};
+		expect(material(300, 2)).toEqual(SURFACES.asphalt);
+		// areia só à direita de 1262 a 1307 m, dos dois lados até 1357 m
+		expect(material(1290, -2)).toEqual(SURFACES.asphalt);
+		expect(material(1290, 2).grip).toBeCloseTo(SURFACES.compactSand.grip, 5);
+		expect(material(1335, -2).rollingCoefficient).toBeCloseTo(SURFACES.compactSand.rollingCoefficient, 5);
+		// onde os dois trechos de areia se encostam não há emenda
+		expect(material(1307, 2).grip).toBeCloseTo(SURFACES.compactSand.grip, 5);
+		// a zebra só vale na crista dela, fora da via
+		expect(material(700, 6.2).grip).toBeCloseTo(SURFACES.kerb.grip, 1);
+		expect(material(700, 4)).toEqual(SURFACES.asphalt);
+		expect(material(1387, 2).grip).toBeCloseTo(SURFACES.wornAsphalt.grip, 5);
+		let previous = material(1240, 2).grip;
+		for (let s = 1240.1; s < 1380; s += 0.1) {
+			const { grip } = material(s, 2);
+			expect(Math.abs(grip - previous)).toBeLessThan(0.01);
+			previous = grip;
+		}
+	});
+
 	it("fora da via vale a planície, e o piso acima de maxY é ignorado", () => {
 		expect(surface.sample(200, 60, 100, sample)).toBe(true);
-		expect(sample).toEqual({ height: 0, normal: { x: 0, y: 1, z: 0 } });
+		expect(sample).toEqual({ height: 0, normal: { x: 0, y: 1, z: 0 }, ...SURFACES.asphalt });
 		const top = [...strip.heights].indexOf(Math.max(...strip.heights));
 		const row = Math.floor(top / strip.columns);
 		const [x, z] = at(row * strip.rowStep, 0);
