@@ -55,4 +55,9 @@ describe("sons da lataria", () => {
 		expect(hard.gouge + hard.rub).toBeGreaterThan(2 * (light.gouge + light.rub));
 		expect(hard.cutoff).toBeGreaterThan(light.cutoff);
 	});
+
+	it("raspagem não abafa a gravação: os agudos passam mesmo devagar", () => {
+		expect(scrape(100, 1).cutoff).toBeGreaterThan(3000);
+		expect(scrape(100, 15).cutoff).toBeGreaterThan(12000);
+	});
 });
