@@ -40,6 +40,7 @@ export const bmwF82: VehicleDefinition = {
 		loadExponent: 0.85,
 		// 255 mm na frente, 275 mm atrás
 		axleGrip: { front: 1, rear: 1.12 },
+		looseGrip: 1,
 	},
 	powertrain: {
 		torqueCurve: [
@@ -71,6 +72,8 @@ export const bmwF82: VehicleDefinition = {
 	aerodynamics: {
 		dragCoefficient: 0.34,
 		frontalArea: 2.2,
+		downforceArea: 0,
+		downforceFront: 0.45,
 	},
 	sound: {
 		engineBank: "audio/engines/bmw_s55.json",

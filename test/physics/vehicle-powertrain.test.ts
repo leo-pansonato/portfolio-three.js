@@ -159,7 +159,7 @@ describe.each(Object.keys(LIMITS))("veículo %s — trem de força", (vehicleId)
 });
 
 describe("arrasto aerodinâmico", () => {
-	const aero = { dragCoefficient: 0.34, frontalArea: 2.2 }; // —, m²
+	const aero = { dragCoefficient: 0.34, frontalArea: 2.2, downforceArea: 0, downforceFront: 0.5 }; // —, m², m², —
 
 	it("força = 0,5·ρ·Cd·A·v², impulso oposto à velocidade", () => {
 		const speed = 30; // m/s

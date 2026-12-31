@@ -96,6 +96,8 @@ export interface VehicleTireConfig {
 	 * Traseira acima da dianteira dá o subesterço dos carros de rua.
 	 */
 	axleGrip: { front: number; rear: number };
+	/** Aderência em piso solto, além do que o piso já tira (adimensional; 1 = pneu de rua) */
+	looseGrip: number;
 }
 
 export type TractionDisplacement = "rear" | "front" | "all";
@@ -205,12 +207,16 @@ export interface VehiclePowertrainConfig {
 	differentials: VehicleDifferentialsConfig;
 }
 
-/** Aerodinâmica: arrasto 0,5·ρ·Cd·A·v² oposto à velocidade */
+/** Aerodinâmica: arrasto 0,5·ρ·Cd·A·v² oposto à velocidade e pressão vertical 0,5·ρ·Cl·A·v² contra o chão */
 export interface VehicleAerodynamicsConfig {
 	/** Coeficiente de arrasto Cd (adimensional) */
 	dragCoefficient: number;
 	/** Área frontal A (m²) */
 	frontalArea: number;
+	/** Área de pressão vertical Cl·A (m²); 0 nos carros de rua */
+	downforceArea: number;
+	/** Parte da pressão vertical no eixo dianteiro (0–1) */
+	downforceFront: number;
 }
 
 /** Parâmetros de condução */

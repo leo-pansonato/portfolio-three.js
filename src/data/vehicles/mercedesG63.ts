@@ -39,6 +39,7 @@ export const mercedesG63: VehicleDefinition = {
 		referenceLoad: 6430,
 		loadExponent: 0.85,
 		axleGrip: { front: 1, rear: 1.12 },
+		looseGrip: 1,
 	},
 	powertrain: {
 		torqueCurve: [
@@ -73,6 +74,8 @@ export const mercedesG63: VehicleDefinition = {
 	aerodynamics: {
 		dragCoefficient: 0.54,
 		frontalArea: 2.95,
+		downforceArea: 0,
+		downforceFront: 0.45,
 	},
 	sound: {
 		// G63 provisoriamente com o banco do S55 até haver gravação do M177

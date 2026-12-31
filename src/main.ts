@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import "./styles/main.css";
 
+import { PartLevel, uniformParts } from "./data/vehicles/parts";
 import { CameraMode } from "./data/vehicles/types";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
@@ -48,6 +49,8 @@ const RENDER_CONFIG = {
 
 /** Tempo do carro novo só em linhas de luz, na troca de carro (ms) */
 const VEHICLE_NIGHT_TIME = 700;
+/** Valores de ?pecas=, na ordem dos níveis */
+const PART_TRIALS = ["fabrica", "rua", "esporte", "pista"];
 
 /** O que cada qualidade muda além dos passes de imagem: resolução máxima e lado dos mapas de sombra (px) */
 const QUALITY: Record<PostQuality, { pixelRatio: number; shadowMapSize: number }> = {
@@ -213,6 +216,8 @@ class Game {
 				return entrance;
 			},
 		};
+		// ?pecas=rua, esporte ou pista: todas as peças nesse nível, para teste
+		const parts = uniformParts(Math.max(0, PART_TRIALS.indexOf(this.url.get("pecas") ?? "")) as PartLevel);
 		this.player = new Player(
 			this.scene,
 			this.inputManager.frame,
@@ -221,6 +226,7 @@ class Game {
 			preparation,
 			lightCar,
 			this.settings.getState().game.vehicleId,
+			() => parts,
 		);
 		this.cameraController = new CameraController(
 			this.camera,

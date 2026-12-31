@@ -20,6 +20,7 @@ const CONFIG: VehicleTireConfig = {
 	referenceLoad: 4000,
 	loadExponent: 1,
 	axleGrip: { front: 1, rear: 1 },
+	looseGrip: 1,
 };
 const tire = new Tire(CONFIG);
 const dynamics = new WheelDynamics(tire, RADIUS);

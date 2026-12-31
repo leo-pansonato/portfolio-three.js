@@ -4,7 +4,7 @@ import { copyMaterial, MutableMaterial, SURFACES } from "../data/surfaces";
 import { VehicleDefinition } from "../data/vehicles/types";
 import { createRaycastHit, PhysicsBody, PhysicsWorld, QuatLike, RaycastHit, Vec3Like } from "../physics/PhysicsWorld";
 import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
-import { aerodynamicDragImpulse } from "./aerodynamics";
+import { aerodynamicDownforce, aerodynamicDragImpulse } from "./aerodynamics";
 import BrakeHeat from "./BrakeHeat";
 import Driveline, { DrivelineCommands } from "./Driveline";
 import { RAD_PER_SECOND_TO_RPM } from "./Engine";
@@ -235,8 +235,8 @@ export default class VehiclePhysics {
 
 	/**
 	 * Guarda os comandos para as rodas (esterço nas dianteiras, freio de cada uma) e para
-	 * o trem de força, e aplica o arrasto ao chassi
-	 * @param dt passo de física (s): o arrasto vira impulso por passo (N·s)
+	 * o trem de força, e aplica o ar ao chassi
+	 * @param dt passo de física (s): as forças do ar viram impulso por passo (N·s)
 	 */
 	applyCommands(commands: VehicleCommands, dt: number): void {
 		for (let i = 0; i < this.steering.length; i++) {
@@ -250,15 +250,30 @@ export default class VehiclePhysics {
 		driveline.gearRatio = commands.gearRatio;
 		driveline.clutchTorque = commands.clutchTorque;
 		driveline.converterCoupling = commands.converterCoupling;
-		this.applyAerodynamicDrag(dt);
+		this.applyAerodynamics(dt);
 	}
 
-	/** Arrasto aerodinâmico oposto à velocidade do chassi, como impulso no centro de massa (N·s) */
-	private applyAerodynamicDrag(dt: number): void {
-		const velocity = this.chassisBody.getLinearVelocity(this.tempVelocity);
-		this.chassisBody.applyImpulse(
-			aerodynamicDragImpulse(this.definition.aerodynamics, velocity, dt, this.tempImpulse),
-		);
+	/** Arrasto no centro de massa, oposto à velocidade, e pressão vertical entre os eixos, contra o piso do chassi (N·s) */
+	private applyAerodynamics(dt: number): void {
+		const { aerodynamics } = this.definition;
+		const chassis = this.chassisBody;
+		const velocity = chassis.getLinearVelocity(this.tempVelocity);
+		chassis.applyImpulse(aerodynamicDragImpulse(aerodynamics, velocity, dt, this.tempImpulse));
+		if (aerodynamics.downforceArea === 0) return;
+
+		const downforce = aerodynamicDownforce(aerodynamics, this.forwardSpeed());
+		const rotation = chassis.getRotation(this.tempQuaternion);
+		const front = this.connectionPoints[0].x;
+		const rear = this.connectionPoints[2].x;
+		const point = this.tempHardPoint
+			.set(rear + (front - rear) * aerodynamics.downforceFront, 0, 0)
+			.applyQuaternion(rotation)
+			.add(chassis.getPosition(this.tempPosition));
+		this.tempImpulse
+			.copy(VehiclePhysics.LOCAL_DOWN)
+			.applyQuaternion(rotation)
+			.multiplyScalar(downforce * dt);
+		chassis.applyImpulseAtPoint(this.tempImpulse, point);
 	}
 
 	/**
@@ -403,7 +418,7 @@ export default class VehiclePhysics {
 			.add(chassis.getPosition(this.tempPosition));
 		const up = this.tempDirection.set(0, 1, 0).applyQuaternion(rotation);
 		const wheelInertia = this.definition.physics.wheelInertia;
-		const axleGrip = this.definition.tire.axleGrip;
+		const { axleGrip, looseGrip } = this.definition.tire;
 		const input = this.stepInput;
 
 		const position = chassis.getPosition(this.tempPosition);
@@ -426,7 +441,9 @@ export default class VehiclePhysics {
 			input.driveTorque = 0;
 			input.brakeTorque = this.brakeTorques[i] + this.surfaceDragTorque(i);
 			input.inertia = wheelInertia;
-			input.grip = this.wheelSurface[i].grip * (i < 2 ? axleGrip.front : axleGrip.rear);
+			const surface = this.wheelSurface[i];
+			input.grip =
+				surface.grip * (1 - surface.looseness * (1 - looseGrip)) * (i < 2 ? axleGrip.front : axleGrip.rear);
 			input.normalLoad = load;
 			input.longitudinalContactMass = 0;
 			input.lateralContactMass = 0;
