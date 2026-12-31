@@ -28,6 +28,8 @@ function input(values: Partial<WheelStepInput>): WheelStepInput {
 	return {
 		longitudinalSpeed: 0,
 		lateralSpeed: 0,
+		longitudinalDrift: 0,
+		lateralDrift: 0,
 		normalLoad: LOAD,
 		grip: 1,
 		driveTorque: 0,
@@ -147,11 +149,11 @@ describe("WheelDynamics — roda e pneu", () => {
 });
 
 describe("WheelDynamics — estabilidade no quarto de carro", () => {
-	it("deslizando de lado parado: a força lateral leva vy a zero sem trocar de sinal", () => {
+	it("deslizando de lado parado: a força lateral leva vy a zero, com retorno elástico de menos de 2 cm/s", () => {
 		const wheel = createWheelState();
 		const history = quarterCar(wheel, { lateralSpeed: 0.5 }, 1);
 		for (const h of history) {
-			expect(h.vy).toBeGreaterThanOrEqual(-1e-9);
+			expect(h.vy).toBeGreaterThan(-0.02);
 			expect(Math.abs(h.fy)).toBeLessThanOrEqual(CONFIG.lateral.peakFriction * LOAD + 1e-9);
 		}
 		expect(Math.abs(history[history.length - 1].vy)).toBeLessThan(1e-3);
@@ -220,13 +222,13 @@ describe("WheelDynamics — estabilidade no quarto de carro", () => {
 		}
 	});
 
-	it("frenagem até parar: para sem inverter o sentido e sem tremer parado", () => {
+	it("frenagem até parar: para com retorno elástico de menos de 2 cm/s e sem tremer parado", () => {
 		const wheel = createWheelState();
 		wheel.angularVelocity = 20 / RADIUS;
 		const brake = 0.8 * CONFIG.longitudinal.peakFriction * LOAD * RADIUS;
 		const history = quarterCar(wheel, { longitudinalSpeed: 20, brakeTorque: brake }, 5);
 		for (const h of history) {
-			expect(h.v).toBeGreaterThanOrEqual(-1e-6);
+			expect(h.v).toBeGreaterThan(-0.02);
 			expect(h.omega).toBeGreaterThanOrEqual(0);
 		}
 		const tail = history.slice(-60);

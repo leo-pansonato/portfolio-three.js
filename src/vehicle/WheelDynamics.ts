@@ -14,10 +14,22 @@ export interface WheelState {
 	longitudinalForce: number;
 	/** Força lateral do pneu no chassi durante o passo (N, eixos da roda) */
 	lateralForce: number;
+	/** Deformação do pneu quase parado, em velocidade de escorregamento equivalente (m/s): segura o carro na rampa */
+	longitudinalHold: number;
+	lateralHold: number;
 }
 
 export function createWheelState(): WheelState {
-	return { angularVelocity: 0, rotation: 0, slipRatio: 0, slipAngle: 0, longitudinalForce: 0, lateralForce: 0 };
+	return {
+		angularVelocity: 0,
+		rotation: 0,
+		slipRatio: 0,
+		slipAngle: 0,
+		longitudinalForce: 0,
+		lateralForce: 0,
+		longitudinalHold: 0,
+		lateralHold: 0,
+	};
 }
 
 /** Entrada de um passo para uma roda */
@@ -26,6 +38,9 @@ export interface WheelStepInput {
 	longitudinalSpeed: number;
 	/** Velocidade do ponto de contato ao longo da direita da roda (m/s) */
 	lateralSpeed: number;
+	/** O que o contato andou no último passo além dessas velocidades, nos mesmos eixos (m/s) */
+	longitudinalDrift: number;
+	lateralDrift: number;
 	/** Carga normal (N; 0 sem contato) */
 	normalLoad: number;
 	/** Multiplicador da aderência e da rigidez do pneu (adimensional; eixo × piso) */
@@ -67,6 +82,9 @@ export interface WheelStep {
 	initialSlipRatio: number;
 	/** Ângulo de deriva no início do passo (rad) */
 	initialSlipAngle: number;
+	/** Deformação do pneu quase parado (m/s, `WheelState`) */
+	longitudinalHold: number;
+	lateralHold: number;
 	/** Força lateral antes da elipse de atrito (N) */
 	unscaledLateralForce: number;
 	/** Deriva no fim do passo, com a força lateral (rad) */
@@ -97,6 +115,8 @@ export function createWheelStep(): WheelStep {
 		brakeTorque: 0,
 		initialSlipRatio: 0,
 		initialSlipAngle: 0,
+		longitudinalHold: 0,
+		lateralHold: 0,
 		unscaledLateralForce: 0,
 		lateralAngle: 0,
 		driveTorque: 0,
@@ -113,6 +133,16 @@ const MAX_ITERATIONS = 40;
 const RELATIVE_TOLERANCE = 1e-7;
 /** Passo do escorregamento na derivada numérica da força longitudinal (adimensional) */
 const SLIP_DERIVATIVE_STEP = 1e-4;
+/** Tempo em que o pneu parado devolve a deformação (s) */
+const HOLD_TIME = 0.2;
+/** Velocidades da roda e do contato (m/s) até a qual a deformação vale por inteiro e a partir da qual some */
+const HOLD_SPEED = [0.15, 0.25] as const;
+
+/** Deformação do pneu depois de escorregar a `speed` (m/s) por `dt`, até `limit` (m/s, o pico de aderência) */
+function hold(previous: number, speed: number, share: number, limit: number, dt: number): number {
+	if (share <= 0) return 0;
+	return share * Math.max(-limit, Math.min(limit, previous + (speed * dt) / HOLD_TIME));
+}
 
 /**
  * Dinâmica de uma roda com o pneu (ADR-0003, etapa 3): integra a velocidade angular e devolve as forças no chassi.
@@ -121,6 +151,8 @@ const SLIP_DERIVATIVE_STEP = 1e-4;
  * resolvida por falsa posição (Illinois) entre ±μ·Fz: sem oscilação nem subpassos, mesmo parado. Primeiro a lateral
  * (com o escorregamento longitudinal do início do passo), depois a longitudinal. O freio é atrito de Coulomb: trava a
  * roda se o torque que a segura couber nele, senão se opõe ao giro. Força final limitada à elipse de atrito.
+ * Só com escorregamento, um carro parado na rampa desceria devagar: quase parado, o pneu também guarda a deformação que
+ * já sofreu, como uma mola presa ao chão, e a soma ao escorregamento.
  * `prepare` faz a parte que não depende do torque de tração, `solve` pode ser chamado várias vezes (trem de força)
  * e `commit` grava a última solução. Sem alocação por passo.
  */
@@ -166,12 +198,20 @@ export default class WheelDynamics {
 		step.brakeTorque = input.brakeTorque;
 		step.initialSlipRatio = ratio;
 		step.initialSlipAngle = angle;
+		const slide = omega * this.radius - vx - input.longitudinalDrift;
+		const sideSlide = vy + input.lateralDrift;
+		const fastest = Math.max(Math.abs(vx), Math.abs(vy), Math.abs(omega * this.radius));
+		const share = load > 0 ? Math.min(1, (HOLD_SPEED[1] - fastest) / (HOLD_SPEED[1] - HOLD_SPEED[0])) : 0;
+		step.longitudinalHold = hold(wheel.longitudinalHold, slide, share, this.tire.peakSlipRatio * lowSpeed, dt);
+		step.lateralHold = hold(wheel.lateralHold, sideSlide, share, Math.tan(this.tire.peakSlipAngle) * lowSpeed, dt);
 		step.unscaledLateralForce = 0;
 		step.lateralAngle = angle;
 		if (load > 0) {
-			const fy = this.solveLateral(ratio, vy, denominator, (dt * inverseLateralMass) / denominator, load);
+			const held = vy + step.lateralHold;
+			const heldRatio = ratio + step.longitudinalHold / denominator;
+			const fy = this.solveLateral(heldRatio, held, denominator, (dt * inverseLateralMass) / denominator, load);
 			step.unscaledLateralForce = fy;
-			step.lateralAngle = Math.atan((vy + fy * dt * inverseLateralMass) / denominator);
+			step.lateralAngle = Math.atan((held + fy * dt * inverseLateralMass) / denominator);
 		}
 	}
 
@@ -189,6 +229,7 @@ export default class WheelDynamics {
 		const inverseMass = step.inverseMass;
 		const omega = step.initialAngularVelocity;
 		const lateralAngle = step.lateralAngle;
+		const heldRatio = step.longitudinalHold / denominator;
 		let fy = step.unscaledLateralForce;
 
 		const spinCompliance = (dt * ((r * r) / inertia + inverseMass)) / denominator;
@@ -198,7 +239,7 @@ export default class WheelDynamics {
 		let wheelTorque = driveTorque;
 		if (step.brakeTorque > 0) {
 			const lockedForce = this.solveLongitudinal(
-				-vx / denominator,
+				heldRatio - vx / denominator,
 				(dt * inverseMass) / denominator,
 				lateralAngle,
 				load,
@@ -212,7 +253,7 @@ export default class WheelDynamics {
 			}
 		}
 		if (!locked) {
-			freeRatio = ((omega + (dt * wheelTorque) / inertia) * r - vx) / denominator;
+			freeRatio = heldRatio + ((omega + (dt * wheelTorque) / inertia) * r - vx) / denominator;
 			fx = this.solveLongitudinal(freeRatio, spinCompliance, lateralAngle, load);
 		}
 
@@ -263,6 +304,8 @@ export default class WheelDynamics {
 		wheel.rotation += step.angularVelocity * step.dt;
 		wheel.longitudinalForce = step.longitudinalForce;
 		wheel.lateralForce = step.lateralForce;
+		wheel.longitudinalHold = step.longitudinalHold;
+		wheel.lateralHold = step.lateralHold;
 	}
 
 	/**
