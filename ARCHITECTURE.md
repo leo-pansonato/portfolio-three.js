@@ -26,7 +26,7 @@ flowchart TD
         IM["input/InputManager<br/>(InputFrame, LookInput, ações)"]
         LM["LightingManager<br/>(CSM)"]
         UI["UIManager<br/>(DOM)"]
-        PerfM["PerformanceManager<br/>(Stats)"]
+        PerfM["PerformanceManager<br/>(medidor)"]
         VM["VehicleManager<br/>(carregamento)"]
         DM(["devMode<br/>(singleton pub/sub)"])
     end
@@ -188,7 +188,7 @@ Modelo físico do veículo: todo próprio sobre o corpo rígido (ADR-0003): trem
 - **Menu de pausa** **[Implementado]** (`src/ui/menu/`, React em `#menu`, só existe aberto): abas Jogo, Carro, Gráficos, Áudio e Controles leem e escrevem no `SettingsStore`; ações do jogo (continuar, reposicionar, trocar de carro) chegam por `MenuActions`. Teclado e controle viram os mesmos `MenuCommand` (`InputManager.onMenuCommand`, `GamepadMenuReader`), e o foco anda pela posição na tela (`focusNavigation`). Um item novo só precisa do atributo `data-nav`.
 - **Teclas** (`settings/keys.ts`): cada comando guarda no máximo uma tecla escolhida; dar uma tecla já usada faz a troca entre os dois.
 - **Qualidade de imagem:** muda sem recarregar; os passes novos só entram depois de compilados (`Game.changeQuality`). Baixa também limita a resolução a 1× e usa mapas de sombra de 1024 px.
-- `PerformanceManager`: painel `Stats` (FPS).
+- `PerformanceManager`: medidor do modo dev, fora da lista de componentes; o loop marca o fim de cada etapa (física, cena, som, painel, desenho). `diagnostics/FrameProfiler` guarda os últimos 3.600 quadros e `diagnostics/GpuTimer` lê a GPU sem esperar por ela. Desligado, não mede. Exporta JSON; linha de base em `docs/medicoes/`.
 
 ### 3.6.1 Áudio — `src/audio/` [Implementado]
 
