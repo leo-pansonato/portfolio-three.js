@@ -1,9 +1,10 @@
 import * as THREE from "three";
+import { SurfaceSample } from "../world/SurfaceProbe";
 
 /** Trechos guardados; os mais antigos somem aos poucos */
 const MAX_SEGMENTS = 1536;
-/** Comprimento de cada trecho (m) */
-const SEGMENT_LENGTH = 0.3;
+/** Comprimento de cada trecho no asfalto e em piso solto, onde o rastro é contínuo (m) */
+const SEGMENT_LENGTH = [0.3, 0.6];
 /** Pegada do pneu (m): largura da banda e comprimento do contato */
 const TREAD_WIDTH = 0.25;
 const PATCH_LENGTH = 0.16;
@@ -12,29 +13,41 @@ const HEIGHT = 0.006;
 /** Salto maior que isto num quadro é reposicionamento, não rastro (m) */
 const MAX_STEP = 6;
 
+/** Fim do rastro de uma roda: ponto no piso, metade da largura e o que ela deixa */
+interface MarkPoint {
+	x: number;
+	y: number;
+	z: number;
+	edgeX: number;
+	edgeY: number;
+	edgeZ: number;
+	strength: number;
+	looseness: number;
+}
+
 interface Trail {
 	active: boolean;
 	segment: number;
-	x: number;
-	z: number;
-	/** Início do trecho atual: ponto, bordas e intensidade */
-	startX: number;
-	startZ: number;
-	edgeX: number;
-	edgeZ: number;
-	strength: number;
+	/** Onde o trecho atual começa e onde a roda está */
+	readonly start: MarkPoint;
+	readonly end: MarkPoint;
+}
+
+function createMarkPoint(): MarkPoint {
+	return { x: 0, y: 0, z: 0, edgeX: 0, edgeY: 0, edgeZ: 0, strength: 0, looseness: 0 };
 }
 
 /**
- * Marcas de borracha no piso plano (y = 0): uma fita de quads por roda num único buffer circular.
+ * Marcas dos pneus, coladas ao relevo: borracha no asfalto e sulco em piso solto. Uma fita de quads por roda num único
+ * buffer circular.
  * O material multiplica a cor do piso já iluminado, então sombra, brilho e névoa dele continuam valendo.
  */
 export default class TireMarks {
 	readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
 	private readonly positions = new THREE.BufferAttribute(new Float32Array(MAX_SEGMENTS * 4 * 3), 3);
-	/** x: posição na largura (−1 a 1), y: intensidade (0–1) */
-	private readonly marks = new THREE.BufferAttribute(new Float32Array(MAX_SEGMENTS * 4 * 2), 2);
+	/** x: posição na largura (−1 a 1), y: intensidade (0–1), z: piso solto (0–1) */
+	private readonly marks = new THREE.BufferAttribute(new Float32Array(MAX_SEGMENTS * 4 * 3), 3);
 	private readonly order = new THREE.BufferAttribute(new Float32Array(MAX_SEGMENTS * 4), 1);
 	private readonly trails: Trail[];
 	private head = 0;
@@ -43,13 +56,9 @@ export default class TireMarks {
 		this.trails = Array.from({ length: wheelCount }, () => ({
 			active: false,
 			segment: 0,
-			x: 0,
-			z: 0,
-			startX: 0,
-			startZ: 0,
-			edgeX: 0,
-			edgeZ: 0,
-			strength: 0,
+			start: createMarkPoint(),
+			// sem posição conhecida até a primeira atualização
+			end: { ...createMarkPoint(), x: NaN },
 		}));
 
 		const index = new Uint16Array(MAX_SEGMENTS * 6);
@@ -70,10 +79,10 @@ export default class TireMarks {
 			name: "TireMarks",
 			uniforms: { head: { value: 0 } },
 			vertexShader: /* glsl */ `
-				attribute vec2 mark;
+				attribute vec3 mark;
 				attribute float order;
 				uniform float head;
-				varying vec2 vMark;
+				varying vec3 vMark;
 				void main() {
 					vMark = mark;
 					vMark.y *= 1.0 - smoothstep(${(MAX_SEGMENTS * 0.75).toFixed(1)}, ${MAX_SEGMENTS.toFixed(1)}, head - order);
@@ -81,7 +90,7 @@ export default class TireMarks {
 				}
 			`,
 			fragmentShader: /* glsl */ `
-				varying vec2 vMark;
+				varying vec3 vMark;
 				void main() {
 					// ombros do pneu marcam mais que o centro; três sulcos longitudinais
 					float across = abs(vMark.x);
@@ -91,7 +100,9 @@ export default class TireMarks {
 					float groove = abs(fract(vMark.x * 2.0 + 0.5) - 0.5);
 					groove = mix(1.0, smoothstep(0.05, 0.12, groove), 0.45 * (1.0 - smoothstep(0.1, 0.4, pixel)));
 					float rubber = vMark.y * body * shoulder * groove;
-					gl_FragColor = vec4(mix(vec3(1.0), vec3(0.3, 0.29, 0.29), rubber), 1.0);
+					// o sulco escurece pouco: é o mesmo piso, revolvido e na sombra das bordas
+					vec3 tint = mix(vec3(0.3, 0.29, 0.29), vec3(0.66, 0.62, 0.58), vMark.z);
+					gl_FragColor = vec4(mix(vec3(1.0), tint, rubber), 1.0);
 				}
 			`,
 			blending: THREE.CustomBlending,
@@ -99,6 +110,10 @@ export default class TireMarks {
 			blendDst: THREE.SrcColorFactor,
 			transparent: true,
 			depthWrite: false,
+			// o desenho do relevo fica a milímetros do piso consultado
+			polygonOffset: true,
+			polygonOffsetFactor: -2,
+			polygonOffsetUnits: -4,
 			toneMapped: false,
 		});
 		this.mesh = new THREE.Mesh(geometry, material);
@@ -110,72 +125,84 @@ export default class TireMarks {
 
 	/**
 	 * Continua (ou interrompe, com intensidade 0) o rastro de uma roda até o ponto de contato (x, z).
+	 * @param ground piso nesse ponto
 	 * @param forwardX direção da roda no piso, unitária
-	 * @param strength borracha depositada (0–1)
+	 * @param strength borracha ou sulco deixado (0–1)
 	 */
-	update(wheel: number, x: number, z: number, forwardX: number, forwardZ: number, strength: number): void {
+	update(
+		wheel: number,
+		x: number,
+		z: number,
+		ground: Readonly<SurfaceSample>,
+		forwardX: number,
+		forwardZ: number,
+		strength: number,
+	): void {
 		const trail = this.trails[wheel];
-		const dx = x - trail.x;
-		const dz = z - trail.z;
+		const { start, end } = trail;
+		const dx = x - end.x;
+		const dz = z - end.z;
 		const step = Math.hypot(dx, dz);
-		const wasActive = trail.active;
-		if (strength <= 0 || step > MAX_STEP) {
+		if (strength <= 0 || !(step <= MAX_STEP)) {
 			trail.active = false;
-			trail.x = x;
-			trail.z = z;
+			end.x = x;
+			end.y = ground.height;
+			end.z = z;
 			return;
 		}
 		if (step < 0.01) return;
 
-		// borda perpendicular ao movimento, com a largura da pegada vista nessa direção
+		// borda perpendicular ao movimento, com a largura da pegada vista nessa direção e deitada no piso
 		const dirX = dx / step;
 		const dirZ = dz / step;
 		const along = Math.abs(dirX * forwardX + dirZ * forwardZ);
 		const across = Math.abs(dirX * forwardZ - dirZ * forwardX);
 		const half = 0.5 * (TREAD_WIDTH * along + PATCH_LENGTH * across);
-		const edgeX = -dirZ * half;
-		const edgeZ = dirX * half;
-
-		if (!wasActive) {
+		end.edgeX = -dirZ * half;
+		end.edgeZ = dirX * half;
+		end.edgeY = -(ground.normal.x * end.edgeX + ground.normal.z * end.edgeZ) / ground.normal.y;
+		end.looseness = ground.looseness;
+		if (!trail.active) {
 			trail.active = true;
-			this.beginSegment(trail, trail.x, trail.z, edgeX, edgeZ, 0);
+			end.strength = 0;
+			this.beginSegment(trail);
 		}
-		this.writeSegment(trail, x, z, edgeX, edgeZ, strength);
-		trail.x = x;
-		trail.z = z;
-		if (Math.hypot(x - trail.startX, z - trail.startZ) >= SEGMENT_LENGTH) {
-			this.beginSegment(trail, x, z, edgeX, edgeZ, strength);
-		}
+		end.x = x;
+		end.y = ground.height;
+		end.z = z;
+		end.strength = strength;
+		this.writeSegment(trail);
+		const length = SEGMENT_LENGTH[ground.looseness > 0.5 ? 1 : 0];
+		if (Math.hypot(x - start.x, z - start.z) >= length) this.beginSegment(trail);
 	}
 
-	private beginSegment(trail: Trail, x: number, z: number, edgeX: number, edgeZ: number, strength: number): void {
+	/** Começa um trecho onde a roda está */
+	private beginSegment(trail: Trail): void {
 		trail.segment = this.head++;
-		trail.startX = x;
-		trail.startZ = z;
-		trail.edgeX = edgeX;
-		trail.edgeZ = edgeZ;
-		trail.strength = strength;
-		this.writeSegment(trail, x, z, edgeX, edgeZ, strength);
+		Object.assign(trail.start, trail.end);
+		this.writeSegment(trail);
 		this.mesh.material.uniforms.head.value = this.head;
 		this.mesh.geometry.setDrawRange(0, Math.min(this.head, MAX_SEGMENTS) * 6);
 	}
 
-	private writeSegment(trail: Trail, x: number, z: number, edgeX: number, edgeZ: number, strength: number): void {
-		const vertex = (trail.segment % MAX_SEGMENTS) * 4;
-		this.positions.setXYZ(vertex, trail.startX - trail.edgeX, HEIGHT, trail.startZ - trail.edgeZ);
-		this.positions.setXYZ(vertex + 1, trail.startX + trail.edgeX, HEIGHT, trail.startZ + trail.edgeZ);
-		this.positions.setXYZ(vertex + 2, x - edgeX, HEIGHT, z - edgeZ);
-		this.positions.setXYZ(vertex + 3, x + edgeX, HEIGHT, z + edgeZ);
-		this.marks.setXY(vertex, -1, trail.strength);
-		this.marks.setXY(vertex + 1, 1, trail.strength);
-		this.marks.setXY(vertex + 2, -1, strength);
-		this.marks.setXY(vertex + 3, 1, strength);
-		for (let i = 0; i < 4; i++) this.order.setX(vertex + i, trail.segment);
+	private writeSegment({ segment, start, end }: Trail): void {
+		const vertex = (segment % MAX_SEGMENTS) * 4;
+		this.writeEdge(vertex, start);
+		this.writeEdge(vertex + 2, end);
+		for (let i = 0; i < 4; i++) this.order.setX(vertex + i, segment);
 
 		this.positions.addUpdateRange(vertex * 3, 12);
-		this.marks.addUpdateRange(vertex * 2, 8);
+		this.marks.addUpdateRange(vertex * 3, 12);
 		this.order.addUpdateRange(vertex, 4);
 		this.positions.needsUpdate = this.marks.needsUpdate = this.order.needsUpdate = true;
+	}
+
+	/** As duas bordas do rastro num ponto */
+	private writeEdge(vertex: number, { x, y, z, edgeX, edgeY, edgeZ, strength, looseness }: MarkPoint): void {
+		this.positions.setXYZ(vertex, x - edgeX, y - edgeY + HEIGHT, z - edgeZ);
+		this.positions.setXYZ(vertex + 1, x + edgeX, y + edgeY + HEIGHT, z + edgeZ);
+		this.marks.setXYZ(vertex, -1, strength, looseness);
+		this.marks.setXYZ(vertex + 1, 1, strength, looseness);
 	}
 
 	dispose(): void {

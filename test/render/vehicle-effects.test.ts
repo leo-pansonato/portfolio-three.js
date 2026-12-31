@@ -5,8 +5,10 @@ import { cloneVehicleMaterial, unifyShaderVariant } from "../../src/render/shade
 import TireMarks from "../../src/render/TireMarks";
 import TireSmoke from "../../src/render/TireSmoke";
 import VehicleDetails, { needleAngle } from "../../src/render/VehicleDetails";
+import { createSurfaceSample, SurfaceSample } from "../../src/world/SurfaceProbe";
 import { createVehicleTelemetry } from "../../src/vehicle/VehicleTelemetry";
 
+const FLAT = createSurfaceSample();
 const GAUGES = getVehicleDefinition("bmw_f82")!.body.gauges;
 
 describe("VehicleDetails", () => {
@@ -72,9 +74,9 @@ describe("TireMarks", () => {
 	it("traça trechos contínuos, com a largura da banda, e para sem deslize", () => {
 		const marks = new TireMarks(1);
 		const { geometry } = marks.mesh;
-		marks.update(0, 0, 0, 1, 0, 0);
+		marks.update(0, 0, 0, FLAT, 1, 0, 0);
 		expect(geometry.drawRange.count).toBe(0);
-		for (let x = 0.2; x <= 1.001; x += 0.2) marks.update(0, x, 0, 1, 0, 1);
+		for (let x = 0.2; x <= 1.001; x += 0.2) marks.update(0, x, 0, FLAT, 1, 0, 1);
 		const segments = geometry.drawRange.count / 6;
 		expect(segments).toBe(3);
 
@@ -83,17 +85,37 @@ describe("TireMarks", () => {
 		// fim do primeiro trecho = começo do segundo
 		expect(position.getX(2)).toBeCloseTo(position.getX(4));
 
-		marks.update(0, 1.2, 0, 1, 0, 0);
-		marks.update(0, 1.4, 0, 1, 0, 0);
+		marks.update(0, 1.2, 0, FLAT, 1, 0, 0);
+		marks.update(0, 1.4, 0, FLAT, 1, 0, 0);
 		expect(geometry.drawRange.count / 6).toBe(segments);
+	});
+
+	it("numa rampa atravessada, as duas bordas ficam coladas ao piso", () => {
+		const marks = new TireMarks(1);
+		const [riseX, riseZ] = [0.12, -0.06];
+		const scale = 1 / Math.hypot(1, riseX, riseZ);
+		const height = (x: number, z: number) => 5 + riseX * x + riseZ * z;
+		const ground = (x: number, z: number): SurfaceSample => ({
+			...FLAT,
+			height: height(x, z),
+			normal: { x: -riseX * scale, y: scale, z: -riseZ * scale },
+		});
+		for (let x = 0; x <= 1.001; x += 0.2) marks.update(0, x, 0.5 * x, ground(x, 0.5 * x), 1, 0, 1);
+		const position = marks.mesh.geometry.getAttribute("position");
+		const vertices = (marks.mesh.geometry.drawRange.count / 6) * 4;
+		expect(vertices).toBeGreaterThan(8);
+		for (let i = 0; i < vertices; i++) {
+			const above = position.getY(i) - height(position.getX(i), position.getZ(i));
+			expect(above).toBeCloseTo(0.006, 4);
+		}
 	});
 
 	it("reposicionar o carro não risca o piso", () => {
 		const marks = new TireMarks(1);
-		marks.update(0, 0, 0, 1, 0, 1);
-		marks.update(0, 0.2, 0, 1, 0, 1);
+		marks.update(0, 0, 0, FLAT, 1, 0, 1);
+		marks.update(0, 0.2, 0, FLAT, 1, 0, 1);
 		const before = marks.mesh.geometry.drawRange.count;
-		marks.update(0, 80, 40, 1, 0, 1);
+		marks.update(0, 80, 40, FLAT, 1, 0, 1);
 		expect(marks.mesh.geometry.drawRange.count).toBe(before);
 	});
 });
@@ -103,7 +125,7 @@ describe("TireSmoke", () => {
 		const smoke = new TireSmoke();
 		smoke.update(0.1);
 		expect(smoke.mesh.visible).toBe(false);
-		smoke.emit(0, 0.1, 0, 0, 0, 0, 0.3);
+		smoke.emit(0, 0, FLAT, 0, 0, 0, 0.3, 0);
 		smoke.update(0.1);
 		expect(smoke.mesh.visible).toBe(true);
 		// a baforada mais longa dura 5,5 s (sorteada)

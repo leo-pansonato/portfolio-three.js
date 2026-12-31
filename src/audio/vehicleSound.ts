@@ -14,10 +14,27 @@ export interface VehicleSoundParams {
 	speed: number;
 	/** Fração das rodas no chão (0–1) */
 	rolling: number;
+	/** O quanto o piso sob essa roda de cada eixo é solto (0–1) */
+	frontLooseness: number;
+	rearLooseness: number;
+	/** Média das rodas no chão: aspereza e quanto o piso é solto (0–1) */
+	roughness: number;
+	looseness: number;
 }
 
 export function createVehicleSoundParams(): VehicleSoundParams {
-	return { frontSlide: 0, rearSlide: 0, frontLoad: 0, rearLoad: 0, speed: 0, rolling: 0 };
+	return {
+		frontSlide: 0,
+		rearSlide: 0,
+		frontLoad: 0,
+		rearLoad: 0,
+		speed: 0,
+		rolling: 0,
+		frontLooseness: 0,
+		rearLooseness: 0,
+		roughness: 0,
+		looseness: 0,
+	};
 }
 
 /** Pneus, piso e vento do quadro a partir da telemetria do último passo (o motor é do SampledEngine) */
@@ -29,21 +46,29 @@ export function computeVehicleSound(
 	const { wheels } = telemetry;
 	const { mass, wheelRadius } = definition.physics;
 	const staticLoad = (mass * STANDARD_GRAVITY) / Math.max(wheels.length, 1);
-	out.frontSlide = out.rearSlide = out.frontLoad = out.rearLoad = 0;
+	out.frontSlide = out.rearSlide = out.frontLoad = out.rearLoad = out.frontLooseness = out.rearLooseness = 0;
+	out.roughness = out.looseness = 0;
 	let contacts = 0;
 	for (let i = 0; i < wheels.length; i++) {
 		if (!wheels[i].inContact) continue;
 		contacts++;
+		const { surfaceLooseness, surfaceRoughness } = wheels[i];
+		out.roughness += surfaceRoughness;
+		out.looseness += surfaceLooseness;
 		const slide = tireSlideSpeed(telemetry, i, wheelRadius);
 		const load = wheels[i].suspensionForce / staticLoad;
 		if (i < 2 && slide > out.frontSlide) {
 			out.frontSlide = slide;
 			out.frontLoad = load;
+			out.frontLooseness = surfaceLooseness;
 		} else if (i >= 2 && slide > out.rearSlide) {
 			out.rearSlide = slide;
 			out.rearLoad = load;
+			out.rearLooseness = surfaceLooseness;
 		}
 	}
+	out.roughness /= Math.max(contacts, 1);
+	out.looseness /= Math.max(contacts, 1);
 	out.speed = telemetry.speed;
 	out.rolling = wheels.length > 0 ? contacts / wheels.length : 0;
 	return out;

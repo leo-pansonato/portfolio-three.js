@@ -19,7 +19,7 @@ Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estr
 
 | Abordagem | A favor | Contra | Veredito |
 | --- | --- | --- | --- |
-| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Faltam efeitos em relevo | **Manter** |
+| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Nenhuma que bloqueie; falta a sessão com pessoas (T03.8) | **Manter** |
 | Controlador de veículo do Rapier | Pronto, pouco código | O projeto já saiu dele (ADR-0003); perde pneu, diferencial e eletrônica | Não |
 | Carro com quatro corpos e juntas | Massa das rodas e contatos completos | Mais caro, mais instável, difícil de calibrar | Não |
 
@@ -30,14 +30,14 @@ Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estr
 Contrato único entre o mundo e o carro. A etapa [05](05-estrada-terreno-e-colisoes.md) entrega a versão da estrada; a [02](02-fundamentos-da-simulacao.md#tarefas) entrega a versão plana.
 
 ```ts
-/** src/world/SurfaceProbe.ts — posições locais da bolha (m). `surface` entra quando houver quem o use (T03.6) */
+/** src/world/SurfaceProbe.ts — posições locais da bolha (m). Cada material é um conjunto de números, que se misturam entre dois pisos */
 interface SurfaceSample {
 	height: number;          // altura do piso (m)
 	normal: Vec3Like;        // unitária
-	surface: SurfaceId;      // material dominante, para som e efeitos
 	grip: number;            // multiplica a carga efetiva do pneu (1 = asfalto seco)
 	rollingCoefficient: number; // resistência adicional ao rolamento (adimensional)
 	roughness: number;       // aspereza, para tremor e som (0–1)
+	looseness: number;       // quanto é solto: sulco e poeira no lugar de borracha e fumaça (0–1)
 }
 interface SurfaceProbe {
 	/** Piso mais alto que não passe de `maxY`; false se não houver. Escreve em `out`, sem alocar */
@@ -111,7 +111,7 @@ Volta fechada de cerca de 1,6 km, desenhada à mão com dados no mesmo formato d
 - Desenho e piso das rodas diferem menos de 1 cm (teste).
 - Passo da física do M4, na reta: mediana de 0,031 ms, igual ao piso plano (0,031 ms).
 - Voltar à pista (T03.7, R): o carro volta parado ao último ponto da via em que andava para a frente com as quatro rodas no chão (`vehicle/SafePoint`), alinhado à via no sentido em que ia e apoiado na inclinação do piso. Onde não há via, é endireitado no lugar; fora do mundo, volta à largada.
-- Pendente: marcas e fumaça (T03.6) ainda supõem piso plano.
+- **Efeitos por piso (T03.6), 2026-12-30:** marcas e fumaça seguem altura e inclinação do piso. Em piso solto (`looseness`) toda roda deixa sulco e as de trás levantam poeira; o trabalho do pneu não aquece a borracha, então não há fumaça; o pneu não canta e o rolamento ganha o som dos grãos. No asfalto o som é idêntico ao anterior, amostra por amostra.
 
 
 | Parte | Testa |

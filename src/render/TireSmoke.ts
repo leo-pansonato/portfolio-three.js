@@ -1,8 +1,12 @@
 import * as THREE from "three";
+import { SurfaceSample } from "../world/SurfaceProbe";
 
 const MAX_PUFFS = 256;
-/** Duração de uma baforada (s), entre mínimo e máximo */
+/** Duração de uma baforada (s), entre mínimo e máximo, e a fração dela que a poeira dura */
 const LIFE = [3, 5.5];
+const DUST_LIFE = 0.55;
+/** Altura do piso em que nasce (m) */
+const EMIT_HEIGHT = 0.12;
 /** Brisa (m/s) */
 const WIND = new THREE.Vector3(0.7, 0, 0.45);
 const NOISE_SIZE = 256;
@@ -11,6 +15,8 @@ const NOISE_SIZE = 256;
 const SUN_DIRECTION = new THREE.Vector3(1, 1, 1).normalize();
 const SUN_LIGHT = new THREE.Color(1.15, 0.76, 0.6);
 const SKY_LIGHT = new THREE.Color(0.42, 0.35, 0.47);
+/** Cor da poeira sob a mesma luz: a da areia do piso */
+const DUST_TINT = new THREE.Color(1, 0.74, 0.62);
 
 /** Ruído suave de várias oitavas que se repete nas bordas (0–255) */
 function createNoiseTexture(): THREE.DataTexture {
@@ -43,7 +49,7 @@ function createNoiseTexture(): THREE.DataTexture {
 }
 
 /**
- * Fumaça de pneu: baforadas em buffer circular, animadas inteiramente no vertex shader a partir do nascimento.
+ * Fumaça e poeira dos pneus: baforadas em buffer circular, animadas inteiramente no vertex shader a partir do nascimento.
  * A CPU só escreve quando uma baforada nasce; sem nenhuma viva, a malha não é desenhada.
  */
 export default class TireSmoke {
@@ -53,8 +59,10 @@ export default class TireSmoke {
 	private readonly origins = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 4), 4);
 	/** Velocidade inicial (m/s) e duração (s) */
 	private readonly motions = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 4), 4);
-	/** Semente (0–1) e calor em vapor (J) */
-	private readonly looks = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 2), 2);
+	/** Semente (0–1), calor em vapor (J) e quanto é poeira (0–1) */
+	private readonly looks = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 3), 3);
+	/** Inclinação do piso onde nasceu (m por m, em X e Z) */
+	private readonly slopes = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS * 2), 2);
 	private readonly noise = createNoiseTexture();
 	private head = 0;
 	private time = 0;
@@ -65,10 +73,12 @@ export default class TireSmoke {
 		geometry.setIndex([0, 1, 2, 2, 1, 3]);
 		const corners = new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
 		geometry.setAttribute("position", new THREE.BufferAttribute(corners, 3));
-		for (const attribute of [this.origins, this.motions, this.looks]) attribute.setUsage(THREE.DynamicDrawUsage);
+		for (const attribute of [this.origins, this.motions, this.looks, this.slopes])
+			attribute.setUsage(THREE.DynamicDrawUsage);
 		geometry.setAttribute("origin", this.origins);
 		geometry.setAttribute("motion", this.motions);
 		geometry.setAttribute("look", this.looks);
+		geometry.setAttribute("slope", this.slopes);
 		geometry.instanceCount = 0;
 
 		const material = new THREE.ShaderMaterial({
@@ -80,11 +90,13 @@ export default class TireSmoke {
 				wind: { value: WIND },
 				sunLight: { value: SUN_LIGHT },
 				skyLight: { value: SKY_LIGHT },
+				dustTint: { value: DUST_TINT },
 			},
 			vertexShader: /* glsl */ `
 				attribute vec4 origin;
 				attribute vec4 motion;
-				attribute vec2 look;
+				attribute vec3 look;
+				attribute vec2 slope;
 				uniform float time;
 				uniform vec3 sunDirection;
 				uniform vec3 wind;
@@ -92,6 +104,7 @@ export default class TireSmoke {
 				varying vec4 vPuff; // idade (0–1), semente, profundidade óptica, distância à câmera
 				varying vec2 vHeight; // altura do fragmento e raio (m)
 				varying vec3 vSun; // direção do sol no referencial do quad
+				varying float vDust;
 
 				void main() {
 					float elapsed = time - origin.w;
@@ -104,11 +117,16 @@ export default class TireSmoke {
 					// o ar freia a baforada em ~1/3 s; depois ela só sobe devagar
 					vec3 center = origin.xyz + motion.xyz * (1.0 - exp(-3.0 * elapsed)) / 3.0;
 					center += wind * (elapsed - (1.0 - exp(-elapsed)));
-					center.y += 0.18 * elapsed + 0.05 * elapsed * elapsed;
+					// quente, a fumaça sobe; a poeira só paira
+					center.y += (0.18 * elapsed + 0.05 * elapsed * elapsed) * (1.0 - 0.85 * look.z);
+					vDust = look.z;
 					// revolve enquanto sobe
 					vec2 swirl = vec2(1.9, 2.3) * elapsed + 40.0 * look.x;
 					center.xz += 0.16 * elapsed * vec2(sin(swirl.x), cos(swirl.y)) / (1.0 + 0.5 * elapsed);
-					float radius = 0.24 + (1.7 + 0.9 * look.x) * (1.0 - exp(-0.62 * elapsed));
+					// acompanha o relevo
+					center.y += dot(slope, center.xz - origin.xz);
+					// a poeira já nasce espalhada pela largura do pneu e se funde num rastro
+					float radius = 0.24 + 0.3 * look.z + (1.7 + 0.9 * look.x) * (1.0 - exp(-0.62 * elapsed));
 					// o mesmo vapor num volume maior deixa passar mais luz
 					vPuff = vec4(age, look.x, 0.00026 * look.y * pow(radius + 0.35, -1.3) * smoothstep(-0.05, 0.35, elapsed), 0.0);
 
@@ -117,7 +135,9 @@ export default class TireSmoke {
 					vec4 view = viewMatrix * vec4(center, 1.0);
 					view.xy += turn * position.xy * radius;
 					vPuff.w = -view.z;
-					vHeight = vec2((inverse(viewMatrix) * view).y, radius);
+					vec3 world = (inverse(viewMatrix) * view).xyz;
+					float ground = origin.y - ${EMIT_HEIGHT} + dot(slope, world.xz - origin.xz);
+					vHeight = vec2(world.y - ground, radius);
 					vec3 sun = mat3(viewMatrix) * sunDirection;
 					vSun = vec3(sun.xy * turn, sun.z);
 					gl_Position = projectionMatrix * view;
@@ -127,6 +147,8 @@ export default class TireSmoke {
 				uniform sampler2D noiseMap;
 				uniform vec3 sunLight;
 				uniform vec3 skyLight;
+				uniform vec3 dustTint;
+				varying float vDust;
 				varying vec2 vCorner;
 				varying vec4 vPuff;
 				varying vec2 vHeight;
@@ -161,6 +183,7 @@ export default class TireSmoke {
 					// contra o sol a fumaça fina acende
 					float through = pow(max(0.0, -vSun.z), 4.0) * (1.0 - 0.7 * density);
 					vec3 color = skyLight * mix(0.7, 1.1, shape) + sunLight * (lit * lit * 0.8 + 1.3 * through);
+					color *= mix(vec3(1.0), dustTint, vDust);
 					gl_FragColor = vec4(color, alpha);
 					#include <tonemapping_fragment>
 					#include <colorspace_fragment>
@@ -177,14 +200,31 @@ export default class TireSmoke {
 		this.mesh.renderOrder = 10;
 	}
 
-	/** Solta uma baforada na posição (m) com velocidade inicial (m/s) e o calor que ela leva em vapor (J) */
-	emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, energy: number): void {
+	/**
+	 * Solta uma baforada rente ao piso.
+	 * @param ground piso em (x, z) (m)
+	 * @param vx velocidade inicial (m/s)
+	 * @param energy calor que ela leva em vapor (J), ou o equivalente em poeira
+	 * @param dust quanto dela é poeira (0–1)
+	 */
+	emit(
+		x: number,
+		z: number,
+		ground: Readonly<SurfaceSample>,
+		vx: number,
+		vy: number,
+		vz: number,
+		energy: number,
+		dust: number,
+	): void {
 		const slot = this.head++ % MAX_PUFFS;
-		const life = LIFE[0] + Math.random() * (LIFE[1] - LIFE[0]);
-		this.origins.setXYZW(slot, x, y, z, this.time);
+		const life = (LIFE[0] + Math.random() * (LIFE[1] - LIFE[0])) * (1 + (DUST_LIFE - 1) * dust);
+		this.origins.setXYZW(slot, x, ground.height + EMIT_HEIGHT, z, this.time);
 		this.motions.setXYZW(slot, vx, vy, vz, life);
-		this.looks.setXY(slot, Math.random(), energy);
-		this.origins.needsUpdate = this.motions.needsUpdate = this.looks.needsUpdate = true;
+		this.looks.setXYZ(slot, Math.random(), energy, dust);
+		this.slopes.setXY(slot, -ground.normal.x / ground.normal.y, -ground.normal.z / ground.normal.y);
+		this.origins.needsUpdate = this.motions.needsUpdate = true;
+		this.looks.needsUpdate = this.slopes.needsUpdate = true;
 		this.mesh.geometry.instanceCount = Math.min(this.head, MAX_PUFFS);
 		this.lastDeath = Math.max(this.lastDeath, this.time + life);
 	}

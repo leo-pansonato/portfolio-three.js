@@ -53,7 +53,7 @@ export default class Player extends Entity {
 		super(scene);
 		this.input = input;
 		this.physicsManager = physicsManager;
-		this.view = new VehicleView(scene, physicsManager, undefined, preparation, lightCar);
+		this.view = new VehicleView(scene, physicsManager, surface, undefined, preparation, lightCar);
 
 		this.currentVehicleId = vehicleId;
 		this.initVehicle();

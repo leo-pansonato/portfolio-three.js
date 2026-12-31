@@ -38,7 +38,7 @@ async function createView(lightCar: LightCar, options: { broken?: boolean } = {}
 		const wheels = Array.from({ length: 4 }, () => new THREE.Group());
 		return { body: new THREE.Group(), wheels, isFallback: options.broken };
 	});
-	const view = new VehicleView(scene, physics, manager, null, lightCar);
+	const view = new VehicleView(scene, physics, NO_SURFACE, manager, null, lightCar);
 	const lights = () => scene.children.filter((child) => child.getObjectByName("luz")).length;
 	const run = (seconds: number) => {
 		for (let t = 0; t < seconds; t += 1 / 60) view.update(1 / 60);

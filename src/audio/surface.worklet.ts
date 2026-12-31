@@ -1,4 +1,5 @@
 import SurfaceSynth from "./SurfaceSynth";
+import { createVehicleSoundParams, VehicleSoundParams } from "./vehicleSound";
 
 // escopo do AudioWorklet, ausente da lib DOM do TypeScript
 declare const sampleRate: number;
@@ -7,7 +8,7 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void;
 
-const PARAMETERS = ["frontSlide", "rearSlide", "frontLoad", "rearLoad", "speed", "rolling"] as const;
+const PARAMETERS = Object.keys(createVehicleSoundParams()) as (keyof VehicleSoundParams)[];
 
 /** Roda o `SurfaceSynth` na thread de áudio; cada mensagem é a intensidade (0–1) de uma batida */
 class SurfaceProcessor extends AudioWorkletProcessor {

@@ -6,6 +6,7 @@ import { tireSlideSpeed } from "../vehicle/tireSlide";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
 import BrakeGlow from "./BrakeGlow";
 import LightCar, { LightCarModels } from "./LightCar";
+import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
 import VehicleDetails from "./VehicleDetails";
@@ -20,6 +21,11 @@ const SMOKE_RATE = 26;
 const MAX_SMOKE_RATE = 45;
 /** Distância entre baforadas em movimento (m) */
 const SMOKE_SPACING = 0.4;
+/** Poeira em piso solto, medida como o vapor de mesma densidade: por m/s rolando acima do mínimo e por m/s de deslize (W) */
+const DUST_MIN_SPEED = 3;
+const DUST_ROLL_POWER = 2000;
+const DUST_SLIDE_POWER = 3500;
+const DUST_SPACING = 0.6;
 
 /** Pose visual de uma roda, interpolada entre os dois últimos passos */
 interface WheelPose {
@@ -92,6 +98,7 @@ export default class VehicleView {
 	private details: VehicleDetails | null = null;
 	private readonly marks = new TireMarks(VehicleView.WHEEL_COUNT);
 	private readonly smoke = new TireSmoke();
+	private readonly ground = createSurfaceSample();
 	/** Fração de baforada acumulada por roda */
 	private readonly smokeDebt = new Float32Array(VehicleView.WHEEL_COUNT);
 	private definition!: VehicleDefinition;
@@ -124,6 +131,7 @@ export default class VehicleView {
 	constructor(
 		private readonly scene: THREE.Scene,
 		private readonly physicsWorld: PhysicsWorld,
+		private readonly surface: SurfaceProbe,
 		private readonly vehicleManager: VehicleManager = new VehicleManager(),
 		private readonly preparation: ModelPreparation | null = null,
 		private readonly lightCar: LightCar | null = null,
@@ -282,44 +290,54 @@ export default class VehicleView {
 		this.updateTireEffects(deltaTime);
 	}
 
-	/** Marca o piso e solta fumaça onde a borracha desliza */
+	/** Marca o piso e solta fumaça onde a borracha desliza; em piso solto, deixa sulco e levanta poeira */
 	private updateTireEffects(deltaTime: number): void {
 		const { telemetry } = this.physics;
 		const { wheelRadius } = this.definition.physics;
-		const { smoothstep } = THREE.MathUtils;
+		const { lerp, smoothstep } = THREE.MathUtils;
+		const ground = this.ground;
 		this.smoke.update(deltaTime);
 		for (let i = 0; i < this.wheelPoses.length; i++) {
 			const { worldPosition, steering } = this.wheelPoses[i];
+			const { angularVelocity, inContact, surfaceLooseness, vaporPower } = telemetry.wheels[i];
 			const slide = tireSlideSpeed(telemetry, i, wheelRadius);
 			const forward = this.tempVector3
 				.set(Math.cos(steering), 0, -Math.sin(steering))
 				.applyQuaternion(this.renderQuaternion);
 			const length = Math.hypot(forward.x, forward.z) || 1;
 			forward.multiplyScalar(1 / length);
-			const mark = 0.85 * smoothstep(slide, MARK_SLIDE[0], MARK_SLIDE[1]);
-			this.marks.update(i, worldPosition.x, worldPosition.z, forward.x, forward.z, mark);
+			const onGround =
+				this.surface.sample(worldPosition.x, worldPosition.z, worldPosition.y, ground) && inContact;
+			// a borracha só marca o asfalto deslizando; o piso solto afunda sob qualquer roda
+			const rubber = 0.85 * smoothstep(slide, MARK_SLIDE[0], MARK_SLIDE[1]);
+			const mark = onGround ? lerp(rubber, 0.6 + 0.4 * rubber, surfaceLooseness) : 0;
+			this.marks.update(i, worldPosition.x, worldPosition.z, ground, forward.x, forward.z, mark);
 
-			const { vaporPower } = telemetry.wheels[i];
-			const smoke = Math.min(1, vaporPower / DENSE_SMOKE_POWER);
+			// rolando, só as rodas de trás: a poeira das da frente ficaria dentro dela
+			const rolling = i >= 2 ? Math.max(0, telemetry.speed - DUST_MIN_SPEED) * DUST_ROLL_POWER : 0;
+			const dustPower = onGround ? surfaceLooseness * (rolling + slide * DUST_SLIDE_POWER) : 0;
+			const power = Math.min(DENSE_SMOKE_POWER, vaporPower + dustPower);
+			const dust = power > 0 ? dustPower / (vaporPower + dustPower) : 0;
+			const density = power / DENSE_SMOKE_POWER;
 			// em movimento, baforadas próximas o bastante para se fundirem num rastro
+			const spacing = lerp(SMOKE_SPACING, DUST_SPACING, dust);
 			const rate =
-				smoke > MIN_SMOKE
-					? Math.min(MAX_SMOKE_RATE, Math.max(SMOKE_RATE * Math.sqrt(smoke), telemetry.speed / SMOKE_SPACING))
+				density > MIN_SMOKE
+					? Math.min(MAX_SMOKE_RATE, Math.max(SMOKE_RATE * Math.sqrt(density), telemetry.speed / spacing))
 					: 0;
 			this.smokeDebt[i] = rate > 0 ? this.smokeDebt[i] + rate * deltaTime : 0;
 			for (; this.smokeDebt[i] >= 1; this.smokeDebt[i]--) {
 				// a banda de rodagem arremessa a fumaça para trás da roda; o carro arrasta um pouco dela
-				const throwSpeed = -0.12 * telemetry.wheels[i].angularVelocity * wheelRadius;
-				const drag = 0.25 * telemetry.forwardSpeed;
-				const along = throwSpeed + drag;
+				const along = -0.12 * angularVelocity * wheelRadius + 0.25 * telemetry.forwardSpeed;
 				this.smoke.emit(
 					worldPosition.x - 0.15 * forward.x,
-					Math.max(0.12, worldPosition.y - 0.7 * wheelRadius),
 					worldPosition.z - 0.15 * forward.z,
+					ground,
 					along * forward.x + (Math.random() - 0.5) * 1.2,
 					0.3 + Math.random() * 0.6,
 					along * forward.z + (Math.random() - 0.5) * 1.2,
-					vaporPower / rate,
+					power / rate,
+					dust,
 				);
 			}
 		}

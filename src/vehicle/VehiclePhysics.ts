@@ -520,7 +520,8 @@ export default class VehiclePhysics {
 			wheel.longitudinalForce = tire.longitudinalForce;
 			wheel.lateralForce = tire.lateralForce;
 			wheel.surfaceDragTorque = this.surfaceDragTorque(i);
-			wheel.surfaceRoughness = this.suspension.wheels[i].inContact ? this.wheelSurface[i].roughness : 0;
+			wheel.surfaceRoughness = suspension.inContact ? this.wheelSurface[i].roughness : 0;
+			wheel.surfaceLooseness = suspension.inContact ? this.wheelSurface[i].looseness : 0;
 			wheel.driveTorque = this.driven[i] ? this.wheelSteps[i].driveTorque : 0;
 			wheel.normalizedSlip = Math.hypot(
 				tire.slipRatio / this.tire.peakSlipRatio,
@@ -529,8 +530,11 @@ export default class VehiclePhysics {
 
 			const heat = this.tireHeat[i];
 			const radius = this.definition.physics.wheelRadius;
+			// em piso solto o trabalho revolve o chão em vez de queimar a borracha
 			const friction =
-				Math.hypot(tire.longitudinalForce, tire.lateralForce) * tireSlideSpeed(telemetry, i, radius);
+				(1 - wheel.surfaceLooseness) *
+				Math.hypot(tire.longitudinalForce, tire.lateralForce) *
+				tireSlideSpeed(telemetry, i, radius);
 			if (dt > 0) heat.step(friction, Math.abs(tire.angularVelocity) * radius, telemetry.speed, dt);
 			wheel.surfaceTemperature = heat.surface;
 			wheel.vaporPower = heat.vaporPower;
