@@ -64,7 +64,14 @@ describe("InputManager — InputFrame", () => {
 		press(" ");
 		press("Shift");
 		input.update();
-		expect(input.frame).toEqual({ throttle: 1, brake: 0, steer: -1, handbrake: true, boost: true });
+		expect(input.frame).toEqual({
+			throttle: 1,
+			brake: 0,
+			steer: -1,
+			steerDigital: true,
+			handbrake: true,
+			boost: true,
+		});
 
 		press("ArrowRight");
 		input.update();
@@ -72,20 +79,29 @@ describe("InputManager — InputFrame", () => {
 
 		for (const key of ["W", "a", " ", "Shift", "ArrowRight"]) release(key);
 		input.update();
-		expect(input.frame).toEqual({ throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false });
+		expect(input.frame).toEqual({
+			throttle: 0,
+			brake: 0,
+			steer: 0,
+			steerDigital: false,
+			handbrake: false,
+			boost: false,
+		});
 	});
 
-	it("gamepad: zona morta reescalada no volante, limiar nos gatilhos, botões contínuos", () => {
+	it("gamepad: zona morta reescalada e curva no volante, limiar nos gatilhos, botões contínuos", () => {
 		const pad = createPad();
 		pads = [pad];
 		const input = new InputManager();
 
-		pad.axes[0] = -0.575; // (0,575 − 0,15) / 0,85 = 0,5
+		input.steerCurve = 2;
+		pad.axes[0] = -0.55; // (0,55 − 0,1) / 0,9 = 0,5; ao quadrado, 0,25
 		pad.buttons[7].value = 0.6;
 		pad.buttons[6].value = 0.1; // abaixo do limiar
 		pad.buttons[0].pressed = true;
 		input.update();
-		expect(input.frame.steer).toBeCloseTo(-0.5, 10);
+		expect(input.frame.steer).toBeCloseTo(-0.25, 10);
+		expect(input.frame.steerDigital).toBe(false);
 		expect(input.frame.throttle).toBe(0.6);
 		expect(input.frame.brake).toBe(0);
 		expect(input.frame.handbrake).toBe(true);

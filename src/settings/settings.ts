@@ -1,6 +1,7 @@
 import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
 import { parseParts, STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
+import { DEFAULT_STEERING, SteeringSettings } from "../input/steering";
 import { TRAFFIC_LEVEL_IDS, TrafficLevel } from "../data/traffic/trafficCars";
 import { RUN_MODE_IDS, RunMode } from "../game/scoring/rules";
 import { MAX_ROAD_SEED, TRACK_IDS, TrackId } from "../data/world/tracks";
@@ -51,6 +52,8 @@ export interface GameSettings {
 		/** Horizonte nivelado nas câmeras internas */
 		readonly stableHorizon: boolean;
 	};
+	/** Resposta da direção no teclado e no controle */
+	readonly steering: Readonly<SteeringSettings>;
 	/** Ajuste fino do contraesterço automático; ligar ou não é de cada carro */
 	readonly counterSteer: Readonly<CounterSteerSettings>;
 	readonly graphics: {
@@ -71,6 +74,7 @@ export interface GameSettings {
 }
 
 export const SENSITIVITY_RANGE = [0.3, 2] as const;
+export const STEERING_RANGES = { speed: [0.5, 2], stickCurve: [1, 3], deadzone: [0, 0.3] } as const;
 export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -86,6 +90,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 		shake: 0.4,
 		stableHorizon: false,
 	},
+	steering: DEFAULT_STEERING,
 	counterSteer: DEFAULT_COUNTER_STEER,
 	graphics: { quality: "media", adaptiveResolution: true },
 	audio: { muted: false, master: 1, engine: 1, surface: 1 },
@@ -107,6 +112,7 @@ export function parseSettings(value: unknown): GameSettings {
 	const tests = section(raw.tests);
 	const testParts = section(tests.parts);
 	const camera = section(raw.camera);
+	const steering = section(raw.steering);
 	const counterSteer = section(raw.counterSteer);
 	const graphics = section(raw.graphics);
 	const audio = section(raw.audio);
@@ -141,6 +147,11 @@ export function parseSettings(value: unknown): GameSettings {
 			dynamicFov: flag(camera.dynamicFov, base.camera.dynamicFov),
 			shake: ranged(camera.shake, 0, 1, base.camera.shake),
 			stableHorizon: flag(camera.stableHorizon, base.camera.stableHorizon),
+		},
+		steering: {
+			speed: ranged(steering.speed, ...STEERING_RANGES.speed, base.steering.speed),
+			stickCurve: ranged(steering.stickCurve, ...STEERING_RANGES.stickCurve, base.steering.stickCurve),
+			deadzone: ranged(steering.deadzone, ...STEERING_RANGES.deadzone, base.steering.deadzone),
 		},
 		counterSteer: {
 			strength: ranged(counterSteer.strength, ...COUNTER_STEER_RANGES.strength, base.counterSteer.strength),

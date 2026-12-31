@@ -66,6 +66,10 @@ export class ScriptedInput implements Readonly<InputFrame> {
 		return this.analog.steer ?? (this.state.right ? 1 : 0) - (this.state.left ? 1 : 0);
 	}
 
+	get steerDigital(): boolean {
+		return this.analog.steer === undefined;
+	}
+
 	get handbrake(): boolean {
 		return this.state.handbrake;
 	}

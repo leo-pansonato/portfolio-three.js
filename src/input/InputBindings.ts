@@ -50,7 +50,7 @@ export interface InputBindings {
 		readonly steerAxis: number;
 		readonly throttleButton: number;
 		readonly brakeButton: number;
-		/** Zona morta do analógico (reescalada) e limiar dos gatilhos (0–1) */
+		/** Limiar dos gatilhos (0–1) */
 		readonly deadzone: number;
 		/** Eixos do analógico da câmera (horizontal: +1 direita; vertical: +1 baixo) */
 		readonly lookAxisX: number;

@@ -297,12 +297,9 @@ export interface SkidpadResult {
 	nonFinite: boolean;
 }
 
-/** Volante fixo do skidpad (fração do esterço máximo, à esquerda) */
-export const SKIDPAD_STEER = 0.2;
-
 /**
- * Curva em regime (skidpad): volante fixo à esquerda e velocidade subindo devagar (0,5 m/s², acelerador
- * proporcional) até o pneu saturar. Mede a maior aceleração lateral média em 1 s; para se o carro rodar
+ * Curva em regime (skidpad): velocidade levada a 15 m/s em reta (acelerador proporcional) e o comando do volante
+ * crescendo devagar até o fim do curso, à esquerda, com o pneu saturando. Mede a maior aceleração lateral média em 1 s; para se o carro rodar
  * (deriva do chassi acima de 0,35 rad).
  */
 export function skidpadScenario(sim: SimHandle, frameDt: number): SkidpadResult {
@@ -316,11 +313,10 @@ export function skidpadScenario(sim: SimHandle, frameDt: number): SkidpadResult 
 	let maxLateralAcceleration = 0;
 	let speedAtMax = 0;
 	let maxSideslip = 0;
-	sim.analog.steer = -SKIDPAD_STEER;
 	runner.run(40, (s) => {
 		const speed = Math.hypot(s.velocity.x, s.velocity.z);
-		const target = 6 + 0.5 * (runner.time - startTime);
-		sim.analog.throttle = Math.min(1, Math.max(0, 0.5 * (target - speed)));
+		sim.analog.steer = -Math.min(1, Math.max(0, (runner.time - startTime - 6) / 25));
+		sim.analog.throttle = Math.min(1, Math.max(0, 0.5 * (15 - speed)));
 		const yawRate = unwrap(heading(s.quaternion) - heading(previous.quaternion)) / frameDt;
 		const h = heading(s.quaternion);
 		const sideslip = speed > 1 ? Math.abs(unwrap(Math.atan2(-s.velocity.z, s.velocity.x) - h)) : 0;

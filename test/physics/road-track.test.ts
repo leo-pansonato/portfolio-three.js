@@ -8,6 +8,7 @@ import Ground from "../../src/render/Ground";
 import NightStage from "../../src/render/NightStage";
 import RoadPath from "../../src/world/road/RoadPath";
 import { createSurfaceSample, SurfaceProbe } from "../../src/world/SurfaceProbe";
+import { steerToward } from "../support/trackPilot";
 import { createVehicleRig, VehicleRig } from "../support/vehicleRig";
 
 function createTrack(physicsWorld: PhysicsWorld, roadSeed = 7) {
@@ -28,13 +29,15 @@ function steerAlong(path: RoadPath, origin: { x: number; z: number }, rig: Vehic
 	const [x, z] = [p.x + origin.x, p.z + origin.z];
 	const row = path.rowAt(x);
 	const at = 4 * row;
-	const ahead = 4 * (row + Math.round((8 + 0.5 * rig.physics.forwardSpeed()) / 2));
+	const speed = rig.physics.forwardSpeed();
+	const lookahead = 8 + 0.5 * speed;
+	const ahead = 4 * (row + Math.round(lookahead / 2));
 	const lane = 1.9;
 	const toX = path.axis[ahead] + lane * path.axis[ahead + 2] - x;
 	const toZ = path.axis[ahead + 1] + lane * path.axis[ahead + 3] - z;
 	const front = rig.physics.forwardDirection();
 	const error = Math.atan2(front.x * toZ - front.z * toX, front.x * toX + front.z * toZ);
-	rig.analog.steer = Math.max(-1, Math.min(1, 2.5 * error));
+	rig.analog.steer = steerToward(error, lookahead, speed);
 	return { offset: (x - path.axis[at]) * path.axis[at + 2] + (z - path.axis[at + 1]) * path.axis[at + 3], x };
 }
 

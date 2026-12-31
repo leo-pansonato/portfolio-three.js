@@ -3,12 +3,12 @@ import { InputFrame } from "../input/InputFrame";
 import { CounterSteerSettings, SELF_STEER_SPEED, slideAmount } from "./assists/counterSteer";
 import { DrivelineCommands } from "./Driveline";
 import Powertrain, { PowertrainRequest } from "./Powertrain";
+import SteeringResponse from "./SteeringResponse";
 import { peakSlip } from "./Tire";
 import { VehicleState } from "./VehicleState";
 
 /**
- * Velocidades entre as quais o volante passa a respeitar o pico de aderência dianteiro (m/s): manobrando, vale o
- * esterço todo
+ * Velocidades entre as quais o volante passa a respeitar a aderência dianteira (m/s): manobrando, vale o esterço todo
  */
 const STEER_LIMIT_SPEED = [4, 10] as const;
 const STEER_LIMIT_RANGE = STEER_LIMIT_SPEED[1] - STEER_LIMIT_SPEED[0];
@@ -38,7 +38,7 @@ export interface VehicleCommands extends DrivelineCommands {
 
 /**
  * Converte o InputFrame em comandos, a cada passo de física (dt fixo):
- * rampa e retorno do volante, trem de força (Powertrain), freio, ré, freio de mão, boost e resistência ao rolamento.
+ * comando, rampa e retorno do volante, trem de força (Powertrain), freio, ré, freio de mão, boost e resistência ao rolamento.
  * Altera apenas o VehicleState recebido; sem THREE nem DOM.
  */
 export default class VehicleControl {
@@ -57,6 +57,7 @@ export default class VehicleControl {
 		converterCoupling: 0,
 	};
 	readonly powertrain: Powertrain;
+	readonly steering: SteeringResponse;
 	/** O volante para no limite de aderência das dianteiras; false = segue o comando até o batente */
 	steeringHelp = true;
 	/** Contraesterço automático; null = desligado */
@@ -75,6 +76,7 @@ export default class VehicleControl {
 	) {
 		this.config = definition.configs;
 		this.peakSlipAngle = peakSlip(definition.tire.lateral);
+		this.steering = new SteeringResponse(definition);
 		this.powertrain = new Powertrain(definition.powertrain, definition.physics.wheelRadius, state);
 	}
 
@@ -103,7 +105,7 @@ export default class VehicleControl {
 	}
 
 	/**
-	 * Rampa do volante até o alvo. Com a ajuda ligada, em velocidade o alvo para no pico de aderência das dianteiras,
+	 * Rampa do volante até o ângulo que o comando pede (SteeringResponse). Com a ajuda ligada, em velocidade o alvo para no pico de aderência das dianteiras,
 	 * medido a partir de para onde o eixo anda: como um motorista, não vira além do ponto em que o pneu só arrasta. O
 	 * contraesterço continua livre, porque o limite acompanha a derrapagem. Com a traseira escorregando, o
 	 * contraesterço automático troca o centro do volante pela direção em que o eixo dianteiro anda.
@@ -117,10 +119,18 @@ export default class VehicleControl {
 		const config = this.config;
 		const state = this.state;
 		// no controlador, ângulo positivo (em torno de +Y) vira à esquerda
-		const steerInput = input.steer * -1;
-		let targetSteering = steerInput * config.maxSteerVal;
+		const steerInput = this.steering.filter(
+			-input.steer,
+			input.steerDigital,
+			state.forwardSpeed,
+			frontTravelAngle,
+			timeStep,
+		);
+		// manobrando, o comando é o ângulo; em velocidade, uma parte da aderência
+		const free = 1 - Math.min(1, Math.max(0, (state.forwardSpeed - STEER_LIMIT_SPEED[0]) / STEER_LIMIT_RANGE));
+		const wanted = this.steering.angle(steerInput, state.forwardSpeed, frontTravelAngle, !this.steeringHelp);
+		let targetSteering = wanted + free * (steerInput * config.maxSteerVal - wanted);
 		if (this.steeringHelp) {
-			const free = 1 - Math.min(1, Math.max(0, (state.forwardSpeed - STEER_LIMIT_SPEED[0]) / STEER_LIMIT_RANGE));
 			const margin = this.peakSlipAngle + free * config.maxSteerVal;
 			targetSteering = Math.min(
 				Math.max(0, frontTravelAngle + margin),

@@ -1,8 +1,17 @@
 import { RoadStrip } from "../../src/world/road/RoadStrip";
 import { VehicleRig } from "./vehicleRig";
 
-/** Volante (−1 a 1) por radiano entre a frente do carro e o ponto visado */
-const STEER_GAIN = 2.5;
+/** Aceleração lateral que o comando inteiro pede (m/s²), arredondada para os dois carros */
+const FULL_LATERAL = 10;
+
+/**
+ * Comando do volante (−1 a 1) para passar por um ponto à frente: a curva até ele tem raio distância/(2·ângulo)
+ * @param error ângulo da frente do carro até o ponto (rad; positivo à direita)
+ * @param distance distância até ele (m)
+ */
+export function steerToward(error: number, distance: number, speed: number): number {
+	return Math.max(-1, Math.min(1, (2 * speed * speed * error) / (distance * FULL_LATERAL)));
+}
 
 /** Piloto simples: aponta para um ponto do eixo à frente e mantém uma velocidade (m/s) */
 export class TrackPilot {
@@ -44,12 +53,13 @@ export class TrackPilot {
 		this.offset = (p.x - axis[a]) * axis[a + 2] + (p.z - axis[a + 1]) * axis[a + 3];
 
 		const speed = this.rig.physics.forwardSpeed();
-		const ahead = ((this.row + Math.round((6 + 0.5 * speed) / rowStep)) % rows) * 4;
+		const lookahead = 6 + 0.5 * speed;
+		const ahead = ((this.row + Math.round(lookahead / rowStep)) % rows) * 4;
 		const q = this.rig.physics.chassisBody.getRotation(this.rotation);
 		const heading = Math.atan2(2 * (q.x * q.z - q.w * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
 		const bearing = Math.atan2(axis[ahead + 1] - p.z, axis[ahead] - p.x);
 		const error = Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading));
 		Object.assign(this.rig.input, { throttle: speed < targetSpeed, brake: speed > targetSpeed + 1.5 });
-		this.rig.analog.steer = Math.max(-1, Math.min(1, STEER_GAIN * error));
+		this.rig.analog.steer = steerToward(error, lookahead, speed);
 	}
 }
