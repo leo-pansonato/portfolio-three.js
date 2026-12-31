@@ -26,7 +26,7 @@ Um único dinheiro: **créditos (cr)**. Ganha-se dirigindo, de qualquer jeito.
 | Conduzir | 70 cr/min | Acima de 30 km/h e com pelo menos 250 m inéditos no último minuto |
 | Descobrir | 100 a 1.500 cr | Uma vez por mirante, ponto de interesse, bioma ou destino |
 | Chegar dirigindo a um destino | 500 cr | Uma vez a cada viagem, com a rota percorrida |
-| Pontos de corrida | 1 cr por 500 pontos | Ao encerrar a corrida |
+| Pontos de corrida | 1 cr por 1.000 pontos (implementado) | Ao encerrar a corrida |
 | Medalha de percurso | 500, 1.000 e 2.000 cr | Uma vez cada; bronze, prata e ouro |
 | Boas-vindas | 1.500 cr | Uma vez |
 

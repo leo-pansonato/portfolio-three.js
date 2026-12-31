@@ -1,11 +1,14 @@
-import { parseProgress, Progress } from "../game/progress/progress";
+import { EMPTY_PROGRESS, parseProgress, Progress } from "../game/progress/progress";
 
 /** Formato atual do que é guardado e exportado; ao mudá-lo, some 1 e acrescente a conversão */
-export const PROGRESS_VERSION = 1;
+export const PROGRESS_VERSION = 2;
 
 /** Leva o progresso da versão do índice + 1 para a seguinte: a posição 0 converte da 1 para a 2 */
 export type Conversion = (old: unknown) => unknown;
-const CONVERSIONS: readonly Conversion[] = [];
+const CONVERSIONS: readonly Conversion[] = [
+	// 2: melhores corridas
+	(old) => ({ ...(old as object), runs: EMPTY_PROGRESS.runs }),
+];
 
 export interface ProgressRecord {
 	readonly version: number;

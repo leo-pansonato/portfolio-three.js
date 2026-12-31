@@ -8,6 +8,32 @@ Deixar o jogador passear ou competir só com o pé direito, com pontos justos em
 - **Dependências:** [03](03-conducao-e-camera.md), [05](05-estrada-terreno-e-colisoes.md), [07](07-biomas-e-jornadas.md#superfícies).
 - **Decisões aplicáveis:** [D11](decisoes.md#d11), [D12](decisoes.md#d12), [D20](decisoes.md#d20).
 
+## Corrida na rodovia (implementada)
+
+Em 2026-12-31 o usuário pediu o modelo do No Hesi. Estas regras valem no jogo; as seções seguintes ficam como referência para o recorde oficial. Fonte única dos números: `src/game/scoring/rules.ts`. O No Hesi não publica os dele: estes são nossos.
+
+`pontos = metros inéditos × combo × velocidade × bônus`, em passo fixo (`ScoreRun`), sem depender do FPS.
+
+| Regra | Valor |
+| --- | --- |
+| Começo | Sozinha, ao passar de 80 km/h dentro das faixas |
+| Velocidade | 1 a 80 km/h, 10 a partir de 300 km/h; abaixo de 80, nada |
+| Passagem | Pelo menos 20 km/h mais rápido que o outro carro |
+| Limpa (até 2,6 m) | combo +0,1 e 100 pontos × multiplicador |
+| Perto (até 1,25 m) | +0,25 e 250 |
+| Raspando (até 0,55 m) | +0,5 e 500 |
+| Entre dois carros | +1 e 1.000 |
+| Combo | De 1 a 10; dura 6 s depois de cada passagem e então cai 2 por segundo |
+| Acostamento | 3 s fora das faixas param a pontuação, que volta depois do mesmo tempo dentro |
+| Batida leve | Combo pela metade; quatro custam uma vida |
+| Batida forte (perda de 4 m/s) | Uma vida e o combo |
+| Fim | Sem vidas (3), 8 s abaixo de 80 km/h, fim do tempo, troca de carro ou de pista. Os pontos ficam |
+| Tecla R | Zera o combo, a corrida segue |
+| Bônus | Câmera interna × 1,2; câmbio manual × 1,1 |
+| Modos | Livre, 3 minutos e 10 minutos, cada um com as suas três melhores corridas |
+
+Piloto simulado, 10 minutos: ritmo médio a 180 km/h fez 1,2 a 1,8 milhão; ousado a 230 km/h, 1,4 a 6,7 milhões.
+
 ## Situação
 
 - **Já existe:** HUD em React com conta-giros, evento de batida com impulso (`ContactForceEvent`), telemetria de escorregamento por roda.
@@ -144,7 +170,7 @@ stateDiagram-v2
 
 ## O que fica para depois
 
-Com trânsito de IA, entra uma parcela nova, somada e não multiplicada, para ultrapassagem próxima. Ela muda `versaoPontuacao` e não altera o resto. Colisão com trânsito usa a tabela de erros.
+O trânsito e as passagens próximas já entraram, na [corrida na rodovia](#corrida-na-rodovia-implementada).
 
 ## Primeiro protótipo jogável
 

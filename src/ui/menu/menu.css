@@ -415,6 +415,15 @@
 	margin: 0 calc(var(--u) * 6) calc(var(--u) * 18);
 }
 
+.menu-presets--grid {
+	grid-auto-flow: row;
+	grid-template-columns: 1fr 1fr;
+}
+
+.menu .menu-presets--grid .menu-preset {
+	padding-block: calc(var(--u) * 11);
+}
+
 /* Título de um grupo de botões */
 .menu-presets + h3 {
 	margin: calc(var(--u) * 26) 0 calc(var(--u) * 12);
@@ -614,12 +623,13 @@
 	}
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1130px) {
 	.menu {
 		background: rgba(7, 6, 5, 0.94);
 	}
 
 	.menu-frame {
+		grid-template-columns: minmax(0, 1fr);
 		padding: calc(var(--u) * 24) calc(var(--u) * 24);
 	}
 

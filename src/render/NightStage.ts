@@ -261,6 +261,11 @@ export default class NightStage {
 		return mesh;
 	}
 
+	/** Faixas pintadas nas vias em linhas de luz */
+	setRoadLanes(lanes: number): void {
+		this.roadMaterials.road.uniforms.lanes.value = lanes;
+	}
+
 	/** @param lanes faixas pintadas em volta do eixo; 0 = sem pintura */
 	private createRoadMaterial(lanes: number): THREE.ShaderMaterial {
 		return new THREE.ShaderMaterial({

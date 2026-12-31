@@ -36,6 +36,12 @@ export function locateOnRoad(path: RoadPath, x: number, z: number, out: RoadPlac
 	out.offset = (x - path.axis[at]) * path.axis[at + 2] + (z - path.axis[at + 1]) * path.axis[at + 3];
 }
 
+/** Velocidade no sentido da via (m/s) de quem está em `along` e se move com `velocity` */
+export function speedAlong(path: RoadPath, along: number, velocity: { x: number; z: number }): number {
+	const at = 4 * Math.max(0, Math.min(path.rows - 1, Math.round(along / ROW_STEP)));
+	return velocity.x * path.axis[at + 3] - velocity.z * path.axis[at + 2];
+}
+
 /** Superfície da pista num lugar da via, sem alocar */
 export function placeOnRoad(path: RoadPath, along: number, offset: number, out: RoadPose): void {
 	const exact = Math.max(0, along / ROW_STEP);

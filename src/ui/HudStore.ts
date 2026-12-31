@@ -1,3 +1,6 @@
+import { EMPTY_PROGRESS, Progress } from "../game/progress/progress";
+import type ScoreRun from "../game/scoring/ScoreRun";
+import { RunSummary, ScoreView, viewScore } from "./score/scoreView";
 import { VehicleAssistsConfig } from "../data/vehicles/types";
 import { HudVehicleSpec } from "./gauge";
 import { LAMPS_IDLE, LampStates } from "./telltales";
@@ -29,6 +32,11 @@ export interface HudState {
 	readonly lamps: LampStates;
 	/** Página de telemetria no lugar do conta-giros; null = fechada */
 	readonly telemetryPage: TelemetryPageId | null;
+	/** Placar da corrida de pontos; null = fora de corrida */
+	readonly score: ScoreView | null;
+	/** Resultado da corrida que acabou de terminar */
+	readonly summary: RunSummary | null;
+	readonly bestRuns: Progress["runs"];
 	/** Dica curta no rodapé; null = nenhuma */
 	readonly hint: string | null;
 	readonly gear: number;
@@ -46,6 +54,8 @@ export type HudFrameListener = (frame: Readonly<HudFrame>, dt: number) => void;
 export default class HudStore {
 	readonly frame: HudFrame = { speedKmh: 0, engineRpm: 0, gear: 1, refusedShifts: 0 };
 	readonly telemetry = new TelemetryFeed();
+	/** Corrida em curso: os componentes leem dela o que muda a cada quadro */
+	run: ScoreRun | null = null;
 	private state: HudState;
 	private listeners: (() => void)[] = [];
 	private frameListeners: HudFrameListener[] = [];
@@ -59,6 +69,9 @@ export default class HudStore {
 			assists: null,
 			lamps: LAMPS_IDLE,
 			telemetryPage: null,
+			score: null,
+			summary: null,
+			bestRuns: EMPTY_PROGRESS.runs,
 			hint: null,
 			gear: 1,
 			previousGear: 1,
@@ -105,6 +118,24 @@ export default class HudStore {
 	setTelemetryPage(telemetryPage: TelemetryPageId | null): void {
 		if (this.state.telemetryPage === telemetryPage) return;
 		this.update({ ...this.state, telemetryPage });
+	}
+
+	setScore(run: ScoreRun, interior: boolean, manual: boolean): void {
+		this.run = run;
+		const { score: now, bestRuns, summary } = this.state;
+		const score = viewScore(now, run, bestRuns[run.mode], interior, manual);
+		if (score === now) return;
+		this.update({ ...this.state, score, summary: score ? null : summary });
+	}
+
+	setSummary(summary: RunSummary | null): void {
+		if (this.state.summary === summary) return;
+		this.update({ ...this.state, score: null, summary });
+	}
+
+	setBestRuns(bestRuns: Progress["runs"]): void {
+		if (this.state.bestRuns === bestRuns) return;
+		this.update({ ...this.state, bestRuns });
 	}
 
 	setHint(hint: string | null): void {

@@ -127,12 +127,12 @@ describe("trânsito no mundo físico", () => {
 		player.setRotation(quaternion);
 		player.setLinearVelocity(new THREE.Vector3(60, 0, 0).applyQuaternion(quaternion));
 		const before = traffic.flow.cars[target].speed;
-		let hits = 0;
+		let impulse = 0;
 		for (let step = 0; step < 30; step++) {
 			physics.update(DT);
-			hits += traffic.collectHits();
+			impulse += traffic.collectHits();
 		}
-		expect(hits).toBe(1);
+		expect(impulse).toBeGreaterThan(1000);
 		expect(traffic.flow.cars[target].loose).toBe(true);
 		expect(traffic.flow.cars[target].speed).toBeGreaterThan(before + 5);
 		traffic.dispose();

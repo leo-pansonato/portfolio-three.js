@@ -39,6 +39,7 @@ export default class RoadTrack implements Track, WorldSink {
 	) {
 		context.ground.hidePlane(shape.lanes);
 		context.night?.showPlane(false);
+		context.night?.setRoadLanes(shape.lanes);
 		this.group.name = "estrada";
 		this.ready = new Promise((resolve) => (this.setReady = resolve));
 		this.surface = new RoadWorld(context.roadSeed, this, shape);

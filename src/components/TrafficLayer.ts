@@ -9,6 +9,8 @@ import GameComponent from "./GameComponent";
 /** O trânsito da pista em uso, se ela tiver: simulação e desenho montados e desmontados juntos */
 export default class TrafficLayer extends GameComponent {
 	traffic: Traffic | null = null;
+	/** Impulso trocado entre o jogador e o trânsito neste quadro (N·s) */
+	hitImpulse = 0;
 	private view: TrafficView | null = null;
 	private readonly materials = createTrafficMaterials();
 	/** Uma malha de cada variante de shader, para compilar antes de o trânsito aparecer */
@@ -44,7 +46,7 @@ export default class TrafficLayer extends GameComponent {
 	}
 
 	update(deltaTime: number): void {
-		this.traffic?.collectHits();
+		this.hitImpulse = this.traffic?.collectHits() ?? 0;
 		this.view?.update(deltaTime);
 	}
 }

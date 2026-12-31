@@ -1,0 +1,286 @@
+/* Placar da corrida, no estilo dos servidores de trânsito: painel escuro, laranja e barra branca */
+.score {
+	--score-orange: #f7931e;
+	--score-red: #ff2d3d;
+	--score-surface: rgba(14, 14, 16, 0.86);
+	position: absolute;
+	top: calc(env(safe-area-inset-top, 0px) + var(--hud-u) * 22);
+	left: 50%;
+	transform: translateX(-50%);
+	animation: score-enter 420ms var(--hud-ease-out) both;
+	contain: layout style;
+}
+
+#hud .score,
+#hud .score * {
+	font-family: Archivo, "Segoe UI", sans-serif;
+	font-stretch: 125%;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.score-panel {
+	position: relative;
+	display: flex;
+	gap: calc(var(--hud-u) * 14);
+	padding: calc(var(--hud-u) * 12) calc(var(--hud-u) * 14);
+	border-radius: calc(var(--hud-u) * 14);
+	background: var(--score-surface);
+	overflow: hidden;
+}
+
+.score-line {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: calc(var(--hud-u) * 3);
+	background: var(--score-red);
+	transform-origin: left;
+}
+
+/* Colunas de batidas leves e de vidas */
+.score-side {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: calc(var(--hud-u) * 5);
+	width: calc(var(--hud-u) * 18);
+	color: var(--score-orange);
+}
+
+.score-side--lives {
+	color: var(--score-red);
+}
+
+.score-side svg {
+	width: 100%;
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+}
+
+.score-side--lives svg {
+	fill: currentColor;
+	stroke: none;
+}
+
+.score-side i {
+	flex: 1;
+	width: calc(var(--hud-u) * 11);
+	border-radius: calc(var(--hud-u) * 2);
+	background: rgba(255, 255, 255, 0.13);
+	transition: background-color 260ms var(--hud-ease-out);
+}
+
+.score-side i[data-on="true"] {
+	background: currentColor;
+}
+
+.score-main {
+	width: calc(var(--hud-u) * 456);
+}
+
+.score-stats {
+	display: flex;
+	align-items: center;
+	height: calc(var(--hud-u) * 58);
+}
+
+.score-stat {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: calc(var(--hud-u) * 2);
+	font-size: calc(var(--hud-u) * 20);
+	font-weight: 700;
+	line-height: 1.1;
+}
+
+.score-stat + .score-stat {
+	border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.score-stat small {
+	font-size: calc(var(--hud-u) * 13);
+	font-weight: 500;
+	font-stretch: 105% !important;
+	color: rgba(255, 255, 255, 0.82);
+}
+
+.score-total {
+	display: grid;
+	place-items: center;
+	width: calc(var(--hud-u) * 118);
+	height: 100%;
+	border-radius: calc(var(--hud-u) * 6);
+	background: linear-gradient(180deg, #ffa53a, var(--score-orange));
+	font-size: calc(var(--hud-u) * 28);
+	font-weight: 800;
+}
+
+.score-bar {
+	position: relative;
+	display: flex;
+	height: calc(var(--hud-u) * 58);
+	margin-top: calc(var(--hud-u) * 10);
+	border-radius: calc(var(--hud-u) * 6);
+	background: #fff;
+	color: #0b0b0c;
+	overflow: hidden;
+}
+
+.score-bar i {
+	width: calc(var(--hud-u) * 26);
+}
+
+.score-bar .score-bonus--interior {
+	background: #f2b92b;
+}
+
+.score-bar .score-bonus--manual {
+	background: #b012f0;
+}
+
+.score-bar strong {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-auto-flow: column;
+	gap: 0.3em;
+	place-content: center;
+	align-items: center;
+	font-size: calc(var(--hud-u) * 33);
+	font-weight: 800;
+	letter-spacing: -0.01em;
+}
+
+.score[data-shoulder="suspensa"] :is(.score-bar, .score-total) {
+	opacity: 0.45;
+}
+
+/* Melhores corridas, ao lado */
+.score-board {
+	position: absolute;
+	top: 0;
+	left: calc(100% + var(--hud-u) * 14);
+	width: calc(var(--hud-u) * 290);
+	padding: calc(var(--hud-u) * 12) calc(var(--hud-u) * 10) calc(var(--hud-u) * 10);
+	border-radius: calc(var(--hud-u) * 12);
+	background: var(--score-surface);
+	font-size: calc(var(--hud-u) * 14);
+	font-weight: 600;
+}
+
+.score-board h2,
+.score--done h2 {
+	margin: 0 calc(var(--hud-u) * 4) calc(var(--hud-u) * 9);
+	font-size: calc(var(--hud-u) * 15);
+	font-weight: 700;
+}
+
+.score-board ol {
+	display: grid;
+	gap: calc(var(--hud-u) * 5);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.score-board li {
+	display: grid;
+	grid-template-columns: calc(var(--hud-u) * 34) 1fr auto;
+	padding: calc(var(--hud-u) * 5) calc(var(--hud-u) * 7);
+	border-radius: calc(var(--hud-u) * 4);
+	background: rgba(255, 255, 255, 0.07);
+}
+
+.score-board li[data-now="true"] {
+	background: rgba(247, 147, 30, 0.24);
+	color: #ffc27a;
+}
+
+/* Avisos embaixo do placar */
+.score-notes {
+	position: absolute;
+	top: calc(100% + var(--hud-u) * 12);
+	left: 50%;
+	transform: translateX(-50%);
+	display: grid;
+	justify-items: center;
+	gap: calc(var(--hud-u) * 8);
+	font-size: calc(var(--hud-u) * 21);
+	font-weight: 700;
+}
+
+.score-notes p {
+	margin: 0;
+	padding: calc(var(--hud-u) * 5) calc(var(--hud-u) * 14);
+	border-radius: calc(var(--hud-u) * 8);
+	background: var(--score-surface);
+}
+
+.score-clock {
+	font-size: calc(var(--hud-u) * 17);
+}
+
+.score-pass {
+	animation: score-pass 1500ms var(--hud-ease-out) both;
+}
+
+.score-pass b {
+	color: #ffb258;
+}
+
+.score-pass:is([data-kind="raspando"], [data-kind="entre"]) {
+	font-size: calc(var(--hud-u) * 27);
+}
+
+.score-warning {
+	color: #ff8a8f;
+}
+
+/* Resultado */
+.score--done h2 {
+	display: flex;
+	justify-content: space-between;
+	font-size: calc(var(--hud-u) * 20);
+}
+
+.score--done em {
+	color: var(--score-orange);
+	font-style: normal;
+}
+
+.score--done .score-stats {
+	margin-top: calc(var(--hud-u) * 10);
+}
+
+@keyframes score-enter {
+	from {
+		opacity: 0;
+		translate: 0 calc(var(--hud-u) * -40);
+	}
+}
+
+@keyframes score-pass {
+	0% {
+		opacity: 0;
+		scale: 1.25;
+	}
+	12%,
+	70% {
+		opacity: 1;
+		scale: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+.hud[data-reduced-motion="true"] .score-pass {
+	animation: none;
+}
