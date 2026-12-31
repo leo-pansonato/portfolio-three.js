@@ -9,6 +9,7 @@ import Environment, { Place } from "./components/Environment";
 import { MAX_ROAD_SEED } from "./data/world/tracks";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
+import TrafficLayer from "./components/TrafficLayer";
 import GarageOpening from "./opening/GarageOpening";
 import InputManager from "./input/InputManager";
 import { devMode } from "./managers/DevModeManager";
@@ -126,6 +127,7 @@ class Game {
 	public inputManager!: InputManager;
 	public environment!: Environment;
 	public lightingManager!: LightingManager;
+	private trafficLayer!: TrafficLayer;
 	public player!: Player;
 	public cameraController!: CameraController;
 	public audio!: VehicleAudio;
@@ -239,6 +241,12 @@ class Game {
 			this.settings.getState().game.vehicleId,
 			(id) => this.settings.getState().tests.parts[id],
 		);
+		this.trafficLayer = new TrafficLayer(
+			this.scene,
+			this.physicsManager,
+			this.camera,
+			() => this.player.physics.chassisBody,
+		);
 		this.cameraController = new CameraController(
 			this.camera,
 			this.player,
@@ -263,6 +271,7 @@ class Game {
 			this.player,
 			// depois do jogador: usa a pose do veículo deste quadro
 			this.environment,
+			this.trafficLayer,
 			this.cameraController,
 			// depois da câmera: as cascatas de sombra seguem a pose dela neste quadro
 			this.lightingManager,
@@ -307,7 +316,10 @@ class Game {
 			warmup.compile([this.scene]),
 		]);
 		// os dos veículos também, mas no fim da fila: o cenário não espera por eles
-		void warmup.compile([this.vehicleSamples, this.environment.groundSamples], Priority.BACKGROUND);
+		void warmup.compile(
+			[this.vehicleSamples, this.environment.groundSamples, this.trafficLayer.samples],
+			Priority.BACKGROUND,
+		);
 		const [asCompiled] = await Promise.all([this.environment.ready, early, this.environment.trackReady]);
 		if (!asCompiled) await warmup.prepare([this.scene]);
 		this.progress.complete();
@@ -323,6 +335,7 @@ class Game {
 			this.performanceManager.setEnabled(page === "desempenho");
 		}
 		devMode.setEnabled(this.developer && now.tests.debugLines);
+		if (now.game.traffic !== before?.game.traffic) this.rebuildTraffic();
 		if (now.camera !== before?.camera) {
 			this.cameraController.sensitivity = now.camera.sensitivity;
 			this.cameraController.invertY = now.camera.invertY;
@@ -376,6 +389,7 @@ class Game {
 
 	private resetCar(): void {
 		this.player.resetCar();
+		this.trafficLayer.traffic?.clearAround();
 		this.cameraController.snap();
 	}
 
@@ -475,11 +489,17 @@ class Game {
 		}
 		this.environment.setPlace(this.settings.getState().game);
 		this.player.returnToStart();
+		this.rebuildTraffic();
 		this.cameraController.snap();
 		if (!animated) return;
 		await Promise.all([this.waitNight(), this.environment.trackReady]);
 		await this.dawn.reveal();
 		this.player.revealModel();
+	}
+
+	private rebuildTraffic(): void {
+		const { trackId, traffic, roadSeed } = this.settings.getState().game;
+		this.trafficLayer.rebuild(trackId === "rodovia" ? this.environment.road : null, traffic, roadSeed);
 	}
 
 	/** Na abertura, a madrugada já está na tela ou o passeio mostra o carro */

@@ -1,21 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { CELL_SIZE } from "../../src/core/coordinates";
-import RoadPath, {
-	MAX_GRADE,
-	MAX_HEADING,
-	MIN_RADIUS,
-	MIN_VERTICAL_RADIUS,
-	PATH_START,
-	ROW_STEP,
-} from "../../src/world/road/RoadPath";
+import { COUNTRY_ROAD, HIGHWAY } from "../../src/data/world/roads";
+import RoadPath, { MAX_HEADING, PATH_START_X, ROW_STEP } from "../../src/world/road/RoadPath";
 import RoadWorld, { TerrainChunk, WorldChunk } from "../../src/world/RoadWorld";
 import { createSurfaceSample } from "../../src/world/SurfaceProbe";
 import Relief from "../../src/world/terrain/Relief";
 
 const SEEDS = [1, 7, 20261231];
 
-function createPath(seed: number): RoadPath {
-	return new RoadPath(seed, new Relief(seed));
+function createPath(seed: number, shape = COUNTRY_ROAD): RoadPath {
+	return new RoadPath(seed, new Relief(seed), shape);
 }
 
 /** Mundo com registro do que está vivo */
@@ -38,8 +32,13 @@ function at(path: RoadPath, row: number): [x: number, z: number] {
 }
 
 describe("traçado da estrada sem fim", () => {
-	it.each(SEEDS)("semente %i: 20 km dentro dos limites de curva, rumo, rampa e crista", (seed) => {
-		const path = createPath(seed);
+	it.each(
+		SEEDS.flatMap((seed) => [
+			{ seed, name: "estrada", shape: COUNTRY_ROAD },
+			{ seed, name: "rodovia", shape: HIGHWAY },
+		]),
+	)("$name $seed: 20 km dentro dos limites de curva, rumo, rampa e crista", ({ seed, shape }) => {
+		const path = createPath(seed, shape);
 		const rows = 20000 / ROW_STEP;
 		path.extendRows(rows);
 		let tightest = 0;
@@ -58,9 +57,9 @@ describe("traçado da estrada sem fim", () => {
 			steepest = Math.max(steepest, Math.abs(high - middle) / ROW_STEP);
 			sharpest = Math.max(sharpest, Math.abs(high - 2 * middle + low) / ROW_STEP ** 2);
 		}
-		expect(tightest).toBeLessThanOrEqual(1.001 / MIN_RADIUS);
-		expect(steepest).toBeLessThanOrEqual(MAX_GRADE + 1e-9);
-		expect(sharpest).toBeLessThanOrEqual(1.001 / MIN_VERTICAL_RADIUS);
+		expect(tightest).toBeLessThanOrEqual(1.001 / shape.minRadius);
+		expect(steepest).toBeLessThanOrEqual(shape.maxGrade + 1e-9);
+		expect(sharpest).toBeLessThanOrEqual(1.001 / shape.minVerticalRadius);
 		// nem só reta, nem só curva
 		expect(curved / rows).toBeGreaterThan(0.35);
 		expect(curved / rows).toBeLessThan(0.95);
@@ -71,7 +70,7 @@ describe("traçado da estrada sem fim", () => {
 		const pieces = createPath(7);
 		whole.extendRows(6000);
 		for (let row = 100; row <= 6000; row += 100) {
-			pieces.extendTo(PATH_START.x + row);
+			pieces.extendTo(PATH_START_X + row);
 			pieces.extendRows(row);
 		}
 		expect(pieces.axis.slice(0, 24000)).toEqual(whole.axis.slice(0, 24000));
@@ -86,7 +85,7 @@ describe("traçado da estrada sem fim", () => {
 			const path = createPath(seed);
 			path.extendRows(400);
 			const row = path.rowAt(0);
-			expect(at(path, row)[1]).toBeCloseTo(PATH_START.z, 6);
+			expect(at(path, row)[1]).toBeCloseTo(COUNTRY_ROAD.startZ, 6);
 			expect(Math.abs(path.height(row))).toBeLessThan(0.5);
 		}
 	});

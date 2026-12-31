@@ -1,6 +1,7 @@
 import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
 import { parseParts, STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
+import { TRAFFIC_LEVEL_IDS, TrafficLevel } from "../data/traffic/trafficCars";
 import { MAX_ROAD_SEED, TRACK_IDS, TrackId } from "../data/world/tracks";
 import type { PostQuality } from "../render/PostProcessing";
 import { TELEMETRY_PAGES, TelemetryPageId } from "../ui/telemetry/pages";
@@ -18,6 +19,8 @@ export interface GameSettings {
 		readonly trackId: TrackId;
 		/** Qual das estradas sem fim: o mesmo número dá sempre a mesma estrada */
 		readonly roadSeed: number;
+		/** Carros na rodovia */
+		readonly traffic: TrafficLevel;
 	};
 	/** Unidades de medida na tela */
 	readonly units: UnitSettings;
@@ -68,7 +71,7 @@ export const SENSITIVITY_RANGE = [0.3, 2] as const;
 export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
 
 export const DEFAULT_SETTINGS: GameSettings = {
-	game: { vehicleId: "bmw_f82", trackId: "patio", roadSeed: 1 },
+	game: { vehicleId: "bmw_f82", trackId: "patio", roadSeed: 1, traffic: "normal" },
 	units: METRIC_UNITS,
 	telemetry: { open: false, page: "geral" },
 	tests: { parts: perVehicle(() => STOCK_PARTS), debugLines: false },
@@ -111,6 +114,7 @@ export function parseSettings(value: unknown): GameSettings {
 			vehicleId: oneOf(game.vehicleId, Object.keys(VEHICLE_DEFINITIONS), base.game.vehicleId),
 			trackId: oneOf(game.trackId, TRACK_IDS, base.game.trackId),
 			roadSeed: Math.floor(ranged(game.roadSeed, 1, MAX_ROAD_SEED, base.game.roadSeed)),
+			traffic: oneOf(game.traffic, TRAFFIC_LEVEL_IDS, base.game.traffic),
 		},
 		// a de velocidade já esteve em `game`
 		units: parseUnits({ speed: game.speedUnit, ...section(raw.units) }),

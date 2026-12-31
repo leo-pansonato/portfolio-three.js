@@ -35,6 +35,7 @@ python tools/audio/build_impact_bank.py tools/audio/body_impacts.json <pasta das
 cd tools/assets && npm install && node build_models.mjs [modelo]  # compila assets-src/models em public/assets/models
 node build_sky.mjs ../../assets-src/sky/dawn_4k.hdr ../../public/textures/sky  # céu HDR em base + ganho (dentro de tools/assets)
 node build_ground.mjs  # asfaltos fotografados em public/textures/ground (dentro de tools/assets)
+node build_traffic.mjs  # carros leves do trânsito, a partir dos modelos compilados (dentro de tools/assets)
 ```
 
 `UPDATE_BASELINE=1 npm test` regrava `test/baselines/*.json`. Só faça isso quando a mudança de comportamento for intencional, e diga no commit quais números mudaram e por quê. CI (`.github/workflows/ci.yml`) roda typecheck, lint, verificação de formatação, testes e build em push na `master` e em PRs. Configuração em `eslint.config.mjs` e `.prettierrc.json`; `no-explicit-any` é aviso em `src/` e livre em `test/`.

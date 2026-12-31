@@ -20,8 +20,6 @@ export const GROUND = {
 	/** Pista pintada ao longo de X: faixas de 3,75 m, tracejado de 4 m a cada 12 m */
 	laneWidth: 3.75,
 	lanes: 3,
-	/** Faixas de uma via da grade */
-	roadLanes: 2,
 	/** Distância em que o piso começa e termina de se fundir ao horizonte do céu */
 	horizonStart: 60,
 	horizonEnd: 700,
@@ -54,7 +52,8 @@ const PARS = /* glsl */ `
 	#ifdef USE_ROAD_GRID
 		varying vec2 vRoad; // posição ao longo da via e distância ao eixo (m)
 		varying vec3 vZone; // areia, zebra, desgaste
-		const float LANES = ${float(GROUND.roadLanes)};
+		uniform float roadLanes;
+		#define LANES roadLanes
 	#else
 		const float LANES = ${float(GROUND.lanes)};
 	#endif
@@ -249,6 +248,8 @@ export default class Ground {
 		horizonMap: { value: null as THREE.Texture | null },
 		/** Pista pintada no plano (0 ou 1) */
 		runway: { value: 1 },
+		/** Faixas pintadas nas vias */
+		roadLanes: { value: 2 },
 	};
 
 	constructor() {
@@ -272,8 +273,10 @@ export default class Ground {
 		this.uniforms.runway.value = runway ? 1 : 0;
 	}
 
-	hidePlane(): void {
+	/** @param roadLanes faixas pintadas nas vias que `createRoad` montar */
+	hidePlane(roadLanes = 2): void {
 		this.mesh.visible = false;
+		this.uniforms.roadLanes.value = roadLanes;
 	}
 
 	private createMaterial(...defines: string[]): THREE.MeshStandardMaterial {

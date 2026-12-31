@@ -1,8 +1,9 @@
 import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
-import { TRACK_IDS, TRACKS } from "../../../data/world/tracks";
+import { TRAFFIC_LEVEL_IDS, TRAFFIC_LEVELS } from "../../../data/traffic/trafficCars";
+import { isEndless, TRACK_IDS, TRACKS } from "../../../data/world/tracks";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import { keyLabel, resolveKeys } from "../../../settings/keys";
-import { Action, SkewButton } from "../controls";
+import { Action, Choice, SkewButton } from "../controls";
 import type { MenuActions } from "../mountMenu";
 import ProgressCard from "../ProgressCard";
 import { TabProps } from "./TabProps";
@@ -14,7 +15,7 @@ interface GameTabProps extends TabProps {
 }
 
 /** Primeira tela da pausa: trocar de carro e de pista, reposicionar e o progresso */
-export default function GameTab({ state, vehicleId, progress, actions }: GameTabProps) {
+export default function GameTab({ settings, state, vehicleId, progress, actions }: GameTabProps) {
 	return (
 		<>
 			<h2>Jogo pausado</h2>
@@ -54,9 +55,18 @@ export default function GameTab({ state, vehicleId, progress, actions }: GameTab
 						})}
 					</div>
 					<div className="menu-rows">
-						{state.game.trackId === "estrada" && (
+						{state.game.trackId === "rodovia" && (
+							<Choice
+								label="Trânsito"
+								hint="Quantos carros há na rodovia"
+								value={state.game.traffic}
+								options={TRAFFIC_LEVEL_IDS.map((id) => ({ value: id, label: TRAFFIC_LEVELS[id].name }))}
+								onChange={(traffic) => settings.set("game", { traffic })}
+							/>
+						)}
+						{isEndless(state.game.trackId) && (
 							<Action
-								label={`Estrada nº ${state.game.roadSeed}`}
+								label={`${TRACKS[state.game.trackId].name.split(" ")[0]} nº ${state.game.roadSeed}`}
 								hint="Curvas e relevo próprios. O mesmo número é sempre a mesma estrada"
 								button="Sortear outra"
 								onClick={actions.newRoad}

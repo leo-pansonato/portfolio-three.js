@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { COUNTRY_ROAD, RoadShape } from "../../data/world/roads";
 import { PhysicsBody } from "../../physics/PhysicsWorld";
 import { buildRoadMesh } from "../../world/road/roadMesh";
 import RoadWorld, { WorldChunk, WorldSink } from "../../world/RoadWorld";
@@ -32,14 +33,21 @@ export default class RoadTrack implements Track, WorldSink {
 	private readonly placed = new Map<WorldChunk, Placed>();
 	private readonly shift = { x: 0, z: 0 };
 
-	constructor(private readonly context: TrackContext) {
-		context.ground.hidePlane();
+	constructor(
+		private readonly context: TrackContext,
+		shape: RoadShape = COUNTRY_ROAD,
+	) {
+		context.ground.hidePlane(shape.lanes);
 		context.night?.showPlane(false);
 		this.group.name = "estrada";
 		this.ready = new Promise((resolve) => (this.setReady = resolve));
-		this.surface = new RoadWorld(context.roadSeed, this);
+		this.surface = new RoadWorld(context.roadSeed, this, shape);
 		this.surface.follow(0, 0);
 		context.scene.add(this.group);
+	}
+
+	get world(): RoadWorld {
+		return this.surface;
 	}
 
 	follow(x: number, z: number): OriginShift | null {

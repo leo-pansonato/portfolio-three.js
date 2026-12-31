@@ -89,7 +89,7 @@ export default class NightStage {
 		this.group.name = "madrugada";
 		this.road = this.createPlane();
 		this.roadMaterials = {
-			road: this.createRoadMaterial(GROUND.roadLanes),
+			road: this.createRoadMaterial(2),
 			terrain: this.createRoadMaterial(0),
 		};
 		this.group.add(this.createSky(), this.road);
