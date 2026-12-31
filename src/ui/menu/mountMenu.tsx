@@ -11,6 +11,13 @@ export interface MenuActions {
 	resume(): void;
 	resetVehicle(): void;
 	selectVehicle(id: string): void;
+	/** Leva os discos de freio ao limite de temperatura e volta ao jogo */
+	heatBrakes(): void;
+	/** Recarrega o jogo no outro cenário */
+	switchTrack(): void;
+	readonly onTestTrack: boolean;
+	/** Baixa a última medição da página Desempenho */
+	exportPerformance(): void;
 }
 
 export interface MountedMenu {

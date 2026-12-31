@@ -26,6 +26,7 @@ export default class Player extends Entity {
 
 	private currentVehicleId: string;
 	private vehicleData!: VehicleDefinition;
+	private installedParts!: VehicleParts;
 	private state!: VehicleState;
 	private control!: VehicleControl;
 	private assists!: DriverAssists;
@@ -72,7 +73,8 @@ export default class Player extends Entity {
 		const stock = getVehicleDefinition(this.currentVehicleId);
 		if (!stock) throw new Error(`Configuração do veículo ${this.currentVehicleId} não encontrada.`);
 
-		const definition = buildVehicle(stock, this.partsOf(this.currentVehicleId));
+		this.installedParts = this.partsOf(this.currentVehicleId);
+		const definition = buildVehicle(stock, this.installedParts);
 		this.vehicleData = definition;
 		this.state = createVehicleState(definition.powertrain.idleRpm);
 		this.control = new VehicleControl(definition, this.state);
@@ -155,6 +157,15 @@ export default class Player extends Entity {
 		this.initVehicle();
 
 		return this.loadVehicle();
+	}
+
+	/** Remonta o carro no lugar em que está, parado, se as peças escolhidas não são as instaladas */
+	refit(): void {
+		if (this.partsOf(this.currentVehicleId) === this.installedParts) return;
+		const position = this.physics.chassisBody.getPosition(new THREE.Vector3());
+		const { x, z } = this.physics.forwardDirection();
+		void this.changeVehicle(this.currentVehicleId);
+		this.physics.placeOnSurface(position, { x, z });
 	}
 
 	/** Volta parado ao último ponto seguro da via; onde não há via, endireita o carro no lugar */
@@ -263,6 +274,11 @@ export default class Player extends Entity {
 	 */
 	getWheelAngle(): number {
 		return this.physics.wheelSteering(0) * (180 / Math.PI);
+	}
+
+	/** Comandos do motorista no quadro */
+	getInput(): Readonly<InputFrame> {
+		return this.input;
 	}
 
 	getTelemetry(): Readonly<VehicleTelemetry> {

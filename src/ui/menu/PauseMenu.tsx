@@ -11,6 +11,7 @@ import AudioTab from "./tabs/AudioTab";
 import ControlsTab from "./tabs/ControlsTab";
 import GameTab from "./tabs/GameTab";
 import GraphicsTab from "./tabs/GraphicsTab";
+import TestsTab from "./tabs/TestsTab";
 import VehicleTab from "./tabs/VehicleTab";
 
 interface PauseMenuProps {
@@ -62,6 +63,9 @@ function OpenMenu({ store, settings, actions }: PauseMenuProps) {
 					{tab === "Gráficos" && <GraphicsTab {...tabProps} />}
 					{tab === "Áudio" && <AudioTab {...tabProps} />}
 					{tab === "Controles" && <ControlsTab {...tabProps} />}
+					{tab === "Testes" && (
+						<TestsTab {...tabProps} vehicleId={vehicleId} vehicle={vehicle} actions={actions} />
+					)}
 				</section>
 				<footer className="menu-footer">
 					<strong>{vehicle.name}</strong>

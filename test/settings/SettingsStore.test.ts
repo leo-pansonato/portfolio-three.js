@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { STOCK_PARTS } from "../../src/data/vehicles/parts";
 import SettingsStore from "../../src/settings/SettingsStore";
 import { DEFAULT_SETTINGS } from "../../src/settings/settings";
 
@@ -8,7 +9,6 @@ function memory(initial: Record<string, string> = {}) {
 		data,
 		getItem: (key: string) => data.get(key) ?? null,
 		setItem: (key: string, value: string) => void data.set(key, value),
-		removeItem: (key: string) => void data.delete(key),
 	};
 }
 
@@ -39,7 +39,7 @@ describe("SettingsStore", () => {
 	it("valor inválido volta ao padrão sem perder os bons", () => {
 		const { getState } = new SettingsStore(
 			saved({
-				game: { vehicleId: "fusca", speedUnit: "mph", devMode: "sim" },
+				game: { vehicleId: "fusca", speedUnit: "mph" },
 				audio: { master: 7, engine: 0.2, surface: null },
 				camera: 3,
 				counterSteer: { strength: 3, speed: 0.5, authority: "x" },
@@ -48,7 +48,7 @@ describe("SettingsStore", () => {
 			}),
 		);
 		const state = getState();
-		expect(state.game).toEqual({ vehicleId: "bmw_f82", speedUnit: "mph", devMode: false });
+		expect(state.game).toEqual({ vehicleId: "bmw_f82", speedUnit: "mph" });
 		expect(state.audio).toEqual({ muted: false, master: 1, engine: 0.2, surface: 1 });
 		expect(state.camera).toEqual(DEFAULT_SETTINGS.camera);
 		expect(state.counterSteer).toEqual({ ...DEFAULT_SETTINGS.counterSteer, speed: 0.5 });
@@ -62,17 +62,26 @@ describe("SettingsStore", () => {
 		expect(new SettingsStore(saved({ audio: { master: 0 } }, 99)).getState()).toEqual(DEFAULT_SETTINGS);
 	});
 
-	it("aproveita o modo de desenvolvimento guardado antes deste módulo", () => {
-		const storage = memory({ devMode: "true" });
-		expect(new SettingsStore(storage).getState().game.devMode).toBe(true);
-		expect(storage.data.has("devMode")).toBe(false);
+	it("guarda a página da telemetria e as peças em teste, e recusa as que não existem", () => {
+		const storage = memory();
+		const store = new SettingsStore(storage);
+		store.set("telemetry", { open: true, page: "freios" });
+		store.setTestParts("bmw_f82", { tires: 3 });
+		const next = new SettingsStore(storage).getState();
+		expect(next.telemetry).toEqual({ open: true, page: "freios" });
+		expect(next.tests.parts.bmw_f82).toEqual({ ...STOCK_PARTS, tires: 3 });
+		expect(next.tests.parts.mercedes_g63).toEqual(STOCK_PARTS);
+		const odd = saved({ telemetry: { page: "clima" }, tests: { parts: { bmw_f82: { tires: 9, brakes: 2 } } } });
+		const state = new SettingsStore(odd).getState();
+		expect(state.telemetry).toEqual(DEFAULT_SETTINGS.telemetry);
+		expect(state.tests.parts.bmw_f82).toEqual({ ...STOCK_PARTS, brakes: 2 });
 	});
 
 	it("com o armazenamento bloqueado, funciona até a página fechar", () => {
 		const blocked = () => {
 			throw new Error("bloqueado");
 		};
-		const store = new SettingsStore({ getItem: blocked, setItem: blocked, removeItem: blocked });
+		const store = new SettingsStore({ getItem: blocked, setItem: blocked });
 		store.set("audio", { master: 0.5 });
 		expect(store.getState().audio.master).toBe(0.5);
 	});

@@ -9,44 +9,20 @@ import { MountedHud, mountHud } from "../ui/mountHud";
 import type SettingsStore from "../settings/SettingsStore";
 import type { SpeedUnit } from "../settings/settings";
 import { MenuActions, MountedMenu, mountMenu } from "../ui/menu/mountMenu";
-import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
-import { REVERSE_GEAR } from "../vehicle/VehicleState";
-import { devMode } from "./DevModeManager";
+import type { TelemetryPageId } from "../ui/telemetry/pages";
+import type { PerformanceReading, TelemetrySource } from "../ui/telemetry/TelemetryFeed";
 
 /** Duração de um aviso passageiro (s) */
 const NOTICE_TIME = 2;
 /** Duração da ida e volta do ponteiro na partida (s) */
 const GAUGE_SWEEP_TIME = 1;
 
-const WHEEL_LABELS = ["DE", "DD", "TE", "TD"];
-const WHEEL_COLUMNS = [
-	"contact",
-	"compression",
-	"suspension",
-	"longitudinal",
-	"lateral",
-	"slipRatio",
-	"slipAngle",
-] as const;
-type WheelColumn = (typeof WHEEL_COLUMNS)[number];
-
 /**
  * Gerenciador de interface do usuário
  */
 export default class UIManager extends GameComponent {
-	/** Intervalo entre atualizações do HUD de dev (s) */
-	static readonly DEV_HUD_INTERVAL = 0.1;
-
-	private devOverlay: HTMLElement | null;
-	private speedCounter: HTMLElement | null;
-	private positionCounter: HTMLElement | null;
-	private rotationCounter: HTMLElement | null;
-	private wheelAngleCounter: HTMLElement | null;
-	private accelerationCounter: HTMLElement | null;
-	private engineCounter: HTMLElement | null;
-	private wheelCells: Record<WheelColumn, HTMLElement>[] = [];
-	private hudTimer = UIManager.DEV_HUD_INTERVAL;
 	private raceHud: MountedHud | null = null;
+	private telemetrySource: TelemetrySource | null = null;
 	private menu: MountedMenu | null = null;
 	/** Tempo da varredura do ponteiro na partida (s) */
 	private gaugeSweep = GAUGE_SWEEP_TIME;
@@ -63,53 +39,9 @@ export default class UIManager extends GameComponent {
 	private noticeTime = 0;
 	private notice = "";
 
-	public ui: {
-		overlays: { dev: HTMLElement | null };
-	};
-
-	constructor() {
+	/** @param readPerformance medição do quadro, para a página de desempenho */
+	constructor(private readonly readPerformance: () => PerformanceReading) {
 		super();
-		this.devOverlay = document.getElementById("dev-overlay");
-		this.speedCounter = document.getElementById("speed");
-		this.positionCounter = document.getElementById("position");
-		this.rotationCounter = document.getElementById("rotation");
-		this.wheelAngleCounter = document.getElementById("wheel-angle");
-		this.accelerationCounter = document.getElementById("acceleration");
-		this.engineCounter = document.getElementById("engine");
-		this.createWheelTable(document.getElementById("telemetry-wheels"));
-
-		this.ui = {
-			overlays: {
-				dev: this.devOverlay,
-			},
-		};
-
-		devMode.subscribe("ui-manager", (enabled) => this.onChangeDevMode(enabled));
-	}
-
-	private createWheelTable(body: HTMLElement | null): void {
-		if (!body) return;
-		for (const label of WHEEL_LABELS) {
-			const row = document.createElement("tr");
-			const name = document.createElement("th");
-			name.textContent = label;
-			row.appendChild(name);
-			const cells = {} as Record<WheelColumn, HTMLElement>;
-			for (const column of WHEEL_COLUMNS) {
-				const cell = document.createElement("td");
-				cells[column] = cell;
-				row.appendChild(cell);
-			}
-			this.wheelCells.push(cells);
-			body.appendChild(row);
-		}
-	}
-
-	onChangeDevMode(enabled: boolean): void {
-		if (this.devOverlay) {
-			this.devOverlay.style.display = enabled ? "flex" : "none";
-		}
-		this.hudTimer = UIManager.DEV_HUD_INTERVAL;
 	}
 
 	/** Monta o HUD de corrida (React) no elemento `#hud` */
@@ -124,33 +56,15 @@ export default class UIManager extends GameComponent {
 		this.hudVehicle = null;
 	}
 
-	/**
-	 * Atualiza o HUD de corrida (por quadro) e as informações do player no HUD de dev (~10 Hz)
-	 */
+	/** Atualiza o conta-giros ou a página de telemetria aberta (por quadro) */
 	updatePlayerInfo(deltaTime: number, player: Player): void {
 		this.updateRaceHud(deltaTime, player);
-		if (!devMode.isEnabled()) return;
+		if (this.raceHud?.store.getState().telemetryPage) this.updateTelemetry(deltaTime, player);
+	}
 
-		this.hudTimer += deltaTime;
-		if (this.hudTimer < UIManager.DEV_HUD_INTERVAL) return;
-		this.hudTimer = 0;
-
-		const speed = player.getCurrentSpeed();
-		const position = player.getPosition();
-		const rotation = player.getRotation();
-		const wheelAngle = player.getWheelAngle();
-
-		if (this.speedCounter) this.speedCounter.textContent = `${speed.toFixed(1)} km/h`;
-
-		if (this.positionCounter)
-			this.positionCounter.textContent = `X: ${position.x.toFixed(2)} Y: ${position.y.toFixed(2)} Z: ${position.z.toFixed(2)}`;
-
-		if (this.rotationCounter)
-			this.rotationCounter.textContent = `X: ${rotation?.x.toFixed(2)} Y: ${rotation?.y.toFixed(2)} Z: ${rotation?.z.toFixed(2)}`;
-
-		if (this.wheelAngleCounter) this.wheelAngleCounter.textContent = wheelAngle.toFixed(2) + "°";
-
-		this.updateTelemetry(player.getTelemetry());
+	/** Abre uma página de telemetria no lugar do conta-giros; null fecha */
+	setTelemetryPage(page: TelemetryPageId | null): void {
+		this.raceHud?.store.setTelemetryPage(page);
 	}
 
 	/** Dica curta no rodapé; null apaga */
@@ -227,29 +141,16 @@ export default class UIManager extends GameComponent {
 		hud.store.publish(deltaTime);
 	}
 
-	private updateTelemetry(telemetry: Readonly<VehicleTelemetry>): void {
-		if (this.accelerationCounter)
-			this.accelerationCounter.textContent = `long ${telemetry.longitudinalAccelerationG.toFixed(2)} g  lat ${telemetry.lateralAccelerationG.toFixed(2)} g`;
-		if (this.engineCounter) {
-			const gear = telemetry.gear === REVERSE_GEAR ? "R" : String(telemetry.gear);
-			this.engineCounter.textContent = `${gear}  ${telemetry.engineRpm.toFixed(0)} rpm`;
-		}
-
-		const toKiloNewton = telemetry.timeStep > 0 ? 1 / (telemetry.timeStep * 1000) : 0;
-		for (let i = 0; i < this.wheelCells.length; i++) {
-			const wheel = telemetry.wheels[i];
-			const cells = this.wheelCells[i];
-			if (!wheel) {
-				for (const column of WHEEL_COLUMNS) cells[column].textContent = "-";
-				continue;
-			}
-			cells.contact.textContent = wheel.inContact ? "sim" : "não";
-			cells.compression.textContent = (wheel.compression * 1000).toFixed(0);
-			cells.suspension.textContent = (wheel.suspensionForce / 1000).toFixed(2);
-			cells.longitudinal.textContent = (wheel.forwardImpulse * toKiloNewton).toFixed(2);
-			cells.lateral.textContent = (wheel.sideImpulse * toKiloNewton).toFixed(2);
-			cells.slipRatio.textContent = (wheel.slipRatio * 100).toFixed(1);
-			cells.slipAngle.textContent = ((wheel.slipAngle * 180) / Math.PI).toFixed(1);
-		}
+	private updateTelemetry(deltaTime: number, player: Player): void {
+		const source = (this.telemetrySource ??= {} as TelemetrySource);
+		source.telemetry = player.getTelemetry();
+		source.definition = player.getDefinition();
+		source.assists = player.getAssists();
+		source.settings = player.settings;
+		source.input = player.getInput();
+		source.position = player.chassisPose.position;
+		source.speedUnit = this.raceHud!.store.getState().speedUnit;
+		source.readPerformance = this.readPerformance;
+		this.raceHud!.store.telemetry.update(deltaTime, source);
 	}
 }

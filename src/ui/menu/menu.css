@@ -574,6 +574,20 @@
 	margin: calc(var(--u) * 24) calc(var(--u) * 6) calc(var(--u) * 6);
 }
 
+/* Aba Testes: um botão por nível de peça e as ações */
+.menu-presets--four {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.menu-tests .menu-skew {
+	width: 100%;
+	margin-top: calc(var(--u) * 12);
+}
+
+.menu-tests .menu-row {
+	margin-top: calc(var(--u) * 10);
+}
+
 /* Rodapé */
 .menu-footer {
 	display: flex;

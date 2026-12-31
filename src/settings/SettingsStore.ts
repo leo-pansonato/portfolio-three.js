@@ -1,11 +1,10 @@
+import { VehicleParts } from "../data/vehicles/parts";
 import { VehicleSettings } from "../vehicle/VehicleSettings";
 import { DEFAULT_SETTINGS, GameSettings, parseSettings } from "./settings";
 
 const STORAGE_KEY = "configuracoes";
 /** Muda quando o formato guardado deixar de ser compatível: o de outra versão é ignorado */
 const VERSION = 1;
-/** Onde o modo de desenvolvimento era guardado antes deste módulo */
-const LEGACY_DEV_MODE_KEY = "devMode";
 
 export type SettingsListener = (now: GameSettings, before: GameSettings) => void;
 
@@ -18,7 +17,7 @@ export default class SettingsStore {
 	private listeners: SettingsListener[] = [];
 
 	/** @param storage null = sem gravação */
-	constructor(private readonly storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null) {
+	constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null) {
 		this.state = this.read();
 	}
 
@@ -56,6 +55,12 @@ export default class SettingsStore {
 		this.set("vehicles", { [vehicleId]: { ...current, ...change } });
 	}
 
+	/** Muda peças da aba Testes num carro */
+	setTestParts(vehicleId: string, change: Partial<VehicleParts>): void {
+		const { parts } = this.state.tests;
+		this.set("tests", { parts: { ...parts, [vehicleId]: { ...parts[vehicleId], ...change } } });
+	}
+
 	/** Volta seções inteiras ao padrão */
 	restore(...sections: (keyof GameSettings)[]): void {
 		const next = { ...this.state };
@@ -73,13 +78,9 @@ export default class SettingsStore {
 	private read(): GameSettings {
 		try {
 			const text = this.storage?.getItem(STORAGE_KEY);
-			if (text) {
-				const saved = JSON.parse(text) as { version?: unknown; settings?: unknown } | null;
-				return parseSettings(saved?.version === VERSION ? saved.settings : null);
-			}
-			const devMode = this.storage?.getItem(LEGACY_DEV_MODE_KEY) === "true";
-			this.storage?.removeItem(LEGACY_DEV_MODE_KEY);
-			return parseSettings({ game: { devMode } });
+			if (!text) return DEFAULT_SETTINGS;
+			const saved = JSON.parse(text) as { version?: unknown; settings?: unknown } | null;
+			return parseSettings(saved?.version === VERSION ? saved.settings : null);
 		} catch {
 			return DEFAULT_SETTINGS;
 		}

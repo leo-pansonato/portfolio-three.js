@@ -2,7 +2,6 @@ import * as THREE from "three";
 
 import "./styles/main.css";
 
-import { PartLevel, uniformParts } from "./data/vehicles/parts";
 import { CameraMode } from "./data/vehicles/types";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
@@ -20,6 +19,7 @@ import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
 import type MenuStore from "./ui/menu/MenuStore";
 import { TRANSMISSION_NAMES } from "./ui/format";
+import { turnPage } from "./ui/telemetry/pages";
 import { describeAssists } from "./ui/telltales";
 import { TRANSMISSION_MODES } from "./vehicle/GearSelector";
 import { AssistSettings, NEXT_STABILITY } from "./vehicle/assists/DriverAssists";
@@ -49,8 +49,6 @@ const RENDER_CONFIG = {
 
 /** Tempo do carro novo só em linhas de luz, na troca de carro (ms) */
 const VEHICLE_NIGHT_TIME = 700;
-/** Valores de ?pecas=, na ordem dos níveis */
-const PART_TRIALS = ["fabrica", "rua", "esporte", "pista"];
 
 /** O que cada qualidade muda além dos passes de imagem: resolução máxima e lado dos mapas de sombra (px) */
 const QUALITY: Record<PostQuality, { pixelRatio: number; shadowMapSize: number }> = {
@@ -103,6 +101,8 @@ class Game {
 	/** Qualidade em uso; a da URL vale até o jogador escolher outra */
 	private quality: PostQuality = this.settings.getState().graphics.quality;
 	private worldReady: Promise<void> = Promise.resolve();
+	/** ?pista=prova: volta de teste com relevo */
+	private readonly onTestTrack = this.url.get("pista") === "prova";
 	private paused = false;
 	/** Com o jogo pausado, só redesenha quando algo muda */
 	private needsRedraw = false;
@@ -133,7 +133,7 @@ class Game {
 	 */
 	async initialize(): Promise<void> {
 		if (this.url.get("ao") === "0") vehicleOcclusion.value = 0;
-		devMode.setEnabled(this.settings.getState().game.devMode);
+		devMode.setEnabled(this.settings.getState().tests.debugLines);
 
 		// instanciando a cena
 		this.scene = new THREE.Scene();
@@ -176,10 +176,9 @@ class Game {
 		if (container) container.appendChild(this.renderer.domElement);
 
 		// criando componentes do jogo
-		this.ui = new UIManager();
+		this.ui = new UIManager(this.performanceManager.read);
 		this.inputManager = new InputManager();
-		// ?pista=prova: volta de teste com relevo
-		const road = this.url.get("pista") === "prova" ? testTrack : null;
+		const road = this.onTestTrack ? testTrack : null;
 		this.environment = new Environment(this.scene, this.physicsManager, this.renderer, road);
 		this.lightingManager = new LightingManager(this.scene, this.camera);
 		if (postSettings.enabled) {
@@ -216,8 +215,6 @@ class Game {
 				return entrance;
 			},
 		};
-		// ?pecas=rua, esporte ou pista: todas as peças nesse nível, para teste
-		const parts = uniformParts(Math.max(0, PART_TRIALS.indexOf(this.url.get("pecas") ?? "")) as PartLevel);
 		this.player = new Player(
 			this.scene,
 			this.inputManager.frame,
@@ -226,7 +223,7 @@ class Game {
 			preparation,
 			lightCar,
 			this.settings.getState().game.vehicleId,
-			() => parts,
+			(id) => this.settings.getState().tests.parts[id],
 		);
 		this.cameraController = new CameraController(
 			this.camera,
@@ -303,10 +300,13 @@ class Game {
 
 	/** Leva aos sistemas o que mudou nas escolhas do jogador; sem `before`, leva tudo */
 	private applySettings(now: GameSettings, before?: GameSettings): void {
-		if (now.game !== before?.game) {
-			devMode.setEnabled(now.game.devMode);
-			this.ui.setSpeedUnit(now.game.speedUnit);
+		if (now.game !== before?.game) this.ui.setSpeedUnit(now.game.speedUnit);
+		if (now.telemetry !== before?.telemetry) {
+			const page = now.telemetry.open ? now.telemetry.page : null;
+			this.ui.setTelemetryPage(page);
+			this.performanceManager.setEnabled(page === "desempenho");
 		}
+		devMode.setEnabled(now.tests.debugLines);
 		if (now.camera !== before?.camera) {
 			this.cameraController.sensitivity = now.camera.sensitivity;
 			this.cameraController.invertY = now.camera.invertY;
@@ -376,6 +376,19 @@ class Game {
 					this.setPaused(false);
 					this.selectVehicle(id);
 				},
+				heatBrakes: () => {
+					this.setPaused(false);
+					this.player.physics.heatBrakes();
+					this.ui.notify("Freios no limite: acelere e freie forte");
+				},
+				onTestTrack: this.onTestTrack,
+				switchTrack: () => {
+					const url = new URL(window.location.href);
+					if (this.onTestTrack) url.searchParams.delete("pista");
+					else url.searchParams.set("pista", "prova");
+					window.location.assign(url);
+				},
+				exportPerformance: () => this.performanceManager.download(),
 			},
 			this.player.vehicleId,
 		);
@@ -391,6 +404,7 @@ class Game {
 		this.inputManager.menuOpen = paused;
 		this.audio.setPaused(paused);
 		this.ui.setPaused(paused);
+		if (!paused) this.player.refit();
 		if (!paused && this.relockPointer) this.inputManager.lockPointer();
 	}
 
@@ -433,13 +447,20 @@ class Game {
 		this.ui.notify(`Câmbio ${TRANSMISSION_NAMES[transmission].toLowerCase()}`);
 	}
 
+	private turnTelemetryPage(step: number): void {
+		const { open, page } = this.settings.getState().telemetry;
+		if (open) this.settings.set("telemetry", { page: turnPage(page, step) });
+	}
+
 	/** Ações discretas do input tratadas por quem é dono de cada uma */
 	private bindInputActions(): void {
 		const input = this.inputManager;
 		const settings = this.settings;
 		input.on("togglePause", () => this.setPaused(!this.paused));
 		input.onPointerLost = () => this.setPaused(true);
-		input.on("toggleDevMode", () => settings.set("game", { devMode: !devMode.isEnabled() }));
+		input.on("toggleTelemetry", () => settings.set("telemetry", { open: !settings.getState().telemetry.open }));
+		input.on("previousTelemetryPage", () => this.turnTelemetryPage(-1));
+		input.on("nextTelemetryPage", () => this.turnTelemetryPage(1));
 		input.on("cycleCamera", () => {
 			this.cameraController.cycleCameraMode();
 			settings.set("camera", { mode: this.cameraController.mode });
@@ -519,7 +540,7 @@ class Game {
 		// renderizar cena (Three.js)
 		performanceManager.beginDraw();
 		this.render();
-		performanceManager.endDraw(interval);
+		performanceManager.endDraw();
 	}
 
 	/** Um quadro com o tempo parado: a câmera pode ter mudado no menu */

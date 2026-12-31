@@ -183,7 +183,7 @@ describe("InputManager — ações discretas", () => {
 	function record(input: InputManager): InputAction[] {
 		const fired: InputAction[] = [];
 		for (const action of [
-			"toggleDevMode",
+			"toggleTelemetry",
 			"cycleCamera",
 			"selectVehicle1",
 			"selectVehicle2",
@@ -211,7 +211,7 @@ describe("InputManager — ações discretas", () => {
 		expect(fired).toEqual([
 			"cycleCamera",
 			"cycleCamera",
-			"toggleDevMode",
+			"toggleTelemetry",
 			"selectVehicle1",
 			"selectVehicle2",
 			"resetVehicle",
