@@ -5,7 +5,8 @@ import * as THREE from "three";
 import DawnTransition from "../render/DawnTransition";
 import { ModelEntrance } from "../render/VehicleView";
 
-/** Tempo para os discos de freio esquentarem na tomada da roda (s) */
+/** Na tomada da roda, os discos esquentam até esta temperatura (°C), neste tempo (s) */
+const BRAKE_SHOW_TEMPERATURE = 800;
 const BRAKE_WARM_TIME = 2;
 /** Na tomada da lanterna, a luz de freio espera e acende nestes tempos (s) */
 const BRAKE_LIGHT_DELAY = 1.2;
@@ -29,6 +30,7 @@ export default class GarageOpening {
 	/** Houve passeio; `playing` diz se ainda há */
 	private started = false;
 	private playing = false;
+	/** Quanto os discos já esquentaram na tomada da roda (0–1) */
 	private brakeHeat = 0;
 	private shot: string | null = null;
 	private shotTime = 0;
@@ -83,7 +85,7 @@ export default class GarageOpening {
 		this.player.showBrakeLights(THREE.MathUtils.smoothstep(lightTime, 0, BRAKE_LIGHT_RISE));
 		if (this.shot === "roda") {
 			this.brakeHeat = Math.min(1, this.brakeHeat + deltaTime / BRAKE_WARM_TIME);
-			this.player.warmBrakes(this.brakeHeat);
+			this.player.warmBrakes(this.brakeHeat * BRAKE_SHOW_TEMPERATURE);
 		}
 		const { throttle, brake, steer, handbrake } = this.controls.frame;
 		const driving = throttle + brake + Math.abs(steer) > TAKEOVER_INPUT || handbrake;

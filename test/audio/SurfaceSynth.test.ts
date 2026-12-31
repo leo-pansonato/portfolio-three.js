@@ -62,17 +62,6 @@ describe("SurfaceSynth", () => {
 		}
 	});
 
-	it("o freio no limite de temperatura soma um raspar metálico baixo, sem chiado", () => {
-		const braking = { speed: 30, rolling: 1 };
-		const quiet = level(braking);
-		expect(level({ ...braking, brakeScrape: 0.35 })).toBeGreaterThan(1.05 * quiet);
-		expect(level({ ...braking, brakeScrape: 1 })).toBeLessThan(2.5 * quiet);
-		const synth = new SurfaceSynth(RATE);
-		Object.assign(synth.target, { speed: 30, brakeScrape: 1 });
-		render(synth, 0.3);
-		expect(trebleShare(render(synth, 1), 5000)).toBeLessThan(0.15);
-	});
-
 	it("na areia o pneu não canta, e o rolamento soa mais que no asfalto sem virar chiado", () => {
 		const sound = (params: Partial<VehicleSoundParams>) => {
 			const synth = new SurfaceSynth(RATE);

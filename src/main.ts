@@ -26,6 +26,7 @@ import { AssistSettings, NEXT_STABILITY } from "./vehicle/assists/DriverAssists"
 import AdaptiveResolution from "./render/AdaptiveResolution";
 import LoadProgress from "./loaders/LoadProgress";
 import { compiledFraction, compileMaterials, Priority } from "./render/gpuWarmup";
+import { SCRAPE_EFFICIENCY } from "./vehicle/brakeScrape";
 import { createDiscMaterial } from "./render/BrakeGlow";
 import DawnTransition from "./render/DawnTransition";
 import LightCar from "./render/LightCar";
@@ -388,7 +389,8 @@ class Game {
 				},
 				heatBrakes: () => {
 					this.setPaused(false);
-					this.player.physics.heatBrakes();
+					// um pouco além de onde o metal raspa: até chegar à freada, o disco esfria
+					this.player.physics.heatBrakes(SCRAPE_EFFICIENCY - 0.05);
 					this.ui.notify("Freios no limite: acelere e freie forte");
 				},
 				onTestTrack: this.onTestTrack,

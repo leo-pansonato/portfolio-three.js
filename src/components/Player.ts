@@ -238,9 +238,9 @@ export default class Player extends Entity {
 		return this.view.isComplete;
 	}
 
-	/** Leva os discos de freio pelo menos a este calor (0–1), só no visual */
-	warmBrakes(heat: number): void {
-		this.view.brakes?.warmTo(heat);
+	/** Leva os discos de freio pelo menos a esta temperatura (°C), só no visual */
+	warmBrakes(temperature: number): void {
+		this.view.brakes?.warmTo(temperature);
 	}
 
 	/** Acende as luzes de freio com o pedal solto (0–1), só no visual */
