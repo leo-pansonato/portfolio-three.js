@@ -1,5 +1,8 @@
+import { useSyncExternalStore } from "react";
+
 import type { VehicleDefinition } from "../../../data/vehicles";
 import { PART_KINDS, PART_LEVELS, PartKind, PartLevel, uniformParts } from "../../../data/vehicles/parts";
+import type ProgressStore from "../../../persistence/ProgressStore";
 import { Choice, SkewButton, Toggle } from "../controls";
 import type { MenuActions } from "../mountMenu";
 import { TabProps } from "./TabProps";
@@ -20,12 +23,14 @@ const PARTS: Readonly<Record<PartKind, { label: string; hint: string }>> = {
 interface TestsTabProps extends TabProps {
 	vehicleId: string;
 	vehicle: Readonly<VehicleDefinition>;
+	progress: ProgressStore;
 	actions: MenuActions;
 }
 
 /** O que já está no jogo mas ainda não tem lugar próprio nele, pronto para experimentar */
-export default function TestsTab({ settings, state, vehicleId, vehicle, actions }: TestsTabProps) {
+export default function TestsTab({ settings, state, vehicleId, vehicle, progress, actions }: TestsTabProps) {
 	const parts = state.tests.parts[vehicleId];
+	const { credits } = useSyncExternalStore(progress.subscribe, progress.getState).progress;
 	return (
 		<>
 			<h2>Testar peças no {vehicle.name}</h2>
@@ -62,6 +67,8 @@ export default function TestsTab({ settings, state, vehicleId, vehicle, actions 
 					<SkewButton onClick={actions.switchTrack}>
 						{actions.onTestTrack ? "Voltar ao pátio" : "Pista com relevo"}
 					</SkewButton>
+					<SkewButton onClick={() => actions.earnCredits(1000)}>+1.000 créditos</SkewButton>
+					<small>Saldo: {credits.toLocaleString("pt-BR")} créditos</small>
 					<SkewButton onClick={actions.exportPerformance}>Exportar desempenho</SkewButton>
 					<Toggle
 						label="Linhas de depuração"

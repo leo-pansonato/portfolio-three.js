@@ -2,7 +2,7 @@
 
 Índice vivo. Comece por aqui, siga a ordem da tabela e volte para saber em que ponto o plano está.
 
-- **Situação:** planejamento concluído e revisado em 2026-12-30. Construção iniciada em 2026-12-30: T01.1, T02.1 a T02.5 e T03.1 a T03.7 e T10.1 concluídas; T01.2 feita na máquina atual ([medição](../medicoes/2026-12-30-linha-de-base.md)).
+- **Situação:** planejamento concluído e revisado em 2026-12-30. Construção iniciada em 2026-12-30: T01.1, T02.1 a T02.5 e T03.1 a T03.7, T10.1 e T10.3 concluídas; T01.2 feita na máquina atual ([medição](../medicoes/2026-12-30-linha-de-base.md)).
 - **Início:** 2026-12-30.
 - **Próxima ação:** ver [Próxima ação](#próxima-ação).
 
@@ -68,7 +68,7 @@ Estado do **planejamento**; validação no jogo é outra coisa e está nos crit�
 ## Próxima ação
 
 1. **Usuário:** o plano foi aprovado em 2026-12-30; faltam as [decisões em aberto](15-roteiro-de-construcao-e-revisao.md#decisões-do-usuário).
-2. **Construção:** T10.3, progresso salvo; a T03.8 (sessão com pessoas) depende do usuário. A ordem é [funcional primeiro](15-roteiro-de-construcao-e-revisao.md#ordem-de-execução-funcional-primeiro), a pedido do usuário.
+2. **Construção:** o bloco 4, estrada gerada, começando pela T04.2; a T03.8 (sessão com pessoas) depende do usuário. A ordem é [funcional primeiro](15-roteiro-de-construcao-e-revisao.md#ordem-de-execução-funcional-primeiro), a pedido do usuário.
 
 **Para retomar em outra sessão:** ler este índice, as decisões e o documento da entrega em curso. Tarefa concluída é registrada no `ROADMAP.md`; decisão alterada, em `decisoes.md`.
 

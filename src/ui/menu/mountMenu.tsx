@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 
 import "./menu.css";
 
+import type ProgressStore from "../../persistence/ProgressStore";
 import type SettingsStore from "../../settings/SettingsStore";
 import MenuStore from "./MenuStore";
 import PauseMenu from "./PauseMenu";
@@ -16,6 +17,8 @@ export interface MenuActions {
 	/** Recarrega o jogo no outro cenário */
 	switchTrack(): void;
 	readonly onTestTrack: boolean;
+	/** Ganho de teste (créditos) */
+	earnCredits(credits: number): void;
 	/** Baixa a última medição da página Desempenho */
 	exportPerformance(): void;
 }
@@ -33,6 +36,7 @@ function preloadFonts(): void {
 export function mountMenu(
 	container: HTMLElement,
 	settings: SettingsStore,
+	progress: ProgressStore,
 	actions: MenuActions,
 	vehicleId: string,
 ): MountedMenu {
@@ -43,7 +47,7 @@ export function mountMenu(
 	// só depois da página pronta: a primeira abertura não espera a fonte nem ela atrasa o jogo
 	window.addEventListener("load", preloadFonts, { once: true });
 	const root = createRoot(container);
-	root.render(<PauseMenu store={store} settings={settings} actions={actions} />);
+	root.render(<PauseMenu store={store} settings={settings} progress={progress} actions={actions} />);
 	return {
 		store,
 		dispose() {

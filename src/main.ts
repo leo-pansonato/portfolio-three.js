@@ -35,6 +35,10 @@ import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
 import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProcessing";
+import { earn } from "./game/progress/progress";
+import { claimWriter } from "./persistence/claimWriter";
+import IndexedDbStorage from "./persistence/IndexedDbStorage";
+import ProgressStore from "./persistence/ProgressStore";
 import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
 import { GameSettings } from "./settings/settings";
@@ -100,6 +104,7 @@ class Game {
 	private readonly url = new URLSearchParams(window.location.search);
 	/** Qualidade em uso; a da URL vale até o jogador escolher outra */
 	private quality: PostQuality = this.settings.getState().graphics.quality;
+	private readonly progressStore = new ProgressStore(new IndexedDbStorage(), claimWriter);
 	private worldReady: Promise<void> = Promise.resolve();
 	/** ?pista=prova: volta de teste com relevo */
 	private readonly onTestTrack = this.url.get("pista") === "prova";
@@ -265,6 +270,10 @@ class Game {
 
 		// redimensionamento de tela
 		window.addEventListener("resize", () => this.handleResize());
+		// último aviso confiável antes de a página fechar
+		document.addEventListener("visibilitychange", () => {
+			if (document.hidden) this.progressStore.save();
+		});
 		// durante o passeio de abertura não há o que pausar
 		window.addEventListener("blur", () => {
 			if (!this.cameraController.isInspecting) this.setPaused(true);
@@ -366,6 +375,7 @@ class Game {
 	private mountMenu(): void {
 		const menu = this.ui.mountMenu(
 			this.settings,
+			this.progressStore,
 			{
 				resume: () => this.setPaused(false),
 				resetVehicle: () => {
@@ -388,6 +398,8 @@ class Game {
 					else url.searchParams.set("pista", "prova");
 					window.location.assign(url);
 				},
+				earnCredits: (credits) =>
+					void this.progressStore.commit(`teste:${Date.now()}`, (progress) => earn(progress, credits)),
 				exportPerformance: () => this.performanceManager.download(),
 			},
 			this.player.vehicleId,
@@ -404,7 +416,8 @@ class Game {
 		this.inputManager.menuOpen = paused;
 		this.audio.setPaused(paused);
 		this.ui.setPaused(paused);
-		if (!paused) this.player.refit();
+		if (paused) this.progressStore.save();
+		else this.player.refit();
 		if (!paused && this.relockPointer) this.inputManager.lockPointer();
 	}
 
@@ -524,6 +537,9 @@ class Game {
 		// atualizar fisica
 		this.physicsManager.update(deltaTime);
 		performanceManager.lap("física");
+		const { speed } = this.player.getTelemetry();
+		// parado, a suspensão assentando não conta como distância
+		if (speed > 0.5) this.progressStore.drive(this.player.vehicleId, speed * deltaTime, deltaTime);
 
 		// atualizar lógica do Jogo (componentes)
 		this.update(deltaTime);

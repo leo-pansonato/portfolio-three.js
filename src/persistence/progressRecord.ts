@@ -1,0 +1,49 @@
+import { parseProgress, Progress } from "../game/progress/progress";
+
+/** Formato atual do que é guardado e exportado; ao mudá-lo, some 1 e acrescente a conversão */
+export const PROGRESS_VERSION = 1;
+
+/** Leva o progresso da versão do índice + 1 para a seguinte: a posição 0 converte da 1 para a 2 */
+export type Conversion = (old: unknown) => unknown;
+const CONVERSIONS: readonly Conversion[] = [];
+
+export interface ProgressRecord {
+	readonly version: number;
+	/** Data e hora da gravação (ISO 8601) */
+	readonly savedAt: string;
+	readonly progress: Progress;
+}
+
+export type OpenedRecord =
+	| { readonly state: "bom"; readonly progress: Progress }
+	/** Nada guardado, dado danificado ou gravado por um jogo mais novo que este */
+	| { readonly state: "vazio" | "danificado" | "versao-nova" };
+
+export function createRecord(progress: Progress): ProgressRecord {
+	return { version: PROGRESS_VERSION, savedAt: new Date().toISOString(), progress };
+}
+
+/** Confere um registro e o converte, versão a versão, até a atual */
+export function openRecord(value: unknown, conversions = CONVERSIONS, current = PROGRESS_VERSION): OpenedRecord {
+	if (value === undefined) return { state: "vazio" };
+	const { version, progress } = (value ?? {}) as Partial<Record<keyof ProgressRecord, unknown>>;
+	if (!Number.isInteger(version) || (version as number) < 1) return { state: "danificado" };
+	if ((version as number) > current) return { state: "versao-nova" };
+	try {
+		let data = progress;
+		for (let from = version as number; from < current; from++) data = conversions[from - 1](data);
+		const parsed = parseProgress(data);
+		return parsed ? { state: "bom", progress: parsed } : { state: "danificado" };
+	} catch {
+		return { state: "danificado" };
+	}
+}
+
+/** Registro a partir do texto de um arquivo exportado */
+export function openFile(text: string): OpenedRecord {
+	try {
+		return openRecord(JSON.parse(text) as unknown);
+	} catch {
+		return { state: "danificado" };
+	}
+}
