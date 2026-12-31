@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import FrameProfiler, { summarize, TimeSummary } from "../diagnostics/FrameProfiler";
+import FrameProfiler, { summarize } from "../diagnostics/FrameProfiler";
 import GpuTimer from "../diagnostics/GpuTimer";
-import { devMode } from "./DevModeManager";
+import type { PerformanceReading } from "../ui/telemetry/TelemetryFeed";
 
 /** Etapas do quadro, na ordem em que o loop as percorre */
 const SECTIONS = ["física", "cena", "som", "painel", "desenho"] as const;
@@ -14,24 +14,22 @@ const ROWS = [
 	["cpu", "CPU"],
 	...SECTIONS.map((name) => [name, `· ${name}`] as const),
 ] as const;
-const COLUMNS = ["median", "p95", "p99", "max"] as const satisfies readonly (keyof TimeSummary)[];
 
-/** Intervalo entre atualizações do painel (s) e quadros que ele resume */
-const PANEL_INTERVAL = 0.5;
+/** Quadros que o painel resume */
 const PANEL_FRAMES = 300;
 
 /**
- * Medidor de desempenho do modo de desenvolvimento: tempo de CPU por etapa e de GPU por quadro, no painel e em arquivo.
- * Com o modo desligado, não mede nada.
+ * Medidor de desempenho: tempo de CPU por etapa e de GPU por quadro, para a página da telemetria e em arquivo.
+ * Com a página fechada, não mede nada.
  */
 export default class PerformanceManager {
 	private readonly profiler = new FrameProfiler<Section>(SECTIONS);
 	private readonly gpuTimer: GpuTimer;
 	private readonly addGpu = (time: number) => this.profiler.addGpu(time);
-	private readonly cells: HTMLElement[][] = [];
-	private readonly drawInfo = document.createElement("span");
+	private enabled = false;
 	private measuring = false;
-	private panelTime = 0;
+	private drawCalls = 0;
+	private triangles = 0;
 
 	/** @param describe contexto da medição que só o jogo conhece (carro, qualidade…) */
 	constructor(
@@ -41,18 +39,21 @@ export default class PerformanceManager {
 		this.gpuTimer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext);
 		// um quadro tem vários passes; a contagem é a soma deles
 		renderer.info.autoReset = false;
-		this.mountPanel(document.getElementById("performance-panel"));
-		devMode.subscribe("performance", (enabled) => {
-			// desligar vale já; ligar, só do próximo quadro em diante, para não medir um pela metade
-			if (!enabled) this.measuring = false;
-			this.profiler.clear();
-		});
+	}
+
+	/** Ligar apaga a medição anterior; desligar a guarda, para exportar */
+	setEnabled(enabled: boolean): void {
+		if (enabled === this.enabled) return;
+		this.enabled = enabled;
+		// desligar vale já; ligar, só do próximo quadro em diante, para não medir um pela metade
+		if (enabled) this.profiler.clear();
+		else this.measuring = false;
 	}
 
 	/** Começo do quadro; `interval` é o tempo desde o anterior (s) */
 	begin(interval: number): void {
 		this.renderer.info.reset();
-		this.measuring = devMode.isEnabled();
+		this.measuring = this.enabled;
 		if (this.measuring) this.profiler.begin(interval * 1000);
 	}
 
@@ -66,17 +67,27 @@ export default class PerformanceManager {
 	}
 
 	/** Fim do desenho, que é a última etapa */
-	endDraw(interval: number): void {
+	endDraw(): void {
 		this.gpuTimer.end();
 		if (!this.measuring) return;
 		this.profiler.lap("desenho");
 		this.profiler.end();
 		this.gpuTimer.poll(this.addGpu);
-		this.panelTime += interval;
-		if (this.panelTime < PANEL_INTERVAL) return;
-		this.panelTime = 0;
-		this.updatePanel();
+		this.drawCalls = this.renderer.info.render.calls;
+		this.triangles = this.renderer.info.render.triangles;
 	}
+
+	/** Últimos segundos resumidos, para a página da telemetria */
+	readonly read = (): PerformanceReading => ({
+		rows: ROWS.map(([name, label]) => {
+			const samples = this.profiler.samples(name, PANEL_FRAMES);
+			return { label, summary: samples.length > 0 ? summarize(samples) : null };
+		}),
+		drawCalls: this.drawCalls,
+		triangles: this.triangles,
+		heapMB: readHeap(),
+		resolution: [this.renderer.domElement.width, this.renderer.domElement.height],
+	});
 
 	/** Resumo e amostras dos últimos quadros (ms), com o que é preciso para comparar duas medições */
 	report(): Record<string, unknown> {
@@ -91,8 +102,8 @@ export default class PerformanceManager {
 			gpu: gl.getParameter(debugInfo?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) as string,
 			gpuTimer: this.gpuTimer.available,
 			resolution: [domElement.width, domElement.height],
-			drawCalls: info.render.calls,
-			triangles: info.render.triangles,
+			drawCalls: this.drawCalls,
+			triangles: this.triangles,
 			geometries: info.memory.geometries,
 			textures: info.memory.textures,
 			heapMB: readHeap(),
@@ -102,49 +113,13 @@ export default class PerformanceManager {
 		};
 	}
 
-	private download(): void {
+	/** Baixa o relatório como arquivo */
+	download(): void {
 		const link = document.createElement("a");
 		link.href = URL.createObjectURL(new Blob([JSON.stringify(this.report())], { type: "application/json" }));
 		link.download = `medicao-${new Date().toISOString().slice(0, 19).replaceAll(":", "-")}.json`;
 		link.click();
 		URL.revokeObjectURL(link.href);
-	}
-
-	private mountPanel(container: HTMLElement | null): void {
-		if (!container) return;
-		const table = document.createElement("table");
-		table.className = "telemetry";
-		const head = table.createTHead().insertRow();
-		for (const title of ["ms", "mediana", "p95", "p99", "máx."]) {
-			const cell = document.createElement("th");
-			cell.textContent = title;
-			head.appendChild(cell);
-		}
-		const body = table.createTBody();
-		for (const [, label] of ROWS) {
-			const row = body.insertRow();
-			const name = document.createElement("th");
-			name.textContent = label;
-			row.appendChild(name);
-			this.cells.push(COLUMNS.map(() => row.insertCell()));
-		}
-		const button = document.createElement("button");
-		button.textContent = "Exportar medição";
-		button.addEventListener("click", () => this.download());
-		container.append(table, this.drawInfo, button);
-	}
-
-	private updatePanel(): void {
-		ROWS.forEach(([name], row) => {
-			const samples = this.profiler.samples(name, PANEL_FRAMES);
-			const summary = summarize(samples);
-			COLUMNS.forEach((column, i) => {
-				const cell = this.cells[row]?.[i];
-				if (cell) cell.textContent = samples.length > 0 ? summary[column].toFixed(2) : "–";
-			});
-		});
-		const { calls, triangles } = this.renderer.info.render;
-		this.drawInfo.textContent = `${calls} chamadas · ${(triangles / 1000).toFixed(0)} mil triângulos · ${readHeap() ?? "–"} MB`;
 	}
 }
 

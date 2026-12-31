@@ -36,6 +36,8 @@ export interface WheelTelemetry {
 	brakeTemperature: number;
 	/** Calor que a frenagem põe no disco (W) */
 	brakePower: number;
+	/** Parte da força pedida que a pastilha entrega (0–1; menos de 1 superaquecida) */
+	brakeEfficiency: number;
 	/** Torque com que o piso segura a roda, além do rolamento no asfalto (N·m, ≥ 0) */
 	surfaceDragTorque: number;
 	/** Aspereza do piso sob a roda (0–1; 0 sem contato) */
@@ -75,6 +77,8 @@ export interface VehicleTelemetry {
 	clutchLocked: boolean;
 	/** Carga do motor: fração do torque a plena carga pedida na rotação, com lenta e corte (0–1) */
 	engineLoad: number;
+	/** Torque líquido no virabrequim (N·m; negativo com freio-motor) */
+	engineTorque: number;
 	/** Corte de giro retirando acelerador pedido no último passo */
 	revLimiterActive: boolean;
 	wheels: WheelTelemetry[];
@@ -98,6 +102,7 @@ export function createVehicleTelemetry(): VehicleTelemetry {
 		clutchSlipRpm: 0,
 		clutchLocked: false,
 		engineLoad: 0,
+		engineTorque: 0,
 		revLimiterActive: false,
 		wheels: [],
 	};
@@ -122,6 +127,7 @@ export function createWheelTelemetry(suspensionRestLength: number): WheelTelemet
 		surfaceTemperature: 0,
 		brakeTemperature: 0,
 		brakePower: 0,
+		brakeEfficiency: 1,
 		surfaceDragTorque: 0,
 		surfaceRoughness: 0,
 		surfaceLooseness: 0,

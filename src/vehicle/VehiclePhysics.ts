@@ -233,6 +233,12 @@ export default class VehiclePhysics {
 		for (let i = 0; i < torques.length; i++) torques[i] *= this.brakeHeat[i].force;
 	}
 
+	/** Leva os discos pelo menos à temperatura em que a pastilha começa a perder força, para teste */
+	heatBrakes(): void {
+		const { fadeTemperature } = this.definition.configs.brakeDiscs;
+		for (const disc of this.brakeHeat) disc.temperature = Math.max(disc.temperature, fadeTemperature);
+	}
+
 	/**
 	 * Guarda os comandos para as rodas (esterço nas dianteiras, freio de cada uma) e para
 	 * o trem de força, e aplica o ar ao chassi
@@ -518,6 +524,11 @@ export default class VehiclePhysics {
 		telemetry.clutchLocked = driveline.clutchLocked;
 		const throttle = this.drivelineCommands.throttle;
 		telemetry.engineLoad = driveline.engine.effectiveThrottle(telemetry.engineRpm, throttle);
+		telemetry.engineTorque = driveline.engine.torque(
+			driveline.engineSpeed,
+			throttle,
+			this.drivelineCommands.torqueMultiplier,
+		);
 		telemetry.revLimiterActive = throttle > 0 && driveline.engine.revLimiterCut(telemetry.engineRpm) > 0;
 		const velocity = this.chassisBody.getLinearVelocity(this.tempVelocity);
 		this.chassisBody.getRotation(this.tempQuaternion);
@@ -582,6 +593,7 @@ export default class VehiclePhysics {
 			if (dt > 0) heat.step(friction, Math.abs(tire.angularVelocity) * radius, telemetry.speed, dt);
 			wheel.surfaceTemperature = heat.surface;
 			wheel.brakeTemperature = this.brakeHeat[i].temperature;
+			wheel.brakeEfficiency = this.brakeHeat[i].force;
 			wheel.vaporPower = heat.vaporPower;
 		}
 	}

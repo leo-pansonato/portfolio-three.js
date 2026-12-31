@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import Player from "../../src/components/Player";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
+import { STOCK_PARTS, uniformParts, VehicleParts } from "../../src/data/vehicles/parts";
+import FlatSurface from "../../src/world/FlatSurface";
+import { SurfaceProbe } from "../../src/world/SurfaceProbe";
 import { gearRatio } from "../../src/vehicle/GearSelector";
 import { createVehicleSettings } from "../../src/vehicle/VehicleSettings";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
@@ -27,10 +30,10 @@ vi.mock("../../src/loaders/ModelLoader", () => ({
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function createPlayer() {
+async function createPlayer(surface: SurfaceProbe = NO_SURFACE, partsOf?: (id: string) => VehicleParts) {
 	const scene = new THREE.Scene();
 	const physics = await RapierPhysicsWorld.create(scene);
-	const player = new Player(scene, new ScriptedInput(), physics, NO_SURFACE);
+	const player = new Player(scene, new ScriptedInput(), physics, surface, null, null, undefined, partsOf);
 	return { scene, physics, player };
 }
 
@@ -52,6 +55,23 @@ describe("ciclo de vida do veículo", () => {
 		// cada troca descarta o placeholder e o modelo anterior (chassi + rodas)
 		expect(disposeSpy.mock.calls.length).toBeGreaterThanOrEqual(20 * 2);
 		disposeSpy.mockRestore();
+	});
+
+	it("peças novas entram com o carro no lugar em que está; as mesmas não o remontam", async () => {
+		let parts = STOCK_PARTS;
+		const { player } = await createPlayer(new FlatSurface(1000), () => parts);
+		const place = () => player.physics.chassisBody.getPosition(new THREE.Vector3());
+		player.physics.placeOnSurface({ x: 40, y: 0, z: -7 }, { x: 0, z: 1 });
+		const before = player.physics;
+		player.refit();
+		expect(player.physics).toBe(before);
+
+		const stockMass = player.getDefinition().physics.mass;
+		parts = uniformParts(3);
+		player.refit();
+		expect(player.getDefinition().physics.mass).toBeLessThan(stockMass);
+		expect([place().x, place().z]).toEqual([40, -7]);
+		expect(player.physics.forwardDirection().z).toBeCloseTo(1, 6);
 	});
 
 	it("o semiautomático escolhido vale ao voltar para o carro, e os pedidos chegam ao câmbio", async () => {

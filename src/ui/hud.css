@@ -48,7 +48,7 @@
 	font-weight: var(--hud-weight-regular);
 	letter-spacing: 0.02em;
 	text-shadow: 0 calc(var(--hud-u) * 2) calc(var(--hud-u) * 10) var(--hud-color-shadow);
-	animation: hud-enter var(--hud-enter-ms) 1.5s var(--hud-ease-out) both;
+	animation: hud-enter var(--hud-enter-ms) var(--hud-ease-out) both;
 }
 
 /* Conta-giros */

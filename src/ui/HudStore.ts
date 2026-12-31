@@ -2,6 +2,8 @@ import { VehicleAssistsConfig } from "../data/vehicles/types";
 import { HudVehicleSpec } from "./gauge";
 import { LAMPS_IDLE, LampStates } from "./telltales";
 import type { SpeedUnit } from "../settings/settings";
+import type { TelemetryPageId } from "./telemetry/pages";
+import TelemetryFeed from "./telemetry/TelemetryFeed";
 
 /** Snapshot por quadro escrito pelo jogo e só lido pela UI (reaproveitado, sem alocação) */
 export interface HudFrame {
@@ -25,6 +27,8 @@ export interface HudState {
 	readonly assists: Readonly<VehicleAssistsConfig> | null;
 	/** Luzes do painel */
 	readonly lamps: LampStates;
+	/** Página de telemetria no lugar do conta-giros; null = fechada */
+	readonly telemetryPage: TelemetryPageId | null;
 	/** Dica curta no rodapé; null = nenhuma */
 	readonly hint: string | null;
 	readonly gear: number;
@@ -41,6 +45,7 @@ export type HudFrameListener = (frame: Readonly<HudFrame>, dt: number) => void;
  */
 export default class HudStore {
 	readonly frame: HudFrame = { speedKmh: 0, engineRpm: 0, gear: 1, refusedShifts: 0 };
+	readonly telemetry = new TelemetryFeed();
 	private state: HudState;
 	private listeners: (() => void)[] = [];
 	private frameListeners: HudFrameListener[] = [];
@@ -53,6 +58,7 @@ export default class HudStore {
 			spec: null,
 			assists: null,
 			lamps: LAMPS_IDLE,
+			telemetryPage: null,
 			hint: null,
 			gear: 1,
 			previousGear: 1,
@@ -94,6 +100,11 @@ export default class HudStore {
 	setLamps(lamps: LampStates): void {
 		if (this.state.lamps === lamps) return;
 		this.update({ ...this.state, lamps });
+	}
+
+	setTelemetryPage(telemetryPage: TelemetryPageId | null): void {
+		if (this.state.telemetryPage === telemetryPage) return;
+		this.update({ ...this.state, telemetryPage });
 	}
 
 	setHint(hint: string | null): void {

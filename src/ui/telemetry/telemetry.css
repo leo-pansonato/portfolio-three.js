@@ -1,0 +1,296 @@
+/* Medidas da referência (Forza Horizon 5) em unidades do HUD: 1 --hud-u ≈ 1 px a 1080p */
+.tele {
+	--tele-ink: #fff;
+	--tele-label: rgba(70, 34, 78, 0.82);
+	--tele-line: rgba(255, 255, 255, 0.42);
+	--tele-accent: var(--hud-color-redline);
+	--tele-margin: calc(var(--hud-u) * 71);
+	--tele-width: calc(var(--hud-u) * 340);
+	--tele-top: calc(var(--hud-u) * 275);
+	position: absolute;
+	inset: 0;
+	color: var(--tele-ink);
+	animation: hud-enter 240ms var(--hud-ease-out) both;
+}
+
+.tele-title {
+	position: absolute;
+	left: var(--tele-margin);
+	top: calc(var(--hud-u) * 214);
+	width: calc(var(--hud-u) * 312);
+	height: calc(var(--hud-u) * 45);
+	margin: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	background: #fff;
+	color: #2b1030;
+	font-size: calc(var(--hud-u) * 23);
+	font-weight: var(--hud-weight-bold);
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.tele-title::before,
+.tele-title::after {
+	content: "";
+	margin: 0 calc(var(--hud-u) * 20);
+	border: calc(var(--hud-u) * 9) solid transparent;
+	border-inline-width: calc(var(--hud-u) * 13);
+}
+
+.tele-title::before {
+	border-left: 0;
+	border-right-color: currentColor;
+}
+
+.tele-title::after {
+	border-right: 0;
+	border-left-color: currentColor;
+}
+
+.tele-label {
+	display: inline-block;
+	padding: calc(var(--hud-u) * 4) calc(var(--hud-u) * 9);
+	background: var(--tele-label);
+	font-size: calc(var(--hud-u) * 17);
+	font-weight: var(--hud-weight-bold);
+	line-height: 1.2;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.tele-block {
+	box-sizing: border-box;
+	width: var(--tele-width);
+	padding: calc(var(--hud-u) * 20) 0;
+	border-block: 1px solid var(--tele-line);
+}
+
+.tele-column {
+	position: absolute;
+	top: var(--tele-top);
+	left: var(--tele-margin);
+}
+
+.tele-column[data-side="right"] {
+	left: auto;
+	right: var(--tele-margin);
+}
+
+.tele-column .tele-block + .tele-block {
+	border-top: 0;
+}
+
+.tele-block--fields {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--hud-u) * 14) calc(var(--hud-u) * 24);
+}
+
+.tele-block--fields .tele-field {
+	flex: 1 0 calc(var(--hud-u) * 150);
+}
+
+.tele-block--fields .tele-field[data-large] {
+	flex-basis: 100%;
+}
+
+.tele-field b {
+	display: block;
+	min-height: 1.15em;
+	margin-top: calc(var(--hud-u) * 3);
+	font-size: calc(var(--hud-u) * 34);
+	font-weight: var(--hud-weight-bold);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.15;
+	white-space: nowrap;
+	text-shadow: 0 calc(var(--hud-u) * 1) calc(var(--hud-u) * 6) var(--hud-color-shadow);
+}
+
+.tele-field[data-large] b {
+	font-size: calc(var(--hud-u) * 62);
+	line-height: 1.05;
+}
+
+.tele-field:has(b[data-alert]) .tele-label {
+	background: var(--tele-accent);
+}
+
+/* Um bloco por roda, na posição dela no carro; o desenho fica do lado de dentro */
+.tele-wheel {
+	position: absolute;
+	top: var(--tele-top);
+	left: var(--tele-margin);
+	height: calc(var(--hud-u) * 252);
+	display: flex;
+	justify-content: space-between;
+}
+
+.tele-wheel[data-wheel="1"],
+.tele-wheel[data-wheel="3"] {
+	left: auto;
+	right: var(--tele-margin);
+	flex-direction: row-reverse;
+	text-align: right;
+}
+
+.tele-wheel[data-wheel="2"],
+.tele-wheel[data-wheel="3"] {
+	top: calc(var(--hud-u) * 640);
+}
+
+.tele-wheel__fields {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+}
+
+.tele-wheel__drawing {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: calc(var(--hud-u) * 12);
+}
+
+.tele-wheel[data-wheel="1"] .tele-wheel__drawing,
+.tele-wheel[data-wheel="3"] .tele-wheel__drawing {
+	align-items: flex-start;
+}
+
+.tele svg {
+	display: block;
+	fill: none;
+	stroke: var(--tele-ink);
+	stroke-width: 2;
+	overflow: visible;
+	filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.35));
+}
+
+.tele-tire {
+	height: calc(var(--hud-u) * 170);
+}
+
+.tele .tele-tire__fill {
+	stroke: none;
+	transform-origin: 0 106px;
+}
+
+.tele-grip,
+.tele-disc {
+	width: calc(var(--hud-u) * 156);
+	margin: calc(var(--hud-u) * 6) 0;
+}
+
+.tele-grip path,
+.tele-grip circle:not(:first-child) {
+	stroke: var(--tele-line);
+	stroke-width: 1;
+}
+
+.tele-grip--large {
+	width: calc(var(--hud-u) * 230);
+	margin: calc(var(--hud-u) * 14) auto 0;
+}
+
+.tele-grip .tele-dot {
+	fill: var(--tele-ink);
+	stroke: none;
+}
+
+.tele-grip--large .tele-dot,
+.tele-dot[data-alert] {
+	fill: var(--tele-accent);
+}
+
+.tele .tele-disc__face {
+	stroke-width: 22;
+}
+
+.tele-suspension {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--hud-u) * 26);
+}
+
+.tele-suspension svg {
+	height: calc(var(--hud-u) * 160);
+	stroke-width: 2.6;
+	stroke-linecap: round;
+}
+
+.tele-suspension__spring {
+	transform-origin: 0 27px;
+}
+
+.tele-wheel[data-wheel="1"] .tele-suspension,
+.tele-wheel[data-wheel="3"] .tele-suspension {
+	flex-direction: row-reverse;
+}
+
+.tele-bar {
+	display: block;
+	width: calc(var(--hud-u) * 12);
+	height: calc(var(--hud-u) * 150);
+	background: var(--tele-ink);
+}
+
+.tele-bar > i {
+	display: block;
+	height: 100%;
+	background: var(--tele-accent);
+	transform-origin: bottom;
+}
+
+.tele-steering {
+	width: calc(var(--hud-u) * 210);
+	margin: calc(var(--hud-u) * 12) auto 0;
+}
+
+.tele-steering path {
+	stroke-width: 17;
+}
+
+.tele-steering .tele-steering__turn {
+	stroke: var(--tele-accent);
+}
+
+.tele-table {
+	width: 100%;
+	margin-top: calc(var(--hud-u) * 10);
+	border-collapse: collapse;
+	font-size: calc(var(--hud-u) * 22);
+	font-weight: var(--hud-weight-regular);
+	font-variant-numeric: tabular-nums;
+	text-shadow: 0 0 calc(var(--hud-u) * 5) var(--hud-color-shadow);
+}
+
+.tele-table :is(th, td) {
+	padding: calc(var(--hud-u) * 3) 0;
+	text-align: right;
+	font-weight: inherit;
+}
+
+.tele-table td:first-child {
+	text-align: left;
+}
+
+.tele-keys {
+	position: absolute;
+	left: var(--tele-margin);
+	top: calc(var(--hud-u) * 985);
+	display: flex;
+	gap: calc(var(--hud-u) * 22);
+	margin: 0;
+	padding: calc(var(--hud-u) * 6) calc(var(--hud-u) * 16);
+	border-radius: calc(var(--hud-u) * 18);
+	background: rgba(70, 34, 78, 0.55);
+	font-size: calc(var(--hud-u) * 19);
+	font-weight: var(--hud-weight-regular);
+}
+
+.tele-keys kbd {
+	font-weight: var(--hud-weight-bold);
+	opacity: 0.72;
+}

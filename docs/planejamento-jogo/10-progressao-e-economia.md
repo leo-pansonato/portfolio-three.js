@@ -53,7 +53,7 @@ Os limites são *hipótese*, a fixar em T10.2 com os carros reais do jogo. A ref
 
 Três níveis por peça: Rua, Esporte e Pista. Comprada uma vez, a peça pertence àquele carro e pode ser trocada de graça.
 
-**Implementado (T10.1), 2026-12-31.** Efeitos em `src/data/vehicles/parts.ts`; montagem em `src/game/garage/buildVehicle.ts`. No jogo, `?pecas=rua`, `esporte` ou `pista` instala todas nesse nível, só para teste.
+**Implementado (T10.1), 2026-12-31.** Efeitos em `src/data/vehicles/parts.ts`; montagem em `src/game/garage/buildVehicle.ts`. No jogo, a aba Testes do menu monta qualquer combinação, só para experimentar.
 
 | Peça | Muda na simulação | Nível Pista, medido (M4; G63) | Custo além do preço |
 | --- | --- | --- | --- |

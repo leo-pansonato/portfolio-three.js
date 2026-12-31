@@ -61,4 +61,26 @@ describe.each(["bmw_f82", "mercedes_g63"])("freio quente (%s)", (id) => {
 		expect(first).toBeGreaterThan(fadeTemperature - 90);
 		expect(first).toBeLessThan(fadeTemperature);
 	});
+
+	it("levar os discos ao limite não tira força, e não esfria os que já passaram dele", async () => {
+		const definition = getVehicleDefinition(id)!;
+		const { fadeTemperature } = definition.configs.brakeDiscs;
+		const rig = await createVehicleRig(definition, DT, 20_000);
+		const { wheels } = rig.physics.telemetry;
+		rig.physics.heatBrakes();
+		rig.steps(2);
+		for (const wheel of wheels) {
+			expect(wheel.brakeTemperature).toBeGreaterThan(fadeTemperature - 1);
+			expect(wheel.brakeEfficiency).toBe(1);
+		}
+		accelerateTo(rig, 180);
+		rig.physics.heatBrakes();
+		brakeTo(rig, 60);
+		const hot = wheels[0].brakeTemperature;
+		expect(wheels[0].brakeEfficiency).toBeLessThan(1);
+		rig.physics.heatBrakes();
+		rig.steps(1);
+		expect(wheels[0].brakeTemperature).toBeCloseTo(hot, 0);
+		rig.dispose();
+	});
 });

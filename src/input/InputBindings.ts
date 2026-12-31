@@ -4,7 +4,9 @@ export type DrivingControl = "throttle" | "brake" | "left" | "right" | "handbrak
 /** Ações discretas, emitidas uma vez ao pressionar (InputManager.on) */
 export type InputAction =
 	| "togglePause"
-	| "toggleDevMode"
+	| "toggleTelemetry"
+	| "previousTelemetryPage"
+	| "nextTelemetryPage"
 	| "cycleCamera"
 	| "resetCamera"
 	| "selectVehicle1"
@@ -20,7 +22,9 @@ export type InputAction =
 
 export const INPUT_ACTIONS: readonly InputAction[] = [
 	"togglePause",
-	"toggleDevMode",
+	"toggleTelemetry",
+	"previousTelemetryPage",
+	"nextTelemetryPage",
 	"cycleCamera",
 	"resetCamera",
 	"selectVehicle1",
@@ -65,7 +69,9 @@ export interface InputBindings {
 export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 	keys: {
 		togglePause: ["escape"],
-		toggleDevMode: ["f2"],
+		toggleTelemetry: ["f2"],
+		previousTelemetryPage: ["pageup"],
+		nextTelemetryPage: ["pagedown"],
 		cycleCamera: ["c", "v"],
 		resetCamera: [],
 		selectVehicle1: ["1"],
@@ -94,6 +100,8 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 		cycleCamera: 3, // Y / Triângulo
 		resetCamera: 11, // R3
 		resetVehicle: 8, // Back / Share
+		nextTelemetryPage: 12, // D-Pad cima
+		toggleTelemetry: 13, // D-Pad baixo
 		selectVehicle1: 14, // D-Pad esquerda
 		selectVehicle2: 15, // D-Pad direita
 	},

@@ -80,7 +80,7 @@ Antes de declarar uma tarefa concluída:
 
 1. `npm run build` sem erros (inclui `tsc`, que também verifica `test/`), `npm run lint` sem erros e `npm run format:check` verde.
 2. `npm test` verde; testes novos para comportamento novo de simulação. Teste de física monta o mundo pelo harness de `test/support/`, não pela classe `Game`.
-3. Mudança que afeta física, veículo, câmera ou input: rodar o jogo (`npm run dev`), dirigir — acelerar, frear, ré, curvar, freio de mão, trocar veículo (1/2), trocar câmera (C), reset (R), modo dev (F2) — e verificar o console sem erros novos.
+3. Mudança que afeta física, veículo, câmera ou input: rodar o jogo (`npm run dev`), dirigir — acelerar, frear, ré, curvar, freio de mão, trocar veículo (1/2), trocar câmera (C), reset (R), telemetria (F2) — e verificar o console sem erros novos.
 4. Mudança de renderização: comparar visualmente antes/depois (screenshot) nos três modos de câmera.
 5. Relatar o que foi verificado e o que **não** foi. Nunca declare “funciona” sem ter executado.
 

@@ -1,6 +1,8 @@
 import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
+import { parseParts, STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
 import type { PostQuality } from "../render/PostProcessing";
+import { TELEMETRY_PAGES, TelemetryPageId } from "../ui/telemetry/pages";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import { TRANSMISSION_MODES } from "../vehicle/GearSelector";
 import { createVehicleSettings, VehicleSettings } from "../vehicle/VehicleSettings";
@@ -13,7 +15,18 @@ export interface GameSettings {
 	readonly game: {
 		readonly vehicleId: string;
 		readonly speedUnit: SpeedUnit;
-		readonly devMode: boolean;
+	};
+	/** Páginas de telemetria sobre a pista */
+	readonly telemetry: {
+		readonly open: boolean;
+		readonly page: TelemetryPageId;
+	};
+	/** Aba Testes: experimentos que não fazem parte do progresso */
+	readonly tests: {
+		/** Peças montadas em cada carro do catálogo, por id */
+		readonly parts: Readonly<Record<string, VehicleParts>>;
+		/** Colisores e cascatas de sombra em linhas */
+		readonly debugLines: boolean;
 	};
 	readonly camera: {
 		readonly mode: CameraMode;
@@ -50,7 +63,9 @@ export const SENSITIVITY_RANGE = [0.3, 2] as const;
 export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
 
 export const DEFAULT_SETTINGS: GameSettings = {
-	game: { vehicleId: "bmw_f82", speedUnit: "kmh", devMode: false },
+	game: { vehicleId: "bmw_f82", speedUnit: "kmh" },
+	telemetry: { open: false, page: "geral" },
+	tests: { parts: perVehicle(() => STOCK_PARTS), debugLines: false },
 	camera: {
 		mode: CameraMode.THIRD_PERSON,
 		sensitivity: 1,
@@ -63,15 +78,22 @@ export const DEFAULT_SETTINGS: GameSettings = {
 	graphics: { quality: "media", adaptiveResolution: true },
 	audio: { muted: false, master: 1, engine: 1, surface: 1 },
 	keys: {},
-	vehicles: Object.fromEntries(Object.keys(VEHICLE_DEFINITIONS).map((id) => [id, createVehicleSettings()])),
+	vehicles: perVehicle(createVehicleSettings),
 };
 
 type Raw = Record<string, unknown>;
+
+function perVehicle<T>(create: (id: string) => T): Record<string, T> {
+	return Object.fromEntries(Object.keys(VEHICLE_DEFINITIONS).map((id) => [id, create(id)]));
+}
 
 /** Converte o que estava guardado em configurações válidas: cada valor estranho ou ausente volta ao padrão */
 export function parseSettings(value: unknown): GameSettings {
 	const raw = section(value);
 	const game = section(raw.game);
+	const telemetry = section(raw.telemetry);
+	const tests = section(raw.tests);
+	const testParts = section(tests.parts);
 	const camera = section(raw.camera);
 	const counterSteer = section(raw.counterSteer);
 	const graphics = section(raw.graphics);
@@ -82,7 +104,18 @@ export function parseSettings(value: unknown): GameSettings {
 		game: {
 			vehicleId: oneOf(game.vehicleId, Object.keys(VEHICLE_DEFINITIONS), base.game.vehicleId),
 			speedUnit: oneOf(game.speedUnit, ["kmh", "mph"], base.game.speedUnit),
-			devMode: flag(game.devMode, base.game.devMode),
+		},
+		telemetry: {
+			open: flag(telemetry.open, base.telemetry.open),
+			page: oneOf(
+				telemetry.page,
+				TELEMETRY_PAGES.map(({ id }) => id),
+				base.telemetry.page,
+			),
+		},
+		tests: {
+			parts: perVehicle((id) => parseParts(testParts[id])),
+			debugLines: flag(tests.debugLines, base.tests.debugLines),
 		},
 		camera: {
 			mode: oneOf(camera.mode, Object.values(CameraMode), base.camera.mode),

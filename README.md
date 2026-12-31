@@ -63,7 +63,8 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 | Zoom / voltar a câmera ao padrão | Roda / clique da roda | — / R3 |
 | BMW M4 / Mercedes G63 | 1 / 2 | D-pad ← / → |
 | Reposicionar carro | R | Back / Share |
-| Modo dev (telemetria, desempenho, colisores, cascatas de sombra) | F2 | — |
+| Telemetria (abre e fecha) | F2 | D-pad ↓ |
+| Página da telemetria: anterior / próxima | Page Up / Page Down | — / D-pad ↑ |
 | Som liga/desliga (começa no primeiro clique ou tecla) | M | — |
 | Pausa | Esc | Start |
 | Estabilidade: ligada, modo esportivo, desligada | T | — |
@@ -88,7 +89,7 @@ Os testes montam o veículo real sem navegador e comparam repouso, aceleração,
 ## Estrutura
 
 ```
-├── index.html               # Página e overlays (HUD de dev, ícones de controle)
+├── index.html               # Página e primeiro quadro do carregamento
 ├── vite.config.ts           # base relativa: dist/ funciona em qualquer caminho
 ├── public/                  # Copiado como está para dist/ (carregado em runtime por URL)
 │   ├── assets/models/       # .glb compilados dos veículos e rodas (gerados por tools/assets)
@@ -110,7 +111,7 @@ Os testes montam o veículo real sem navegador e comparam repouso, aceleração,
 
 ## Estado atual
 
-Funcional: carro dirigível (teclado e gamepad), dois veículos, três câmeras, obstáculos dinâmicos, CSM, modo dev. Física em Rapier, migrada da cannon-es com comportamento equivalente medido pelos cenários de referência ([ADR-0001](docs/decisions/ADR-0001-motor-de-fisica.md)).
+Funcional: carro dirigível (teclado e gamepad), dois veículos, três câmeras, obstáculos dinâmicos, CSM, telemetria em páginas. Física em Rapier, migrada da cannon-es com comportamento equivalente medido pelos cenários de referência ([ADR-0001](docs/decisions/ADR-0001-motor-de-fisica.md)).
 
 Limitações principais (detalhes em [ARCHITECTURE.md](ARCHITECTURE.md)): o modelo de pneu é o atrito simplificado do *raycast vehicle* e não há interpolação entre passos de física.
 

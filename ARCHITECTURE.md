@@ -56,11 +56,10 @@ flowchart TD
     CC -. lê LookInput .-> IM
     Env --> PM
     UI -. lê .-> P
-    main -- "on(cycleCamera, selectVehicle*,<br/>resetVehicle, toggleDevMode)" --> IM
+    main -- "on(cycleCamera, selectVehicle*,<br/>resetVehicle, toggleTelemetry)" --> IM
     PM -.-> DM
     LM -.-> DM
-    UI -.-> DM
-    main -- F2 --> DM
+    main -- "aba Testes" --> DM
 ```
 
 ## 2. Ciclo de execução [Implementado]
@@ -74,7 +73,7 @@ flowchart TD
    - `Player.update` → `VehicleView.update`: só visual — chassi e rodas (suspensão, esterço, giro) interpolados pelo mesmo `alpha`.
    - `CameraController.update`: posiciona a câmera conforme o modo, a partir da pose interpolada do mesh do chassi.
    - `LightingManager.update` (depois da câmera): `csm.update()`.
-5. `audio.update(dt)` (`VehicleAudio`) e `ui.updatePlayerInfo` (só no modo dev).
+5. `audio.update(dt)` (`VehicleAudio`) e `ui.updatePlayerInfo` (conta-giros ou a página de telemetria aberta).
 6. `renderer.render(scene, camera)`.
 
 Consequências:
@@ -149,7 +148,7 @@ Modelo físico do veículo: todo próprio sobre o corpo rígido (ADR-0003): trem
 - `InputFrame.ts` (contrato): `InputFrame` — `throttle`, `brake` (0–1), `steer` (−1…+1, positivo à direita), `handbrake`, `boost` — e `LookInput` (delta do mouse em px, pointer lock, taxa do analógico em rad/s, passos de zoom da roda, segundos desde o último movimento). Dono: `InputManager`, que reescreve os dois objetos no lugar uma vez por quadro em `update()`, antes da física; consumidores recebem `Readonly<…>` no construtor (`Player` → `VehicleControl`; `CameraController`). Todos os passos de física do quadro leem o mesmo `InputFrame`.
 - `InputBindings.ts`: mapeamento como dados (`DEFAULT_INPUT_BINDINGS`): teclas por controle contínuo e por ação, botões do gamepad, eixo do volante, gatilhos e *deadzone*. O `InputManager` aceita outro objeto no construtor.
 - Gamepad: analógico com *deadzone* reescalada, gatilhos com limiar; teclado (digital, 1) sobrescreve o gamepad; esquerda + direita no teclado = direita.
-- Ações discretas (`InputAction`: `toggleDevMode`, `cycleCamera`, `resetCamera`, `selectVehicle1/2`, `resetVehicle`) são eventos tipados: `inputManager.on(action, handler)`, assinados em `Game.bindInputActions` (`main.ts`) por quem é dono de cada uma. Tecla: no `keydown`, sem repetição automática; botão do gamepad: borda de subida, durante `update()`. `src/input` não importa `Game`, `Player`, `CameraController` nem `devMode` (teste em `test/input/`).
+- Ações discretas (`InputAction`: `toggleTelemetry`, `cycleCamera`, `resetCamera`, `selectVehicle1/2`, `resetVehicle`) são eventos tipados: `inputManager.on(action, handler)`, assinados em `Game.bindInputActions` (`main.ts`) por quem é dono de cada uma. Tecla: no `keydown`, sem repetição automática; botão do gamepad: borda de subida, durante `update()`. `src/input` não importa `Game`, `Player`, `CameraController` nem `devMode` (teste em `test/input/`).
 - Sem alocação por quadro além de `navigator.getGamepads()`.
 ### 3.4 Câmera — `src/components/CameraController.ts`, `src/camera/` [Implementado]
 
@@ -189,14 +188,15 @@ Modelo físico do veículo: todo próprio sobre o corpo rígido (ADR-0003): trem
 - HUD de corrida (ADR-0004): React em `#hud` sobre o canvas, `src/ui/` (conta-giros com faixa vermelha e alerta de troca, velocidade, marcha). `UIManager.updateRaceHud` copia velocidade, rpm e marcha da telemetria para `HudStore.frame` e chama `publish(dt)` por quadro; o React só renderiza mudanças discretas, os valores contínuos são escritos direto no DOM. Escala do mostrador por veículo (`createHudVehicleSpec`, de `Player.getDefinition().powertrain`).
 - Luzes do painel **[Implementado]**: `ui/telltales` decide o estado (espera, acesa, piscando; autoteste de 2 s na partida) e `components/TelltaleArc` desenha os símbolos da ISO 2575 em arco dentro do conta-giros. Piscando = o sistema está agindo; fixa com OFF, MDM ou SPORT = o motorista reduziu. Só há render do React quando uma luz muda.
 
-- `UIManager`: no modo dev, a ~10 Hz, escreve velocidade/posição/rotação/ângulo de roda, aceleração em g e a tabela de telemetria por roda (contato, compressão em mm, suspensão e forças do pneu em kN = impulso/passo). Os botões “BMW M4 / MERCEDES G63” do HTML não têm handler.
-- `DevModeManager`: singleton com assinantes por id; quem guarda o valor é o `SettingsStore`.
-- `settings/SettingsStore` **[Implementado]**: fonte única das escolhas do jogador (`GameSettings`, imutável, por seção: jogo, câmera, gráficos, áudio, ajuste do contraesterço, teclas, e eletrônica e câmbio por carro). Valida cada valor ao ler do `localStorage` (chave `configuracoes`, com versão) e funciona sem gravar se o navegador bloquear. Fluxo em mão única: tecla ou menu → `SettingsStore` → `Game.applySettings`, que leva a cada sistema só a seção que mudou.
+- **Telemetria** **[Implementado]** (`src/ui/telemetry/`, F2): oito páginas no lugar do conta-giros, no desenho da do Forza Horizon 5: geral, carroceria, pneus, aderência, suspensão, freios, assistências e desempenho. `TelemetryFeed` entrega as referências do jogo (`TelemetrySource`) a cada elemento no seu ritmo, números a 10 Hz e desenhos por quadro, sem render do React; fechada, não custa nada. Só mostra o que a simulação calcula. Página nova: um id em `pages.ts` e o conteúdo em `TelemetryPanel`; por roda, basta um `WheelPageSpec`.
+- **Aba Testes** (`menu/tabs/TestsTab`): peças por nível em cada carro, freios no limite de temperatura, troca para a pista de prova, exportação da medição e linhas de depuração. É o lugar de experimentar o que ainda não tem tela própria. As peças valem ao continuar (`Player.refit` remonta o carro no lugar).
+- `DevModeManager`: liga as linhas de depuração (colisores e cascatas de sombra); singleton com assinantes por id; quem guarda o valor é o `SettingsStore`.
+- `settings/SettingsStore` **[Implementado]**: fonte única das escolhas do jogador (`GameSettings`, imutável, por seção: jogo, câmera, gráficos, áudio, ajuste do contraesterço, teclas, telemetria, testes, e eletrônica e câmbio por carro). Valida cada valor ao ler do `localStorage` (chave `configuracoes`, com versão) e funciona sem gravar se o navegador bloquear. Fluxo em mão única: tecla ou menu → `SettingsStore` → `Game.applySettings`, que leva a cada sistema só a seção que mudou.
 - **Pausa** (`Game.setPaused`): Esc, Start, perder o ponteiro ou o foco da janela (menos no passeio de abertura). O laço só lê a entrada; física, animações e desenho param, e um quadro é redesenhado quando algo muda (`needsRedraw`). O som some em ~0,1 s e o `AudioContext` é suspenso. `InputManager.menuOpen` deixa passar só a ação de pausa.
-- **Menu de pausa** **[Implementado]** (`src/ui/menu/`, React em `#menu`, só existe aberto): abas Jogo, Carro, Gráficos, Áudio e Controles leem e escrevem no `SettingsStore`; ações do jogo (continuar, reposicionar, trocar de carro) chegam por `MenuActions`. Teclado e controle viram os mesmos `MenuCommand` (`InputManager.onMenuCommand`, `GamepadMenuReader`), e o foco anda pela posição na tela (`focusNavigation`). Um item novo só precisa do atributo `data-nav`.
+- **Menu de pausa** **[Implementado]** (`src/ui/menu/`, React em `#menu`, só existe aberto): abas Jogo, Carro, Gráficos, Áudio, Controles e Testes leem e escrevem no `SettingsStore`; ações do jogo (continuar, reposicionar, trocar de carro) chegam por `MenuActions`. Teclado e controle viram os mesmos `MenuCommand` (`InputManager.onMenuCommand`, `GamepadMenuReader`), e o foco anda pela posição na tela (`focusNavigation`). Um item novo só precisa do atributo `data-nav`.
 - **Teclas** (`settings/keys.ts`): cada comando guarda no máximo uma tecla escolhida; dar uma tecla já usada faz a troca entre os dois.
 - **Qualidade de imagem:** muda sem recarregar; os passes novos só entram depois de compilados (`Game.changeQuality`). Baixa também limita a resolução a 1× e usa mapas de sombra de 1024 px.
-- `PerformanceManager`: medidor do modo dev, fora da lista de componentes; o loop marca o fim de cada etapa (física, cena, som, painel, desenho). `diagnostics/FrameProfiler` guarda os últimos 3.600 quadros e `diagnostics/GpuTimer` lê a GPU sem esperar por ela. Desligado, não mede. Exporta JSON; linha de base em `docs/medicoes/`.
+- `PerformanceManager`: medidor da página Desempenho, fora da lista de componentes; o loop marca o fim de cada etapa (física, cena, som, painel, desenho). `diagnostics/FrameProfiler` guarda os últimos 3.600 quadros e `diagnostics/GpuTimer` lê a GPU sem esperar por ela. Com a página fechada, não mede. Exporta JSON pela aba Testes; linha de base em `docs/medicoes/`.
 
 ### 3.6.1 Áudio — `src/audio/` [Implementado]
 
