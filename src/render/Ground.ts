@@ -21,8 +21,10 @@ export const GROUND = {
 	laneWidth: 3.75,
 	lanes: 3,
 	/** Distância em que o piso começa e termina de se fundir ao horizonte do céu */
-	horizonStart: 60,
+	horizonStart: 140,
 	horizonEnd: 700,
+	/** Brilho máximo (radiância) que o piso distante toma do céu: na direção do sol, o contraste da pista sumiria */
+	horizonGlare: 1.1,
 };
 
 const float = (value: number) => value.toFixed(4);
@@ -427,6 +429,7 @@ export default class Ground {
 				{
 					vec3 toGround = vGroundPosition - cameraPosition;
 					vec3 horizon = textureLod(horizonMap, equirectUv(normalize(toGround)), 0.0).rgb;
+					horizon *= min(1.0, ${float(GROUND.horizonGlare)} / max(luminance(horizon), 0.001));
 					float distance_ = length(toGround);
 					float haze = smoothstep(${float(Math.log(GROUND.horizonStart))}, ${float(Math.log(GROUND.horizonEnd))}, log(distance_));
 					gl_FragColor.rgb = mix(gl_FragColor.rgb, horizon, haze);
