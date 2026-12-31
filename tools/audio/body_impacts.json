@@ -1,269 +1,718 @@
 {
 	"name": "body",
-	"license": "CC0 1.0: USC Optical Sound Effects Library, https://archive.org/details/usc-sound-effect-archive; cada arquivo em https://archive.org/download/<caminho>",
-	"bitrate": "80k",
+	"bitrate": "192k",
 	"sources": {
-		"heavy": "SSE_Library_VEHICLES/CAR/VEHCar-CRASH_Heavy automobile crash_CS_USC.flac",
-		"short": "SSE_Library_VEHICLES/CAR/VEHCar-CRASH_Heavy short car crash_CS_USC.flac",
-		"bump": "SSE_Library_METAL/CRASH & DEBRIS/METLCrsh_Two cars crash foley; good metallic bump_CS_USC.flac",
-		"sweetener": "SSE_Library_METAL/IMPACT/METLImpt_Car crash metal sweetener_CS_USC.flac",
-		"sideswipe": "SSE_Library_METAL/IMPACT/METLImpt_Car crash sweetener; sideswiping fender_CS_USC.flac",
-		"four": "SSE_Library_METAL/IMPACT/METLImpt_Car Crashes; four versions_CS_USC.flac",
-		"hood": "SSE_Library_METAL/IMPACT/METLImpt_Man falling on car hood; foley_CS_USC.flac",
-		"slide": "SSE_Library_METAL/FRICTION/METLFric_Sliding metal scrapes_CS_USC.flac",
-		"scrape": "Red_Library_Metal/R04-50-Metal Scraping.flac"
+		"fs163364": {
+			"title": "breaking_small_window.wav",
+			"author": "MikaF",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/163364/",
+			"copy": "https://huggingface.co/datasets/Fhrozen/FSD50k"
+		},
+		"fs166118": {
+			"title": "Metal & concrete",
+			"author": "deleted_user_2104797",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/166118/",
+			"copy": "https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k"
+		},
+		"fs171996": {
+			"title": "big smash with glass break.wav",
+			"author": "drewkelly",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/171996/",
+			"copy": "https://huggingface.co/datasets/Fhrozen/FSD50k"
+		},
+		"fs321143": {
+			"title": "Concrete and Glass breaking in dumpster",
+			"author": "rodincoil",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/321143/",
+			"copy": "https://huggingface.co/datasets/Fhrozen/FSD50k"
+		},
+		"fs329516": {
+			"title": "Hood Impact",
+			"author": "LPA134",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/329516/",
+			"copy": "https://github.com/BroderickHigby/fog-city"
+		},
+		"fs340607": {
+			"title": "Steel Disk Scraping Concrete 1",
+			"author": "mickyman5000",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/340607/",
+			"copy": "https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k"
+		},
+		"fs346299": {
+			"title": "Car Crash_EXT.wav",
+			"author": "PauliusI",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/346299/",
+			"copy": "https://github.com/BroderickHigby/fog-city"
+		},
+		"fs346300": {
+			"title": "Car Crash_INT.wav",
+			"author": "PauliusI",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/346300/",
+			"copy": "https://github.com/BroderickHigby/fog-city"
+		},
+		"fs385939": {
+			"title": "S023_Metal_Rail_Scrape_Mono.wav",
+			"author": "Pól",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/385939/",
+			"copy": "https://github.com/StrykerGames/moogames"
+		},
+		"fs452668": {
+			"title": "window small smash with axe metal grill glass shards debris.wav",
+			"author": "kyles",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/452668/",
+			"copy": "https://github.com/StrykerGames/moogames"
+		},
+		"fs569555": {
+			"title": "Foley_Impact_Metal_Long_Mono.wav",
+			"author": "Nox_Sound",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/569555/",
+			"copy": "https://github.com/StrykerGames/moogames"
+		},
+		"fs587443": {
+			"title": "Scrap metal dropping / crashing",
+			"author": "SamsterBirdies",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/587443/",
+			"copy": "https://github.com/StrykerGames/moogames"
+		},
+		"fs669718": {
+			"title": "kicking car window and breaking glass.wav",
+			"author": "vestibule-door",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/669718/",
+			"copy": "https://github.com/StrykerGames/moogames"
+		},
+		"fs798843": {
+			"title": "MTLimpt_Metal Impact Medium Bang Resonate x17",
+			"author": "harrisonlace",
+			"license": "CC0 1.0",
+			"page": "https://freesound.org/s/798843/",
+			"copy": "https://github.com/StrykerGames/moogames"
+		}
 	},
 	"impacts": {
 		"bump": [
-			{
-				"fade": 0.25,
-				"parts": [
-					{
-						"file": "hood",
-						"start": 12.28,
-						"end": 12.899999999999999
-					}
-				]
-			},
-			{
-				"fade": 0.25,
-				"parts": [
-					{
-						"file": "hood",
-						"start": 24.38,
-						"end": 25.0
-					}
-				]
-			},
-			{
-				"fade": 0.25,
-				"parts": [
-					{
-						"file": "hood",
-						"start": 26.24,
-						"end": 26.86
-					}
-				]
-			},
-			{
-				"fade": 0.25,
-				"parts": [
-					{
-						"file": "hood",
-						"start": 27.86,
-						"end": 28.48
-					}
-				]
-			},
-			{
-				"fade": 0.25,
-				"parts": [
-					{
-						"file": "hood",
-						"start": 31.91,
-						"end": 32.53
-					}
-				]
-			},
-			{
-				"fade": 0.25,
-				"parts": [
-					{
-						"file": "hood",
-						"start": 36.07,
-						"end": 36.69
-					}
-				]
-			}
+			[
+				{
+					"file": "fs798843",
+					"start": 0,
+					"end": 0.85,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -9,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs587443",
+					"start": 0.0,
+					"end": 0.35,
+					"gain": -9,
+					"highpass": 700,
+					"fade": 0.7,
+					"pan": 0.2
+				}
+			],
+			[
+				{
+					"file": "fs798843",
+					"start": 1.42,
+					"end": 2.27,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -9,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs587443",
+					"start": 3.3,
+					"end": 3.65,
+					"gain": -9,
+					"highpass": 700,
+					"fade": 0.7,
+					"pan": -0.2
+				}
+			],
+			[
+				{
+					"file": "fs798843",
+					"start": 2.82,
+					"end": 3.67,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -9,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs587443",
+					"start": 4.74,
+					"end": 5.09,
+					"gain": -9,
+					"highpass": 700,
+					"fade": 0.7,
+					"pan": 0.15
+				}
+			],
+			[
+				{
+					"file": "fs798843",
+					"start": 4.9,
+					"end": 5.75,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -9,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs587443",
+					"start": 5.5,
+					"end": 5.85,
+					"gain": -9,
+					"highpass": 700,
+					"fade": 0.7,
+					"pan": -0.15
+				}
+			],
+			[
+				{
+					"file": "fs798843",
+					"start": 7.9,
+					"end": 8.75,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -9,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs587443",
+					"start": 8.0,
+					"end": 8.35,
+					"gain": -9,
+					"highpass": 700,
+					"fade": 0.7,
+					"pan": 0.2
+				}
+			],
+			[
+				{
+					"file": "fs798843",
+					"start": 17.63,
+					"end": 18.48,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -9,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs587443",
+					"start": 12.5,
+					"end": 12.85,
+					"gain": -9,
+					"highpass": 700,
+					"fade": 0.7,
+					"pan": -0.2
+				}
+			],
+			[
+				{
+					"file": "fs329516",
+					"start": 0.26,
+					"end": 1.25,
+					"highpass": 80,
+					"presence": 5
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -12,
+					"lowpass": 260,
+					"fade": 0.7
+				}
+			],
+			[
+				{
+					"file": "fs798843",
+					"start": 15.43,
+					"end": 16.3,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs171996",
+					"start": 0,
+					"end": 0.75,
+					"gain": -8,
+					"highpass": 500,
+					"fade": 0.6
+				}
+			]
 		],
 		"crash": [
-			{
-				"fade": 0.4,
-				"parts": [
-					{
-						"file": "sideswipe",
-						"start": 0,
-						"end": 0.98
-					},
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.1,
-						"gain": 0.5,
-						"lowpass": 160
-					}
-				]
-			},
-			{
-				"fade": 0.4,
-				"parts": [
-					{
-						"file": "sideswipe",
-						"start": 1.13,
-						"end": 2.25
-					},
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.1,
-						"gain": 0.5,
-						"lowpass": 160
-					}
-				]
-			},
-			{
-				"fade": 0.6,
-				"parts": [
-					{
-						"file": "bump",
-						"start": 0.36,
-						"end": 1.36
-					},
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.1,
-						"gain": 0.4,
-						"lowpass": 160
-					}
-				]
-			},
-			{
-				"fade": 0.35,
-				"parts": [
-					{
-						"file": "four",
-						"start": 15.5,
-						"end": 16.44
-					},
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.1,
-						"gain": 0.5,
-						"lowpass": 160
-					}
-				]
-			},
-			{
-				"fade": 0.6,
-				"parts": [
-					{
-						"file": "sweetener",
-						"start": 0.45,
-						"end": 1.75
-					},
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.1,
-						"gain": 0.5,
-						"lowpass": 160
-					}
-				]
-			}
+			[
+				{
+					"file": "fs798843",
+					"start": 20.18,
+					"end": 21.2,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs587443",
+					"start": 2.42,
+					"end": 3.3,
+					"gain": -5,
+					"delay": 0.012,
+					"pan": 0.25
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -5,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs171996",
+					"start": 0,
+					"end": 0.75,
+					"gain": -9
+				}
+			],
+			[
+				{
+					"file": "fs329516",
+					"start": 0.26,
+					"end": 1.25,
+					"gain": -1,
+					"highpass": 80,
+					"presence": 5
+				},
+				{
+					"file": "fs587443",
+					"start": 4.74,
+					"end": 6.3,
+					"gain": -5,
+					"delay": 0.01,
+					"pan": -0.25
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -5,
+					"lowpass": 260,
+					"fade": 0.7
+				}
+			],
+			[
+				{
+					"file": "fs569555",
+					"start": 23.48,
+					"end": 24.9,
+					"highpass": 90,
+					"presence": 6
+				},
+				{
+					"file": "fs587443",
+					"start": 10.8,
+					"end": 11.4,
+					"gain": -5,
+					"delay": 0.015,
+					"pan": 0.2
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -5,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs171996",
+					"start": 0,
+					"end": 0.75,
+					"gain": -8,
+					"pan": -0.2
+				}
+			],
+			[
+				{
+					"file": "fs798843",
+					"start": 23.35,
+					"end": 24.6,
+					"highpass": 110,
+					"presence": 9
+				},
+				{
+					"file": "fs587443",
+					"start": 12.08,
+					"end": 13.6,
+					"gain": -5,
+					"delay": 0.01
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -5,
+					"lowpass": 260,
+					"fade": 0.7
+				}
+			],
+			[
+				{
+					"file": "fs569555",
+					"start": 26.7,
+					"end": 28.2,
+					"highpass": 90,
+					"presence": 6
+				},
+				{
+					"file": "fs587443",
+					"start": 15.2,
+					"end": 16.6,
+					"gain": -5,
+					"delay": 0.012,
+					"pan": -0.2
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -5,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs171996",
+					"start": 0,
+					"end": 0.75,
+					"gain": -10
+				}
+			]
 		],
 		"wreck": [
-			{
-				"fade": 1.1,
-				"parts": [
-					{
-						"file": "four",
-						"start": 0.5,
-						"end": 3.1
-					},
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.1,
-						"gain": 0.9,
-						"lowpass": 160
-					}
-				]
-			},
-			{
-				"fade": 1.2,
-				"parts": [
-					{
-						"file": "four",
-						"start": 5.68,
-						"end": 8.5
-					},
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.1,
-						"gain": 0.9,
-						"lowpass": 160
-					}
-				]
-			},
-			{
-				"fade": 1.1,
-				"parts": [
-					{
-						"file": "four",
-						"start": 11.87,
-						"end": 14.4
-					},
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.1,
-						"gain": 0.9,
-						"lowpass": 160
-					}
-				]
-			},
-			{
-				"fade": 1.4,
-				"parts": [
-					{
-						"file": "heavy",
-						"start": 0.3,
-						"end": 2.9
-					}
-				]
-			},
-			{
-				"fade": 0.9,
-				"parts": [
-					{
-						"file": "short",
-						"start": 0.29,
-						"end": 1.9
-					}
-				]
-			}
+			[
+				{
+					"file": "fs346299",
+					"start": 3.62,
+					"end": 6.4,
+					"fade": 0.6,
+					"highpass": 60,
+					"presence": 5
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -1,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs587443",
+					"start": 7.95,
+					"end": 9.7,
+					"gain": -4,
+					"delay": 0.02,
+					"pan": 0.3
+				},
+				{
+					"file": "fs163364",
+					"start": 3.75,
+					"end": 5.0,
+					"gain": -8,
+					"delay": 0.05,
+					"pan": -0.4
+				},
+				{
+					"file": "fs452668",
+					"start": 3.3,
+					"end": 5.6,
+					"gain": -15,
+					"delay": 0.35,
+					"pan": 0.4
+				}
+			],
+			[
+				{
+					"file": "fs346299",
+					"start": 3.62,
+					"end": 5.8,
+					"gain": -1,
+					"fade": 0.6,
+					"highpass": 60,
+					"presence": 5
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -1,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs587443",
+					"start": 0.0,
+					"end": 1.5,
+					"gain": -3,
+					"delay": 0.015,
+					"pan": -0.3
+				},
+				{
+					"file": "fs321143",
+					"start": 0,
+					"end": 1.7,
+					"gain": -5,
+					"delay": 0.04,
+					"pan": 0.25
+				},
+				{
+					"file": "fs452668",
+					"start": 11.0,
+					"end": 13.0,
+					"gain": -14,
+					"delay": 0.4,
+					"pan": -0.4
+				}
+			],
+			[
+				{
+					"file": "fs346299",
+					"start": 3.62,
+					"end": 6.2,
+					"gain": -1,
+					"fade": 0.6,
+					"highpass": 60,
+					"presence": 5
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs329516",
+					"start": 0.26,
+					"end": 1.25,
+					"gain": -3,
+					"highpass": 80,
+					"presence": 5
+				},
+				{
+					"file": "fs587443",
+					"start": 4.74,
+					"end": 6.4,
+					"gain": -4,
+					"delay": 0.03,
+					"pan": 0.3
+				},
+				{
+					"file": "fs163364",
+					"start": 14.45,
+					"end": 15.6,
+					"gain": -8,
+					"delay": 0.06,
+					"pan": -0.35
+				},
+				{
+					"file": "fs669718",
+					"start": 8.6,
+					"end": 11.4,
+					"gain": -14,
+					"delay": 0.25,
+					"pan": 0.3
+				}
+			],
+			[
+				{
+					"file": "fs346299",
+					"start": 3.62,
+					"end": 5.6,
+					"gain": -2,
+					"fade": 0.6,
+					"highpass": 60,
+					"presence": 5
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs569555",
+					"start": 23.48,
+					"end": 25.2,
+					"gain": -3,
+					"highpass": 90,
+					"presence": 6
+				},
+				{
+					"file": "fs321143",
+					"start": 0,
+					"end": 1.7,
+					"gain": -4,
+					"delay": 0.03,
+					"pan": -0.3
+				},
+				{
+					"file": "fs587443",
+					"start": 12.08,
+					"end": 13.6,
+					"gain": -5,
+					"delay": 0.12,
+					"pan": 0.35
+				},
+				{
+					"file": "fs452668",
+					"start": 13.6,
+					"end": 15.0,
+					"gain": -13,
+					"delay": 0.45,
+					"pan": 0.2
+				}
+			],
+			[
+				{
+					"file": "fs346299",
+					"start": 3.62,
+					"end": 6.0,
+					"gain": -1,
+					"fade": 0.6,
+					"highpass": 60,
+					"presence": 5
+				},
+				{
+					"file": "fs346300",
+					"start": 3.6,
+					"end": 4.5,
+					"gain": -1,
+					"lowpass": 260,
+					"fade": 0.7
+				},
+				{
+					"file": "fs171996",
+					"start": 0,
+					"end": 2.4,
+					"gain": -4,
+					"delay": 0.02,
+					"pan": -0.3
+				},
+				{
+					"file": "fs587443",
+					"start": 2.42,
+					"end": 4.2,
+					"gain": -5,
+					"delay": 0.06,
+					"pan": 0.35
+				},
+				{
+					"file": "fs163364",
+					"start": 11.9,
+					"end": 12.8,
+					"gain": -9,
+					"delay": 0.15,
+					"pan": 0.2
+				}
+			]
 		]
 	},
 	"scrapes": {
-		"rub": {
-			"file": "slide",
-			"leveling": 0.9,
-			"lowpass": 900,
-			"pieces": [
-				[0.78, 1.57],
-				[6.02, 6.93],
-				[8.77, 9.57],
-				[11.17, 11.78],
-				[13.52, 14.37],
-				[16.12, 16.73],
-				[18.67, 19.42]
-			]
-		},
-		"gouge": {
-			"file": "scrape",
-			"leveling": 0.7,
-			"lowpass": 2200,
-			"pieces": [
-				[1.2, 1.52],
-				[1.9, 2.5],
-				[2.92, 3.6],
-				[4.1, 4.62],
-				[5.2, 5.95],
-				[6.35, 7.1]
-			]
-		}
+		"rub": [
+			{
+				"file": "fs385939",
+				"pieces": [[0.15, 4.05]],
+				"highpass": 250,
+				"lowpass": 7000,
+				"presence": 8
+			},
+			{
+				"file": "fs340607",
+				"pieces": [[0.55, 1.92]],
+				"highpass": 400,
+				"lowpass": 9000,
+				"gain": -6,
+				"pan": 0.25
+			}
+		],
+		"gouge": [
+			{
+				"file": "fs385939",
+				"pieces": [[0.15, 4.05]],
+				"highpass": 200,
+				"lowpass": 7000,
+				"presence": 6,
+				"gain": -4,
+				"pan": 0.25
+			},
+			{
+				"file": "fs166118",
+				"pieces": [[1.95, 4.02]],
+				"highpass": 120,
+				"presence": 9
+			},
+			{
+				"file": "fs340607",
+				"pieces": [[0.55, 1.92]],
+				"highpass": 400,
+				"lowpass": 11000,
+				"gain": -5,
+				"pan": -0.25
+			}
+		]
 	}
 }

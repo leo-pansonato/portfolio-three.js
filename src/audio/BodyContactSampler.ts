@@ -21,7 +21,7 @@ interface Loop {
 export default class BodyContactSampler {
 	private readonly output: GainNode;
 	private readonly scrapeFilter: BiquadFilterNode;
-	private readonly scrape: ScrapeSound = { rub: 0, gouge: 0, rate: 1, cutoff: 900 };
+	private readonly scrape: ScrapeSound = { rub: 0, gouge: 0, rate: 1, cutoff: 3500 };
 	private bank: ImpactBank | null = null;
 	private buffer: AudioBuffer | null = null;
 	private loops: Record<"rub" | "gouge", Loop> | null = null;

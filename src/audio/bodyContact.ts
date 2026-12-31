@@ -87,6 +87,6 @@ export function scrapeSound({ impulse, slide }: Readonly<ScrapeContact>, out: Sc
 	out.rub = level * (1 - 0.7 * force);
 	out.gouge = level * force;
 	out.rate = 0.8 + 0.35 * speed;
-	out.cutoff = 900 + 2600 * speed;
+	out.cutoff = 3500 + 12500 * speed;
 	return out;
 }
