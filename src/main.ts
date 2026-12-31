@@ -109,6 +109,8 @@ class Game {
 	private worldReady: Promise<void> = Promise.resolve();
 	/** ?pista=prova: volta de teste com relevo */
 	private readonly onTestTrack = this.url.get("pista") === "prova";
+	/** Ferramentas de desenvolvimento no menu (`?dev`) */
+	private readonly developer = this.url.has("dev");
 	private paused = false;
 	/** Com o jogo pausado, só redesenha quando algo muda */
 	private needsRedraw = false;
@@ -139,7 +141,7 @@ class Game {
 	 */
 	async initialize(): Promise<void> {
 		if (this.url.get("ao") === "0") vehicleOcclusion.value = 0;
-		devMode.setEnabled(this.settings.getState().tests.debugLines);
+		devMode.setEnabled(this.developer && this.settings.getState().tests.debugLines);
 
 		// instanciando a cena
 		this.scene = new THREE.Scene();
@@ -260,11 +262,9 @@ class Game {
 			this.lightingManager,
 		];
 
-		this.opening = new GarageOpening(this.cameraController, this.player, this.inputManager, this.dawn, (hint) => {
-			this.ui.setHint(hint);
-			// o jogador acabou de assumir o volante
-			if (hint === null) this.ui.notify("Esc abre o menu e os comandos");
-		});
+		this.opening = new GarageOpening(this.cameraController, this.player, this.inputManager, this.dawn, (hint) =>
+			this.ui.setHint(hint),
+		);
 		// antes da primeira imagem, o tempo da primeira tomada correria sem ninguém ver
 		if (!this.reducedMotion) void firstImage.then(() => this.opening.start());
 		this.opening.showWorld(worldReady, firstCar);
@@ -310,13 +310,13 @@ class Game {
 
 	/** Leva aos sistemas o que mudou nas escolhas do jogador; sem `before`, leva tudo */
 	private applySettings(now: GameSettings, before?: GameSettings): void {
-		if (now.game !== before?.game) this.ui.setSpeedUnit(now.game.speedUnit);
+		if (now.units !== before?.units) this.ui.setUnits(now.units);
 		if (now.telemetry !== before?.telemetry) {
 			const page = now.telemetry.open ? now.telemetry.page : null;
 			this.ui.setTelemetryPage(page);
 			this.performanceManager.setEnabled(page === "desempenho");
 		}
-		devMode.setEnabled(now.tests.debugLines);
+		devMode.setEnabled(this.developer && now.tests.debugLines);
 		if (now.camera !== before?.camera) {
 			this.cameraController.sensitivity = now.camera.sensitivity;
 			this.cameraController.invertY = now.camera.invertY;
@@ -391,7 +391,7 @@ class Game {
 					this.setPaused(false);
 					// um pouco além de onde o metal raspa: até chegar à freada, o disco esfria
 					this.player.physics.heatBrakes(SCRAPE_EFFICIENCY - 0.05);
-					this.ui.notify("Freios no limite: acelere e freie forte");
+					this.ui.notify("Freios superaquecidos: acelere e freie forte");
 				},
 				onTestTrack: this.onTestTrack,
 				switchTrack: () => {
@@ -402,6 +402,7 @@ class Game {
 				},
 				earnCredits: (credits) =>
 					void this.progressStore.commit(`teste:${Date.now()}`, (progress) => earn(progress, credits)),
+				developer: this.developer,
 				exportPerformance: () => this.performanceManager.download(),
 			},
 			this.player.vehicleId,
@@ -452,7 +453,7 @@ class Game {
 	private changeAssists(change: (now: Readonly<AssistSettings>) => Partial<AssistSettings>): void {
 		const next = change(this.player.settings);
 		this.settings.setVehicle(this.player.vehicleId, next);
-		this.ui.notify(describeAssists(this.player.getDefinition().assists, next));
+		this.ui.notify(describeAssists(next));
 	}
 
 	private toggleTransmission(): void {

@@ -8,12 +8,13 @@ import { SkewButton } from "./controls";
 import { adjust, moveFocus } from "./focusNavigation";
 import MenuStore, { MENU_TABS, MenuTab } from "./MenuStore";
 import type { MenuActions } from "./mountMenu";
-import AudioTab from "./tabs/AudioTab";
+import CameraTab from "./tabs/CameraTab";
 import ControlsTab from "./tabs/ControlsTab";
+import DrivingTab from "./tabs/DrivingTab";
 import GameTab from "./tabs/GameTab";
-import GraphicsTab from "./tabs/GraphicsTab";
+import InterfaceTab from "./tabs/InterfaceTab";
 import TestsTab from "./tabs/TestsTab";
-import VehicleTab from "./tabs/VehicleTab";
+import VideoSoundTab from "./tabs/VideoSoundTab";
 
 interface PauseMenuProps {
 	store: MenuStore;
@@ -32,7 +33,6 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 	const state = useSyncExternalStore(settings.subscribe, settings.getState);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const vehicle = VEHICLE_DEFINITIONS[vehicleId];
-	const others = Object.entries(VEHICLE_DEFINITIONS).filter(([id]) => id !== vehicleId);
 
 	useEffect(() => {
 		const root = rootRef.current!;
@@ -60,10 +60,13 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 			<div className="menu-frame">
 				<Tabs tab={tab} onSelect={(next) => store.set({ tab: next })} />
 				<section className="menu-panel" key={tab} role="tabpanel" aria-label={tab}>
-					{tab === "Jogo" && <GameTab {...tabProps} progress={progress} actions={actions} />}
-					{tab === "Carro" && <VehicleTab {...tabProps} vehicleId={vehicleId} vehicle={vehicle} />}
-					{tab === "Gráficos" && <GraphicsTab {...tabProps} />}
-					{tab === "Áudio" && <AudioTab {...tabProps} />}
+					{tab === "Jogo" && (
+						<GameTab {...tabProps} vehicleId={vehicleId} progress={progress} actions={actions} />
+					)}
+					{tab === "Direção" && <DrivingTab {...tabProps} vehicleId={vehicleId} vehicle={vehicle} />}
+					{tab === "Câmera" && <CameraTab {...tabProps} />}
+					{tab === "Interface" && <InterfaceTab {...tabProps} vehicle={vehicle} />}
+					{tab === "Vídeo e som" && <VideoSoundTab {...tabProps} />}
 					{tab === "Controles" && <ControlsTab {...tabProps} />}
 					{tab === "Testes" && (
 						<TestsTab
@@ -80,11 +83,6 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 					<SkewButton className="menu-continue" onClick={actions.resume}>
 						Continuar
 					</SkewButton>
-					{others.map(([id, other]) => (
-						<SkewButton key={id} className="menu-quiet" onClick={() => actions.selectVehicle(id)}>
-							Dirigir o {other.name}
-						</SkewButton>
-					))}
 				</footer>
 			</div>
 		</div>

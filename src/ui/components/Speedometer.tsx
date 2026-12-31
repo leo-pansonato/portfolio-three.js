@@ -2,18 +2,14 @@ import { useEffect, useRef } from "react";
 
 import { formatSpeed, leadingZeros, stableInteger } from "../format";
 import HudStore from "../HudStore";
-import type { SpeedUnit } from "../../settings/settings";
+import { UNITS, UnitSettings } from "../../settings/units";
 import { damp } from "../smoothing";
 import { HUD_ANIMATION } from "../tokens";
 
 const DIGITS = 3;
-const UNITS: Record<SpeedUnit, { label: string; perKmh: number }> = {
-	kmh: { label: "km/h", perKmh: 1 },
-	mph: { label: "mph", perKmh: 0.621371 },
-};
 
 /** Velocidade: suavizada, com histerese e algarismos tabulares; escrita direto no DOM */
-export default function Speedometer({ store, unit }: { store: HudStore; unit: SpeedUnit }) {
+export default function Speedometer({ store, unit }: { store: HudStore; unit: UnitSettings["speed"] }) {
 	const leadRef = useRef<HTMLSpanElement>(null);
 	const valueRef = useRef<HTMLSpanElement>(null);
 
@@ -22,7 +18,7 @@ export default function Speedometer({ store, unit }: { store: HudStore; unit: Sp
 		const value = valueRef.current;
 		if (!lead || !value) return undefined;
 
-		const { perKmh } = UNITS[unit];
+		const perKmh = UNITS.speed[unit].scale / 3.6;
 		let smoothed = store.frame.speedKmh * perKmh;
 		let shown = -1;
 		return store.onFrame((frame, dt) => {
@@ -38,7 +34,7 @@ export default function Speedometer({ store, unit }: { store: HudStore; unit: Sp
 
 	return (
 		<div className="hud-speed">
-			<span className="hud-speed__unit">{UNITS[unit].label}</span>
+			<span className="hud-speed__unit">{UNITS.speed[unit].label}</span>
 			<span className="hud-speed__number">
 				<span className="hud-speed__lead" ref={leadRef}>
 					00

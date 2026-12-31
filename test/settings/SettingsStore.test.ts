@@ -48,7 +48,9 @@ describe("SettingsStore", () => {
 			}),
 		);
 		const state = getState();
-		expect(state.game).toEqual({ vehicleId: "bmw_f82", speedUnit: "mph" });
+		expect(state.game).toEqual({ vehicleId: "bmw_f82" });
+		// a unidade de velocidade guardada no formato antigo continua valendo
+		expect(state.units).toEqual({ ...DEFAULT_SETTINGS.units, speed: "mph" });
 		expect(state.audio).toEqual({ muted: false, master: 1, engine: 0.2, surface: 1 });
 		expect(state.camera).toEqual(DEFAULT_SETTINGS.camera);
 		expect(state.counterSteer).toEqual({ ...DEFAULT_SETTINGS.counterSteer, speed: 0.5 });

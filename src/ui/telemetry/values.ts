@@ -1,22 +1,7 @@
-import type { SpeedUnit } from "../../settings/settings";
-import { metersPerSecondToKmh } from "../format";
-
-const KMH_PER_MPH = 1.609344;
-
-/** Número com vírgula decimal; o que arredonda para zero perde o sinal */
-export function decimal(value: number, digits = 0): string {
-	const text = Math.abs(value).toFixed(digits);
-	return (value < 0 && Number(text) !== 0 ? "−" : "") + text.replace(".", ",");
-}
+import { decimal } from "../../settings/units";
 
 export function percent(fraction: number): string {
 	return `${decimal(fraction * 100)}%`;
-}
-
-/** @param speed velocidade (m/s) */
-export function speedText(speed: number, unit: SpeedUnit): string {
-	const kmh = metersPerSecondToKmh(speed);
-	return unit === "mph" ? `${decimal(kmh / KMH_PER_MPH)} mph` : `${decimal(kmh)} km/h`;
 }
 
 type Color = readonly [number, number, number];

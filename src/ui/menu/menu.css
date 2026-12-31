@@ -29,7 +29,7 @@
 	color: var(--menu-ink);
 	font-size: calc(var(--u) * 17);
 	font-weight: 500;
-	background: linear-gradient(90deg, rgba(7, 6, 5, 0.95) 0 62%, rgba(7, 6, 5, 0.6) 82%, rgba(7, 6, 5, 0.25));
+	background: linear-gradient(90deg, rgba(7, 6, 5, 0.95) 0 74%, rgba(7, 6, 5, 0.6) 90%, rgba(7, 6, 5, 0.25));
 	animation: menu-veil 160ms ease-out;
 }
 
@@ -214,6 +214,10 @@
 	letter-spacing: -0.01em;
 }
 
+.menu-rows + h2 {
+	margin-top: calc(var(--u) * 28);
+}
+
 .menu-lead {
 	max-width: 62ch;
 	margin: 0 0 calc(var(--u) * 20);
@@ -250,11 +254,6 @@
 	padding: calc(var(--u) * 7) 0;
 }
 
-.menu-row__icon {
-	width: calc(var(--u) * 48);
-	color: var(--menu-soft);
-}
-
 .menu-row__text {
 	flex: 1;
 }
@@ -270,25 +269,6 @@
 	margin-top: calc(var(--u) * 2);
 	font-size: calc(var(--u) * 15);
 	color: var(--menu-soft);
-}
-
-.menu-symbol {
-	display: block;
-	width: calc(var(--u) * 44);
-	overflow: visible;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-#menu .menu-symbol text {
-	fill: currentColor;
-	stroke: none;
-	font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-	font-weight: 700;
-	text-anchor: middle;
 }
 
 /* Interruptor */
@@ -429,7 +409,8 @@
 /* Modos prontos e explicação */
 .menu-presets {
 	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-flow: column;
 	gap: calc(var(--u) * 10);
 	margin: 0 calc(var(--u) * 6) calc(var(--u) * 18);
 }
@@ -440,30 +421,21 @@
 	text-align: left;
 }
 
+.menu-preset small {
+	display: block;
+	margin-top: calc(var(--u) * 3);
+	font-size: calc(var(--u) * 14);
+	font-style: normal;
+	font-weight: 600;
+	font-stretch: 100%;
+	opacity: 0.75;
+}
+
 .menu-aside {
 	padding: calc(var(--u) * 22);
 	border: 1px solid var(--menu-line);
 	border-radius: calc(var(--u) * 12);
 	background: rgba(14, 13, 12, 0.9);
-}
-
-/* Barras em linhas compactas, com a explicação ao lado do nome */
-.menu-tuning {
-	max-width: calc(var(--u) * 624);
-	padding-top: calc(var(--u) * 4);
-	border-top: 1px solid var(--menu-line);
-}
-
-.menu-tuning .menu-row {
-	min-height: 0;
-	padding: calc(var(--u) * 5) 0;
-	border: 0;
-}
-
-.menu-tuning b,
-.menu-tuning small {
-	display: inline;
-	margin-right: calc(var(--u) * 12);
 }
 
 .menu-aside h3 {
@@ -480,10 +452,32 @@
 	color: var(--menu-soft);
 }
 
+.menu-aside dl > div {
+	display: flex;
+	justify-content: space-between;
+	gap: calc(var(--u) * 12);
+	padding: calc(var(--u) * 5) 0;
+	white-space: nowrap;
+}
+
+/* Barras na coluna estreita: o nome em cima, a barra embaixo */
+.menu-aside .menu-row {
+	flex-wrap: wrap;
+	gap: calc(var(--u) * 4);
+	min-height: 0;
+}
+
+.menu-aside .menu-row:has(.menu-range) .menu-row__text,
+.menu-aside .menu-range {
+	flex: 1 0 100%;
+}
+
+.menu-aside .menu-range input {
+	flex: 1;
+	width: 0;
+}
+
 .menu-aside dl {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: calc(var(--u) * 9) calc(var(--u) * 12);
 	margin: 0;
 	font-size: calc(var(--u) * 16);
 }
@@ -496,28 +490,6 @@
 	margin: 0;
 	font-weight: 700;
 	text-align: right;
-}
-
-.menu-lamps {
-	display: flex;
-	align-items: center;
-	gap: calc(var(--u) * 16);
-	min-height: calc(var(--u) * 84);
-	margin-top: calc(var(--u) * 16);
-	padding-top: calc(var(--u) * 14);
-	border-top: 1px solid var(--menu-line);
-}
-
-.menu-lamps > span {
-	font-size: calc(var(--u) * 13);
-	font-weight: 700;
-	text-align: center;
-	color: #ffb300;
-}
-
-.menu-lamps small {
-	font-size: calc(var(--u) * 15);
-	color: var(--menu-soft);
 }
 
 /* Teclas */
@@ -574,11 +546,6 @@
 	margin: calc(var(--u) * 24) calc(var(--u) * 6) calc(var(--u) * 6);
 }
 
-/* Aba Testes: um botão por nível de peça e as ações */
-.menu-presets--four {
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .menu-tests > small {
 	display: block;
 	margin-top: calc(var(--u) * 6);
@@ -619,11 +586,6 @@
 .menu .menu-continue {
 	padding: calc(var(--u) * 16) calc(var(--u) * 40);
 	font-size: calc(var(--u) * 26);
-}
-
-.menu-quiet::before {
-	border-color: transparent;
-	background: none;
 }
 
 @keyframes menu-veil {

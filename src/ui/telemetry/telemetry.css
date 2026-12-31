@@ -84,17 +84,13 @@
 }
 
 .tele-block--fields {
-	display: flex;
-	flex-wrap: wrap;
-	gap: calc(var(--hud-u) * 14) calc(var(--hud-u) * 24);
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: calc(var(--hud-u) * 14) calc(var(--hud-u) * 16);
 }
 
-.tele-block--fields .tele-field {
-	flex: 1 0 calc(var(--hud-u) * 150);
-}
-
-.tele-block--fields .tele-field[data-large] {
-	flex-basis: 100%;
+.tele-field[data-wide] {
+	grid-column: 1 / -1;
 }
 
 .tele-field b {
@@ -148,6 +144,7 @@
 }
 
 .tele-wheel__drawing {
+	flex: none;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
@@ -267,12 +264,18 @@
 }
 
 .tele-table :is(th, td) {
-	padding: calc(var(--hud-u) * 3) 0;
+	white-space: nowrap;
+	padding: calc(var(--hud-u) * 3) 0 calc(var(--hud-u) * 3) calc(var(--hud-u) * 10);
 	text-align: right;
 	font-weight: inherit;
 }
 
+.tele-table th {
+	font-size: calc(var(--hud-u) * 17);
+}
+
 .tele-table td:first-child {
+	padding-left: 0;
 	text-align: left;
 }
 

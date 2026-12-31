@@ -1,4 +1,3 @@
-import { VehicleAssistsConfig } from "../data/vehicles/types";
 import { AssistSettings, StabilityLevel } from "../vehicle/assists/DriverAssists";
 
 /** Em espera (apagada, só o contorno), acesa fixa ou piscando */
@@ -92,11 +91,11 @@ export default class Telltales {
 }
 
 /** Texto curto da escolha feita, com os nomes que o carro real usa */
-export function describeAssists(config: Readonly<VehicleAssistsConfig>, change: Partial<AssistSettings>): string {
+export function describeAssists(change: Partial<AssistSettings>): string {
 	const parts: string[] = [];
-	if (change.stability === "off") parts.push(`${config.stabilityName} desligado`);
-	else if (change.stability === "sport") parts.push(`${config.stabilityName}: modo ${config.stability.sport.label}`);
-	else if (change.stability === "normal") parts.push(`${config.stabilityName} ligado`);
+	if (change.stability === "off") parts.push("Controle de estabilidade desligado");
+	else if (change.stability === "sport") parts.push("Controle de estabilidade: modo esportivo");
+	else if (change.stability === "normal") parts.push("Controle de estabilidade ligado");
 	if (change.traction !== undefined) parts.push(`Controle de tração ${change.traction ? "ligado" : "desligado"}`);
 	if (change.abs !== undefined) parts.push(`ABS ${change.abs ? "ligado" : "desligado"}`);
 	return parts.join(" · ");

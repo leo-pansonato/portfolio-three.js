@@ -1,7 +1,7 @@
 import type { VehicleDefinition } from "../../data/vehicles";
 import type { TimeSummary } from "../../diagnostics/FrameProfiler";
 import type { InputFrame } from "../../input/InputFrame";
-import type { SpeedUnit } from "../../settings/settings";
+import type { UnitSettings } from "../../settings/units";
 import type DriverAssists from "../../vehicle/assists/DriverAssists";
 import type { VehicleSettings } from "../../vehicle/VehicleSettings";
 import type { VehicleTelemetry } from "../../vehicle/VehicleTelemetry";
@@ -28,7 +28,7 @@ export interface TelemetrySource {
 	input: Readonly<InputFrame>;
 	/** Posição do carro no mundo (m) */
 	position: Readonly<{ x: number; y: number; z: number }>;
-	speedUnit: SpeedUnit;
+	units: UnitSettings;
 	readPerformance(): PerformanceReading;
 }
 

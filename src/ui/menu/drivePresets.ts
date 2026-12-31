@@ -10,22 +10,22 @@ export interface DrivePreset {
 export const DRIVE_PRESETS: readonly DrivePreset[] = [
 	{
 		name: "Rua",
-		summary: "Como o carro sai de fábrica: a eletrônica corrige o erro antes que ele cresça.",
+		summary: "Todas as assistências ligadas. Recomendado para começar.",
 		settings: { abs: true, traction: true, stability: "normal", steering: true, counterSteer: true },
 	},
 	{
 		name: "Esportivo",
-		summary: "O carro escapa um pouco antes de a eletrônica agir.",
+		summary: "Permite pequenas derrapagens antes de corrigir.",
 		settings: { abs: true, traction: true, stability: "sport", steering: true, counterSteer: true },
 	},
 	{
 		name: "Pista",
-		summary: "Sem estabilidade nem tração: a traseira solta, e o volante ajuda a segurá-la.",
+		summary: "Sem controle de estabilidade nem de tração. Indicado para drift.",
 		settings: { abs: true, traction: false, stability: "off", steering: true, counterSteer: true },
 	},
 ];
 
-export const CUSTOM_SUMMARY = "Uma combinação sua, fora dos modos prontos.";
+export const CUSTOM_SUMMARY = "Combinação personalizada.";
 
 export function findPreset(settings: Readonly<AssistSettings>): DrivePreset | null {
 	return (

@@ -7,17 +7,17 @@ import { Choice, SkewButton, Toggle } from "../controls";
 import type { MenuActions } from "../mountMenu";
 import { TabProps } from "./TabProps";
 
-const LEVEL_NAMES = ["Fábrica", "Rua", "Esporte", "Pista"];
+const LEVEL_NAMES = ["Original", "Rua", "Esportivo", "Corrida"];
 const LEVELS = PART_LEVELS.map((level) => ({ value: String(level), label: LEVEL_NAMES[level] }));
 
 const PARTS: Readonly<Record<PartKind, { label: string; hint: string }>> = {
-	tires: { label: "Pneus", hint: "Mais aderência; o de pista escorrega na areia" },
-	engine: { label: "Motor", hint: "Mais torque e velocidade final; pesa na frente" },
-	transmission: { label: "Câmbio", hint: "Trocas mais rápidas e menos perda" },
-	brakes: { label: "Freios", hint: "Aguentam mais calor em freadas seguidas" },
+	tires: { label: "Pneus", hint: "Mais aderência. Os de corrida escorregam na areia" },
+	engine: { label: "Motor", hint: "Mais potência e velocidade máxima" },
+	transmission: { label: "Câmbio", hint: "Trocas de marcha mais rápidas" },
+	brakes: { label: "Freios", hint: "Resistem mais ao calor" },
 	suspension: { label: "Suspensão", hint: "Mais firme e mais baixa" },
-	weight: { label: "Alívio de peso", hint: "Carro mais leve" },
-	aerodynamics: { label: "Aerodinâmica", hint: "Cola no chão em alta; perde em reta" },
+	weight: { label: "Redução de peso", hint: "Acelera, freia e faz curvas melhor" },
+	aerodynamics: { label: "Aerodinâmica", hint: "Mais estabilidade em alta velocidade, menos velocidade máxima" },
 };
 
 interface TestsTabProps extends TabProps {
@@ -33,8 +33,9 @@ export default function TestsTab({ settings, state, vehicleId, vehicle, progress
 	const { credits } = useSyncExternalStore(progress.subscribe, progress.getState).progress;
 	return (
 		<>
-			<h2>Testar peças no {vehicle.name}</h2>
-			<div className="menu-presets menu-presets--four">
+			<h2>Peças do {vehicle.name}</h2>
+			<p className="menu-lead">Recursos em desenvolvimento, para experimentar antes de chegarem ao jogo.</p>
+			<div className="menu-presets">
 				{PART_LEVELS.map((level) => (
 					<SkewButton
 						key={level}
@@ -61,21 +62,23 @@ export default function TestsTab({ settings, state, vehicleId, vehicle, progress
 					))}
 				</div>
 				<aside className="menu-aside menu-tests">
-					<h3>Experimentar</h3>
-					<p>As peças entram ao continuar. F2 abre a telemetria, para ver o efeito de cada uma.</p>
-					<SkewButton onClick={actions.heatBrakes}>Freios no limite</SkewButton>
+					<h3>Atalhos</h3>
+					<SkewButton onClick={actions.heatBrakes}>Superaquecer freios</SkewButton>
 					<SkewButton onClick={actions.switchTrack}>
-						{actions.onTestTrack ? "Voltar ao pátio" : "Pista com relevo"}
+						{actions.onTestTrack ? "Voltar ao pátio" : "Ir para a pista de testes"}
 					</SkewButton>
-					<SkewButton onClick={() => actions.earnCredits(1000)}>+1.000 créditos</SkewButton>
-					<small>Saldo: {credits.toLocaleString("pt-BR")} créditos</small>
-					<SkewButton onClick={actions.exportPerformance}>Exportar desempenho</SkewButton>
-					<Toggle
-						label="Linhas de depuração"
-						hint="Colisores e sombras"
-						value={state.tests.debugLines}
-						onChange={(debugLines) => settings.set("tests", { debugLines })}
-					/>
+					<SkewButton onClick={() => actions.earnCredits(1000)}>Ganhar 1.000 créditos</SkewButton>
+					<small>Saldo: {credits.toLocaleString("pt-BR")}</small>
+					{actions.developer && (
+						<>
+							<SkewButton onClick={actions.exportPerformance}>Exportar medição</SkewButton>
+							<Toggle
+								label="Linhas de depuração"
+								value={state.tests.debugLines}
+								onChange={(debugLines) => settings.set("tests", { debugLines })}
+							/>
+						</>
+					)}
 				</aside>
 			</div>
 		</>

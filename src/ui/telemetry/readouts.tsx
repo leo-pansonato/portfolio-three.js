@@ -30,17 +30,19 @@ export interface FieldProps {
 	/** Realça o valor: um sistema agindo ou um limite passado */
 	alert?(source: Readonly<TelemetrySource>): boolean;
 	large?: boolean;
+	/** Ocupa a linha inteira do bloco */
+	wide?: boolean;
 }
 
 /** Etiqueta com o valor embaixo */
-export function Field({ label, read, alert, large }: FieldProps) {
+export function Field({ label, read, alert, large, wide }: FieldProps) {
 	const ref = useReadout<HTMLElement>((element, source) => {
 		const text = read(source);
 		if (element.textContent !== text) element.textContent = text;
 		if (alert) element.toggleAttribute("data-alert", alert(source));
 	}, TEXT_INTERVAL);
 	return (
-		<div className="tele-field" data-large={large || undefined}>
+		<div className="tele-field" data-large={large || undefined} data-wide={large || wide || undefined}>
 			<span className="tele-label">{label}</span>
 			<b ref={ref} />
 		</div>

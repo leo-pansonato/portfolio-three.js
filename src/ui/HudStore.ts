@@ -1,7 +1,7 @@
 import { VehicleAssistsConfig } from "../data/vehicles/types";
 import { HudVehicleSpec } from "./gauge";
 import { LAMPS_IDLE, LampStates } from "./telltales";
-import type { SpeedUnit } from "../settings/settings";
+import { METRIC_UNITS, UnitSettings } from "../settings/units";
 import type { TelemetryPageId } from "./telemetry/pages";
 import TelemetryFeed from "./telemetry/TelemetryFeed";
 
@@ -21,7 +21,7 @@ export interface HudFrame {
 export interface HudState {
 	readonly visible: boolean;
 	readonly reducedMotion: boolean;
-	readonly speedUnit: SpeedUnit;
+	readonly units: UnitSettings;
 	readonly spec: HudVehicleSpec | null;
 	/** Nomes da eletrônica no carro real; null = sem luzes de assistência */
 	readonly assists: Readonly<VehicleAssistsConfig> | null;
@@ -54,7 +54,7 @@ export default class HudStore {
 		this.state = {
 			visible: true,
 			reducedMotion,
-			speedUnit: "kmh",
+			units: METRIC_UNITS,
 			spec: null,
 			assists: null,
 			lamps: LAMPS_IDLE,
@@ -92,9 +92,9 @@ export default class HudStore {
 		this.update({ ...this.state, visible });
 	}
 
-	setSpeedUnit(speedUnit: SpeedUnit): void {
-		if (this.state.speedUnit === speedUnit) return;
-		this.update({ ...this.state, speedUnit });
+	setUnits(units: UnitSettings): void {
+		if (this.state.units === units) return;
+		this.update({ ...this.state, units });
 	}
 
 	setLamps(lamps: LampStates): void {

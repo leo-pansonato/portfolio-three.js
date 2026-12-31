@@ -3,9 +3,17 @@ import { FC } from "react";
 import type { WheelTelemetry } from "../../vehicle/VehicleTelemetry";
 import { Field, useReadout } from "./readouts";
 import type { TelemetrySource } from "./TelemetryFeed";
-import { decimal, DISC_COLORS, percent, scaleColor, speedText, TIRE_COLORS } from "./values";
+import { decimal, formatLength, formatQuantity } from "../../settings/units";
+import { STANDARD_GRAVITY } from "../../vehicle/VehicleTelemetry";
+import { DISC_COLORS, percent, scaleColor, TIRE_COLORS } from "./values";
 
 const WHEEL_NAMES = ["Dianteira esquerda", "Dianteira direita", "Traseira esquerda", "Traseira direita"];
+
+/** Peso sobre a roda: a força da suspensão, na unidade de peso */
+const LOAD: WheelField = {
+	label: "Peso na roda",
+	read: ({ suspensionForce }, { units }) => formatQuantity("weight", suspensionForce / STANDARD_GRAVITY, units),
+};
 
 interface WheelField {
 	readonly label: string;
@@ -139,15 +147,15 @@ export const TIRES_PAGE: WheelPageSpec = {
 	fields: [
 		{
 			label: "Temperatura",
-			read: (wheel) => `${decimal(wheel.surfaceTemperature)} °C`,
+			read: (wheel, { units }) => formatQuantity("temperature", wheel.surfaceTemperature, units),
 			alert: (wheel) => wheel.vaporPower > 0,
 		},
 		{
 			label: "Velocidade",
-			read: (wheel, { definition, speedUnit }) =>
-				speedText(wheel.angularVelocity * definition.physics.wheelRadius, speedUnit),
+			read: (wheel, { definition, units }) =>
+				formatQuantity("speed", wheel.angularVelocity * definition.physics.wheelRadius, units),
 		},
-		{ label: "Carga", read: (wheel) => `${decimal(wheel.suspensionForce / 1000, 2)} kN` },
+		LOAD,
 	],
 	Drawing: TireDrawing,
 };
@@ -155,12 +163,12 @@ export const TIRES_PAGE: WheelPageSpec = {
 export const GRIP_PAGE: WheelPageSpec = {
 	fields: [
 		{
-			label: "Limite usado",
+			label: "Aderência usada",
 			read: (wheel) => percent(wheel.normalizedSlip),
 			alert: (wheel) => wheel.normalizedSlip > 1,
 		},
-		{ label: "Escorregamento", read: (wheel) => `${decimal(wheel.slipRatio * 100, 1)}%` },
-		{ label: "Deriva", read: (wheel) => `${decimal((wheel.slipAngle * 180) / Math.PI, 1)}°` },
+		{ label: "Patinação", read: (wheel) => percent(wheel.slipRatio) },
+		{ label: "Desvio lateral", read: (wheel) => `${decimal((wheel.slipAngle * 180) / Math.PI, 1)}°` },
 	],
 	Drawing: GripDrawing,
 };
@@ -169,11 +177,11 @@ export const SUSPENSION_PAGE: WheelPageSpec = {
 	fields: [
 		{
 			label: "Compressão",
-			read: (wheel) => `${decimal(wheel.compression * 1000)} mm`,
+			read: (wheel, { units }) => formatLength("travel", wheel.compression, units),
 			alert: (wheel, { definition: { suspension } }) =>
 				wheel.compression > suspension.maxCompression - suspension.bumpStopLength,
 		},
-		{ label: "Força", read: (wheel) => `${decimal(wheel.suspensionForce / 1000, 2)} kN` },
+		LOAD,
 		{ label: "Contato", read: (wheel) => (wheel.inContact ? "No chão" : "No ar") },
 	],
 	Drawing: SuspensionDrawing,
@@ -182,11 +190,11 @@ export const SUSPENSION_PAGE: WheelPageSpec = {
 export const BRAKES_PAGE: WheelPageSpec = {
 	fields: [
 		{
-			label: "Disco",
-			read: (wheel) => `${decimal(wheel.brakeTemperature)} °C`,
+			label: "Temperatura",
+			read: (wheel, { units }) => formatQuantity("temperature", wheel.brakeTemperature, units),
 			alert: (wheel) => wheel.brakeEfficiency < 1,
 		},
-		{ label: "Calor", read: (wheel) => `${decimal(wheel.brakePower / 1000)} kW` },
+		{ label: "Calor gerado", read: (wheel) => `${decimal(wheel.brakePower / 1000)}\u00a0kW` },
 		{ label: "Eficiência", read: (wheel) => percent(wheel.brakeEfficiency) },
 	],
 	Drawing: DiscDrawing,

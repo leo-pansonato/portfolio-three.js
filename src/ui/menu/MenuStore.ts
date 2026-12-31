@@ -1,6 +1,6 @@
 import type { MenuCommand } from "../../input/GamepadMenuReader";
 
-export const MENU_TABS = ["Jogo", "Carro", "Gráficos", "Áudio", "Controles", "Testes"] as const;
+export const MENU_TABS = ["Jogo", "Direção", "Câmera", "Interface", "Vídeo e som", "Controles", "Testes"] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
 
 export interface MenuState {

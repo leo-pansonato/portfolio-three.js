@@ -5,17 +5,18 @@ import type { PostQuality } from "../render/PostProcessing";
 import { TELEMETRY_PAGES, TelemetryPageId } from "../ui/telemetry/pages";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import { TRANSMISSION_MODES } from "../vehicle/GearSelector";
+import { METRIC_UNITS, UnitSettings, UNITS } from "./units";
 import { createVehicleSettings, VehicleSettings } from "../vehicle/VehicleSettings";
 
-export type SpeedUnit = "kmh" | "mph";
 export type BoundControl = DrivingControl | InputAction;
 
 /** Escolhas do jogador, guardadas entre as visitas. Cada mudança gera um objeto novo; não altere no lugar. */
 export interface GameSettings {
 	readonly game: {
 		readonly vehicleId: string;
-		readonly speedUnit: SpeedUnit;
 	};
+	/** Unidades de medida na tela */
+	readonly units: UnitSettings;
 	/** Páginas de telemetria sobre a pista */
 	readonly telemetry: {
 		readonly open: boolean;
@@ -63,7 +64,8 @@ export const SENSITIVITY_RANGE = [0.3, 2] as const;
 export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
 
 export const DEFAULT_SETTINGS: GameSettings = {
-	game: { vehicleId: "bmw_f82", speedUnit: "kmh" },
+	game: { vehicleId: "bmw_f82" },
+	units: METRIC_UNITS,
 	telemetry: { open: false, page: "geral" },
 	tests: { parts: perVehicle(() => STOCK_PARTS), debugLines: false },
 	camera: {
@@ -103,8 +105,9 @@ export function parseSettings(value: unknown): GameSettings {
 	return {
 		game: {
 			vehicleId: oneOf(game.vehicleId, Object.keys(VEHICLE_DEFINITIONS), base.game.vehicleId),
-			speedUnit: oneOf(game.speedUnit, ["kmh", "mph"], base.game.speedUnit),
 		},
+		// a de velocidade já esteve em `game`
+		units: parseUnits({ speed: game.speedUnit, ...section(raw.units) }),
 		telemetry: {
 			open: flag(telemetry.open, base.telemetry.open),
 			page: oneOf(
@@ -157,6 +160,18 @@ export function parseSettings(value: unknown): GameSettings {
 				];
 			}),
 		),
+	};
+}
+
+function parseUnits(raw: Raw): UnitSettings {
+	const unit = <K extends keyof UnitSettings>(kind: K) =>
+		oneOf(raw[kind], Object.keys(UNITS[kind]) as UnitSettings[K][], METRIC_UNITS[kind]);
+	return {
+		speed: unit("speed"),
+		temperature: unit("temperature"),
+		power: unit("power"),
+		torque: unit("torque"),
+		weight: unit("weight"),
 	};
 }
 
