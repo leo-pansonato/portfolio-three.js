@@ -6,7 +6,7 @@ Transformar o plano em entregas jogáveis, na ordem certa, e registrar a revisã
 
 - **Resultado observável:** cada entrega pode ser jogada, medida e recusada.
 - **Dependências:** todas as etapas.
-- **Situação:** E0 e E1 em andamento; T01.1, T02.1 e T03.1 a T03.7 concluídas; T01.2 feita só no EQ-A.
+- **Situação:** E0 e E1 em andamento; T01.1, T02.1, T02.2 e T03.1 a T03.7 concluídas; T01.2 feita só no EQ-A.
 
 ## Entregas
 
