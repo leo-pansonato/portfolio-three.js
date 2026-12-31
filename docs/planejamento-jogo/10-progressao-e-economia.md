@@ -53,16 +53,22 @@ Os limites são *hipótese*, a fixar em T10.2 com os carros reais do jogo. A ref
 
 Três níveis por peça: Rua, Esporte e Pista. Comprada uma vez, a peça pertence àquele carro e pode ser trocada de graça.
 
-| Peça | Muda na simulação | Percebe-se em | Custo além do preço |
+**Implementado (T10.1), 2026-12-31.** Efeitos em `src/data/vehicles/parts.ts`; montagem em `src/game/garage/buildVehicle.ts`. No jogo, `?pecas=rua`, `esporte` ou `pista` instala todas nesse nível, só para teste.
+
+| Peça | Muda na simulação | Nível Pista, medido (M4; G63) | Custo além do preço |
 | --- | --- | --- | --- |
-| Pneus | `peakFriction` e rigidez | Curva e freio | Mais resistência ao rolamento; pior em areia no nível Pista |
-| Motor | `torqueCurve`, `revLimitRpm` | Retomada e final | Mais peso na frente; pede tração e freio |
-| Transmissão | `shiftTime`, `finalDriveRatio`, `gearRatios` | Trocas e arrancada | Relação curta reduz a máxima |
-| Freios | `brakeTorque` | Resistência e resposta | Nenhum ganho de distância se o pneu já trava |
-| Suspensão | `springRate`, amortecimento, barras | Rolagem e resposta | Mais dura quica em piso ruim |
-| Peso | `mass`, `centerOfMass` | Tudo | Menos aderência em frenagem leve sobre areia; cara |
-| Aerodinâmica | arrasto e, a criar, pressão vertical | Curva rápida | Menor velocidade final |
-| Diferencial | bloqueios e divisão | Saída de curva | Mais difícil no nível alto |
+| Pneus | Atrito e rigidez | 100–0: −11%; −11%. Curva: +14%; +14% | Rolam pior; na areia seguram menos que os de fábrica nos níveis Esporte e Pista |
+| Motor | Torque, faixa de giro, limitador | 80–160: −25%; −29% | Até 32 kg na dianteira; freada até 3% mais longa |
+| Transmissão | Tempo de troca e perdas | 80–160: −6%; −6% | — |
+| Freios | Calor que o disco absorve, temperatura da pastilha, torque | 8ª parada seguida de 200 km/h: −12%; −16% | Uma parada só não fica mais curta: o limite é o pneu |
+| Suspensão | Mola, amortecedor, barras, altura | Rolagem: −49%; −44% | Mais dura em piso ruim; quase não muda a aderência em curva longa |
+| Peso | Massa e altura do centro | 80–160: −11%; −12% | Cara |
+| Aerodinâmica | Pressão vertical e arrasto | Curva a 160 km/h: +12%; +8% | Retomada até 2% mais lenta |
+
+- **Conjunto completo no nível Pista:** 0–100 em 3,6 s na M4 e 2,9 s no G63 (de fábrica, 4,4 e 4,2 s).
+- **Diferencial fora da lista.** Na M4 ele não muda nada: o de fábrica já trava por completo quando uma roda perde aderência. No G63 só o primeiro nível faria diferença. Pode voltar como ajuste, em T10.5.
+- **Relação curta fora da transmissão.** Encurtar a relação piora o 0–100 da M4, que passa a precisar de mais uma troca. As relações ficam nas configurações salvas.
+- **Ruído do 0–100 na M4:** ela troca da 2ª para a 3ª quase a 100 km/h, então peças pequenas mudam esse tempo em até 0,1 s para qualquer lado. A oficina deve mostrar a retomada de 80 a 160 junto.
 
 - **Especialização:** velocidade, curva ou terra. São sugestões de montagem prontas, não uma trava.
 - **Configurações salvas:** três por carro, com relações de marcha, altura, barras, freio dianteiro e traseiro e eletrônica.
@@ -149,7 +155,7 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 
 | Id | Tarefa | Depende de | Esforço | Áreas |
 | --- | --- | --- | --- | --- |
-| T10.1 | Montagem: base + peças = definição nova, com validação | — | M | `src/data/vehicles/`, `src/game/garage/` (novo) |
+| T10.1 | **Concluída.** Montagem: base + peças = definição nova, com validação | — | M | `src/data/vehicles/`, `src/game/garage/` |
 | T10.2 | Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
 | T10.3 | Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
 | T10.4 | Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
