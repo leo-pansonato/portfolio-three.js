@@ -1,0 +1,269 @@
+{
+	"name": "body",
+	"license": "CC0 1.0: USC Optical Sound Effects Library, https://archive.org/details/usc-sound-effect-archive; cada arquivo em https://archive.org/download/<caminho>",
+	"bitrate": "80k",
+	"sources": {
+		"heavy": "SSE_Library_VEHICLES/CAR/VEHCar-CRASH_Heavy automobile crash_CS_USC.flac",
+		"short": "SSE_Library_VEHICLES/CAR/VEHCar-CRASH_Heavy short car crash_CS_USC.flac",
+		"bump": "SSE_Library_METAL/CRASH & DEBRIS/METLCrsh_Two cars crash foley; good metallic bump_CS_USC.flac",
+		"sweetener": "SSE_Library_METAL/IMPACT/METLImpt_Car crash metal sweetener_CS_USC.flac",
+		"sideswipe": "SSE_Library_METAL/IMPACT/METLImpt_Car crash sweetener; sideswiping fender_CS_USC.flac",
+		"four": "SSE_Library_METAL/IMPACT/METLImpt_Car Crashes; four versions_CS_USC.flac",
+		"hood": "SSE_Library_METAL/IMPACT/METLImpt_Man falling on car hood; foley_CS_USC.flac",
+		"slide": "SSE_Library_METAL/FRICTION/METLFric_Sliding metal scrapes_CS_USC.flac",
+		"scrape": "Red_Library_Metal/R04-50-Metal Scraping.flac"
+	},
+	"impacts": {
+		"bump": [
+			{
+				"fade": 0.25,
+				"parts": [
+					{
+						"file": "hood",
+						"start": 12.28,
+						"end": 12.899999999999999
+					}
+				]
+			},
+			{
+				"fade": 0.25,
+				"parts": [
+					{
+						"file": "hood",
+						"start": 24.38,
+						"end": 25.0
+					}
+				]
+			},
+			{
+				"fade": 0.25,
+				"parts": [
+					{
+						"file": "hood",
+						"start": 26.24,
+						"end": 26.86
+					}
+				]
+			},
+			{
+				"fade": 0.25,
+				"parts": [
+					{
+						"file": "hood",
+						"start": 27.86,
+						"end": 28.48
+					}
+				]
+			},
+			{
+				"fade": 0.25,
+				"parts": [
+					{
+						"file": "hood",
+						"start": 31.91,
+						"end": 32.53
+					}
+				]
+			},
+			{
+				"fade": 0.25,
+				"parts": [
+					{
+						"file": "hood",
+						"start": 36.07,
+						"end": 36.69
+					}
+				]
+			}
+		],
+		"crash": [
+			{
+				"fade": 0.4,
+				"parts": [
+					{
+						"file": "sideswipe",
+						"start": 0,
+						"end": 0.98
+					},
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.1,
+						"gain": 0.5,
+						"lowpass": 160
+					}
+				]
+			},
+			{
+				"fade": 0.4,
+				"parts": [
+					{
+						"file": "sideswipe",
+						"start": 1.13,
+						"end": 2.25
+					},
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.1,
+						"gain": 0.5,
+						"lowpass": 160
+					}
+				]
+			},
+			{
+				"fade": 0.6,
+				"parts": [
+					{
+						"file": "bump",
+						"start": 0.36,
+						"end": 1.36
+					},
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.1,
+						"gain": 0.4,
+						"lowpass": 160
+					}
+				]
+			},
+			{
+				"fade": 0.35,
+				"parts": [
+					{
+						"file": "four",
+						"start": 15.5,
+						"end": 16.44
+					},
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.1,
+						"gain": 0.5,
+						"lowpass": 160
+					}
+				]
+			},
+			{
+				"fade": 0.6,
+				"parts": [
+					{
+						"file": "sweetener",
+						"start": 0.45,
+						"end": 1.75
+					},
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.1,
+						"gain": 0.5,
+						"lowpass": 160
+					}
+				]
+			}
+		],
+		"wreck": [
+			{
+				"fade": 1.1,
+				"parts": [
+					{
+						"file": "four",
+						"start": 0.5,
+						"end": 3.1
+					},
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.1,
+						"gain": 0.9,
+						"lowpass": 160
+					}
+				]
+			},
+			{
+				"fade": 1.2,
+				"parts": [
+					{
+						"file": "four",
+						"start": 5.68,
+						"end": 8.5
+					},
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.1,
+						"gain": 0.9,
+						"lowpass": 160
+					}
+				]
+			},
+			{
+				"fade": 1.1,
+				"parts": [
+					{
+						"file": "four",
+						"start": 11.87,
+						"end": 14.4
+					},
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.1,
+						"gain": 0.9,
+						"lowpass": 160
+					}
+				]
+			},
+			{
+				"fade": 1.4,
+				"parts": [
+					{
+						"file": "heavy",
+						"start": 0.3,
+						"end": 2.9
+					}
+				]
+			},
+			{
+				"fade": 0.9,
+				"parts": [
+					{
+						"file": "short",
+						"start": 0.29,
+						"end": 1.9
+					}
+				]
+			}
+		]
+	},
+	"scrapes": {
+		"rub": {
+			"file": "slide",
+			"leveling": 0.9,
+			"lowpass": 900,
+			"pieces": [
+				[0.78, 1.57],
+				[6.02, 6.93],
+				[8.77, 9.57],
+				[11.17, 11.78],
+				[13.52, 14.37],
+				[16.12, 16.73],
+				[18.67, 19.42]
+			]
+		},
+		"gouge": {
+			"file": "scrape",
+			"leveling": 0.7,
+			"lowpass": 2200,
+			"pieces": [
+				[1.2, 1.52],
+				[1.9, 2.5],
+				[2.92, 3.6],
+				[4.1, 4.62],
+				[5.2, 5.95],
+				[6.35, 7.1]
+			]
+		}
+	}
+}

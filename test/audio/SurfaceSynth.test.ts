@@ -79,20 +79,6 @@ describe("SurfaceSynth", () => {
 		expect(rms(sound({ ...slide, ...sand }))).toBeLessThan(rms(sound(slide)));
 	});
 
-	it("batida mais forte soa mais, decai e termina em silêncio", () => {
-		const hit = (intensity: number) => {
-			const synth = new SurfaceSynth(RATE);
-			synth.hit(intensity);
-			return render(synth, 2);
-		};
-		const weak = hit(0.3);
-		const strong = hit(1);
-		expect(peak(strong)).toBeGreaterThan(2 * peak(weak));
-		expect(Math.abs(strong[0])).toBeLessThan(0.1);
-		expect(rms(strong.subarray(RATE * 0.8))).toBeLessThan(0.02 * rms(strong.subarray(0, RATE * 0.1)));
-		expect(peak(strong.subarray(RATE * 1.5))).toBe(0);
-	});
-
 	it("tudo ao mesmo tempo não satura nem gera valor inválido", () => {
 		const synth = new SurfaceSynth(RATE);
 		Object.assign(synth.target, {
@@ -106,7 +92,6 @@ describe("SurfaceSynth", () => {
 			looseness: 0.5,
 		});
 		for (let i = 0; i < 5; i++) {
-			synth.hit(1);
 			const out = render(synth, 0.2);
 			expect(out.every(Number.isFinite)).toBe(true);
 			expect(peak(out)).toBeLessThanOrEqual(1);

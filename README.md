@@ -84,6 +84,8 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 
 Banco de áudio do motor (versionado em `public/audio/engines/`; regerar só ao mudar as gravações ou `tools/audio/bmw_s55.json`): `python tools/audio/build_engine_bank.py tools/audio/bmw_s55.json <pasta das gravações> public/audio/engines`, com `numpy`, `scipy` e `imageio-ffmpeg` instalados.
 
+Banco de batidas e raspagens (`public/audio/impacts/`): `python tools/audio/build_impact_bank.py tools/audio/body_impacts.json <pasta das gravações> public/audio/impacts`. O JSON lista cada gravação (CC0, archive.org) e os trechos usados.
+
 Os testes montam o veículo real sem navegador e comparam repouso, aceleração, frenagem e curva com a linha de base em `test/baselines/`. O CI do GitHub Actions roda typecheck, lint, verificação de formatação, testes e build. PRs que tocam a simulação também a comparam, bit a bit, entre Chromium, Firefox e WebKit (`tools/determinism`). Mudanças na física ou nos controles também exigem um teste manual de direção (ver [CLAUDE.md](CLAUDE.md#validação)).
 
 ## Estrutura

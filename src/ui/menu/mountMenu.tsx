@@ -14,6 +14,8 @@ export interface MenuActions {
 	selectVehicle(id: string): void;
 	/** Superaquece os discos de freio e volta ao jogo */
 	heatBrakes(): void;
+	/** Põe um muro ao lado do carro e volta ao jogo */
+	placeBarrier(): void;
 	/** Recarrega o jogo no outro cenário */
 	switchTrack(): void;
 	readonly onTestTrack: boolean;
