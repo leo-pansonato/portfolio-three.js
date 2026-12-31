@@ -256,6 +256,11 @@ export default class VehicleView {
 		else this.scanTime = 0;
 	}
 
+	/** Apaga marcas, fumaça e faíscas que ficaram no mundo */
+	clearEffects(): void {
+		for (const effect of [this.marks, this.smoke, this.sparks]) effect.clear();
+	}
+
 	/** Luzes de freio com o pedal solto (0–1), só no visual */
 	set brakeLightShow(level: number) {
 		if (this.details) this.details.brakeLightShow = level;

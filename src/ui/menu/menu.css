@@ -415,6 +415,13 @@
 	margin: 0 calc(var(--u) * 6) calc(var(--u) * 18);
 }
 
+/* Título de um grupo de botões */
+.menu-presets + h3 {
+	margin: calc(var(--u) * 26) 0 calc(var(--u) * 12);
+	font-size: calc(var(--u) * 20);
+	font-weight: 700;
+}
+
 .menu .menu-preset {
 	padding: calc(var(--u) * 17) calc(var(--u) * 26);
 	font-size: calc(var(--u) * 21);

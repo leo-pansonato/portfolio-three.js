@@ -176,6 +176,14 @@ export default class BrakeSparks {
 		this.mesh.visible = this.time < this.lastDeath;
 	}
 
+	/** Apaga tudo o que está no ar */
+	clear(): void {
+		this.head = 0;
+		this.lastDeath = 0;
+		this.mesh.geometry.instanceCount = 0;
+		this.mesh.visible = false;
+	}
+
 	dispose(): void {
 		this.mesh.removeFromParent();
 		this.mesh.geometry.dispose();

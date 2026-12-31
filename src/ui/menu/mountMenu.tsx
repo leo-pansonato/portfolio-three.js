@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 
 import "./menu.css";
 
+import type { TrackId } from "../../data/world/tracks";
 import type ProgressStore from "../../persistence/ProgressStore";
 import type SettingsStore from "../../settings/SettingsStore";
 import MenuStore from "./MenuStore";
@@ -12,13 +13,11 @@ export interface MenuActions {
 	resume(): void;
 	resetVehicle(): void;
 	selectVehicle(id: string): void;
+	selectTrack(id: TrackId): void;
 	/** Superaquece os discos de freio e volta ao jogo */
 	heatBrakes(): void;
 	/** Põe um muro ao lado do carro e volta ao jogo */
 	placeBarrier(): void;
-	/** Recarrega o jogo no outro cenário */
-	switchTrack(): void;
-	readonly onTestTrack: boolean;
 	/** Ganho de teste (créditos) */
 	earnCredits(credits: number): void;
 	/** Mostra as ferramentas de desenvolvimento (endereço com `?dev`) */

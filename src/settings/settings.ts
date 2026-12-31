@@ -1,6 +1,7 @@
 import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
 import { parseParts, STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
+import { TRACK_IDS, TrackId } from "../data/world/tracks";
 import type { PostQuality } from "../render/PostProcessing";
 import { TELEMETRY_PAGES, TelemetryPageId } from "../ui/telemetry/pages";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
@@ -14,6 +15,7 @@ export type BoundControl = DrivingControl | InputAction;
 export interface GameSettings {
 	readonly game: {
 		readonly vehicleId: string;
+		readonly trackId: TrackId;
 	};
 	/** Unidades de medida na tela */
 	readonly units: UnitSettings;
@@ -64,7 +66,7 @@ export const SENSITIVITY_RANGE = [0.3, 2] as const;
 export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
 
 export const DEFAULT_SETTINGS: GameSettings = {
-	game: { vehicleId: "bmw_f82" },
+	game: { vehicleId: "bmw_f82", trackId: "patio" },
 	units: METRIC_UNITS,
 	telemetry: { open: false, page: "geral" },
 	tests: { parts: perVehicle(() => STOCK_PARTS), debugLines: false },
@@ -105,6 +107,7 @@ export function parseSettings(value: unknown): GameSettings {
 	return {
 		game: {
 			vehicleId: oneOf(game.vehicleId, Object.keys(VEHICLE_DEFINITIONS), base.game.vehicleId),
+			trackId: oneOf(game.trackId, TRACK_IDS, base.game.trackId),
 		},
 		// a de velocidade já esteve em `game`
 		units: parseUnits({ speed: game.speedUnit, ...section(raw.units) }),

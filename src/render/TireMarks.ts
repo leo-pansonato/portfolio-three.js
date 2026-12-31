@@ -176,6 +176,16 @@ export default class TireMarks {
 		if (Math.hypot(x - start.x, z - start.z) >= length) this.beginSegment(trail);
 	}
 
+	/** Apaga todos os rastros */
+	clear(): void {
+		this.head = 0;
+		this.mesh.geometry.setDrawRange(0, 0);
+		for (const trail of this.trails) {
+			trail.active = false;
+			trail.end.x = NaN;
+		}
+	}
+
 	/** Começa um trecho onde a roda está */
 	private beginSegment(trail: Trail): void {
 		trail.segment = this.head++;

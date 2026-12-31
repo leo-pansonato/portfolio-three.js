@@ -6,7 +6,7 @@ import { CameraMode } from "./data/vehicles/types";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
 import Environment from "./components/Environment";
-import { testTrack } from "./data/world/testTrack";
+import { TrackId } from "./data/world/tracks";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
 import GarageOpening from "./opening/GarageOpening";
@@ -53,8 +53,8 @@ const RENDER_CONFIG = {
 	cameraFar: 1000,
 };
 
-/** Tempo do carro novo só em linhas de luz, na troca de carro (ms) */
-const VEHICLE_NIGHT_TIME = 700;
+/** Tempo só em linhas de luz, na troca de carro ou de pista (ms) */
+const NIGHT_TIME = 700;
 
 /** O que cada qualidade muda além dos passes de imagem: resolução máxima e lado dos mapas de sombra (px) */
 const QUALITY: Record<PostQuality, { pixelRatio: number; shadowMapSize: number }> = {
@@ -111,8 +111,6 @@ class Game {
 	private quality: PostQuality = this.settings.getState().graphics.quality;
 	private readonly progressStore = new ProgressStore(new IndexedDbStorage(), claimWriter);
 	private worldReady: Promise<void> = Promise.resolve();
-	/** ?pista=prova: volta de teste com relevo */
-	private readonly onTestTrack = this.url.get("pista") === "prova";
 	/** Ferramentas de desenvolvimento no menu (`?dev`) */
 	private readonly developer = this.url.has("dev");
 	private paused = false;
@@ -180,7 +178,7 @@ class Game {
 			vehicle: this.player.vehicleId,
 			quality: this.quality,
 			resolutionScale: this.adaptiveResolution?.scale ?? 1,
-			track: this.url.get("pista"),
+			track: this.settings.getState().game.trackId,
 		}));
 
 		// linkando o renderizador ao container no HTML
@@ -190,8 +188,14 @@ class Game {
 		// criando componentes do jogo
 		this.ui = new UIManager(this.performanceManager.read);
 		this.inputManager = new InputManager();
-		const road = this.onTestTrack ? testTrack : null;
-		this.environment = new Environment(this.scene, this.physicsManager, this.renderer, road);
+		const night = new NightStage(this.scene);
+		this.environment = new Environment(
+			this.scene,
+			this.physicsManager,
+			this.renderer,
+			night,
+			this.settings.getState().game.trackId,
+		);
 		this.lightingManager = new LightingManager(this.scene, this.camera);
 		if (postSettings.enabled) {
 			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, this.quality);
@@ -205,9 +209,6 @@ class Game {
 			() => this.postProcessing?.sceneTarget ?? null,
 		);
 		const lightCar = new LightCar();
-		const night = new NightStage(this.scene);
-		for (const box of this.environment.boxes) night.cover(box);
-		if (this.environment.road) night.coverRoad(this.environment.road);
 		this.dawn = new DawnTransition(night, this.camera);
 		this.dawn.cover(() => this.progress.value);
 
@@ -305,7 +306,7 @@ class Game {
 			warmup.compile([this.scene]),
 		]);
 		// os dos veículos também, mas no fim da fila: o cenário não espera por eles
-		void warmup.compile([this.vehicleSamples], Priority.BACKGROUND);
+		void warmup.compile([this.vehicleSamples, this.environment.groundSamples], Priority.BACKGROUND);
 		const [asCompiled] = await Promise.all([this.environment.ready, early]);
 		if (!asCompiled) await warmup.prepare([this.scene]);
 		this.progress.complete();
@@ -391,6 +392,10 @@ class Game {
 					this.setPaused(false);
 					this.selectVehicle(id);
 				},
+				selectTrack: (id) => {
+					this.setPaused(false);
+					void this.selectTrack(id);
+				},
 				heatBrakes: () => {
 					this.setPaused(false);
 					// um pouco além de onde o metal raspa: até chegar à freada, o disco esfria
@@ -400,13 +405,6 @@ class Game {
 				placeBarrier: () => {
 					this.setPaused(false);
 					this.placeBarrier();
-				},
-				onTestTrack: this.onTestTrack,
-				switchTrack: () => {
-					const url = new URL(window.location.href);
-					if (this.onTestTrack) url.searchParams.delete("pista");
-					else url.searchParams.set("pista", "prova");
-					window.location.assign(url);
 				},
 				earnCredits: (credits) =>
 					void this.progressStore.commit(`teste:${Date.now()}`, (progress) => earn(progress, credits)),
@@ -457,17 +455,41 @@ class Game {
 	private selectVehicle(id: string): void {
 		this.settings.set("game", { vehicleId: id });
 		this.menuStore?.set({ vehicleId: id });
-		// na abertura, a madrugada já está na tela ou o passeio mostra o carro
-		if (!this.dawn.active && !this.cameraController.isInspecting && !this.reducedMotion)
-			this.vehicleDawn = this.playVehicleDawn();
+		if (this.canPlayDawn()) this.vehicleDawn = this.playVehicleDawn();
 		void this.player.changeVehicle(id);
 		this.opening.frameVehicle();
+	}
+
+	/** Troca de pista: sob a madrugada, o cenário muda e o carro volta à largada; a onda revela o lugar novo */
+	private async selectTrack(id: TrackId): Promise<void> {
+		this.settings.set("game", { trackId: id });
+		const animated = this.canPlayDawn();
+		if (animated) {
+			await this.player.turnToLight();
+			this.dawn.cover();
+		}
+		this.environment.setTrack(this.settings.getState().game.trackId);
+		this.player.returnToStart();
+		this.cameraController.snap();
+		if (!animated) return;
+		await this.waitNight();
+		await this.dawn.reveal();
+		this.player.revealModel();
+	}
+
+	/** Na abertura, a madrugada já está na tela ou o passeio mostra o carro */
+	private canPlayDawn(): boolean {
+		return !this.dawn.active && !this.cameraController.isInspecting && !this.reducedMotion;
+	}
+
+	private waitNight(): Promise<void> {
+		return new Promise((resolve) => setTimeout(resolve, NIGHT_TIME));
 	}
 
 	/** Amanhecer da troca de carro: resolve quando a onda já passou pelo novo, que então pode receber a pintura */
 	private async playVehicleDawn(): Promise<void> {
 		this.dawn.cover();
-		await new Promise((resolve) => setTimeout(resolve, VEHICLE_NIGHT_TIME));
+		await this.waitNight();
 		await this.dawn.reveal();
 	}
 

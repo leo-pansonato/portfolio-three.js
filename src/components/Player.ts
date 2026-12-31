@@ -174,6 +174,14 @@ export default class Player extends Entity {
 		this.assists.reset();
 	}
 
+	/** Leva o carro parado à largada, depois de a pista mudar por baixo dele */
+	returnToStart(): void {
+		this.safePoint.forget();
+		this.physics.placeOnSurface(VehiclePhysics.START_POSITION, { x: 1, z: 0 });
+		this.assists.reset();
+		this.view.clearEffects();
+	}
+
 	/** Escolhas do motorista para o veículo atual */
 	get settings(): Readonly<VehicleSettings> {
 		let settings = this.vehicleSettings.get(this.currentVehicleId);

@@ -42,6 +42,11 @@ export default class SafePoint {
 		this.known = true;
 	}
 
+	/** Esquece o ponto guardado: a pista mudou */
+	forget(): void {
+		this.known = false;
+	}
+
 	/** Põe o carro parado no último ponto seguro, alinhado à via */
 	restore(): void {
 		if (this.known && this.physics.placeOnSurface(this.position, this.direction)) return;
