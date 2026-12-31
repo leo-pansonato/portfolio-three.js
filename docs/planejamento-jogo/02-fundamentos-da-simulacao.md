@@ -44,7 +44,7 @@ flowchart TB
 
 | Regra | Como verificar |
 | --- | --- |
-| O núcleo não importa `render`, `ui`, `audio`, DOM nem `THREE.Scene`. Classes de vetor do Three continuam permitidas, porque funcionam em Node | `no-restricted-imports` em `eslint.config.mjs` |
+| O núcleo não importa `render`, `ui`, `audio`, DOM nem `THREE.Scene`. Classes de vetor do Three continuam permitidas, porque funcionam em Node | `eslint.config.mjs`, **implementado (T02.2)**: também barra `Math.random`, `Date` e `performance` no núcleo. O adaptador do Rapier fica fora, porque ainda desenha os colisores do modo dev |
 | Só o adaptador importa o Rapier | já vale hoje |
 | A apresentação lê estado e não decide regra | revisão |
 | Persistência e rede recebem dados simples, sem classes | teste de ida e volta em JSON |
