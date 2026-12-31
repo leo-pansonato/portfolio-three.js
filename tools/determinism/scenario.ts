@@ -1,6 +1,7 @@
 import * as math from "../../src/core/math";
 import { random } from "../../src/core/random";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
+import RoadWorld from "../../src/world/RoadWorld";
 import { DriveInput, idleInput } from "../../test/support/sim";
 import { createTrackRig } from "../../test/support/trackRig";
 import { createVehicleRig, VehicleRig } from "../../test/support/vehicleRig";
@@ -65,9 +66,29 @@ function numbers(): string[] {
 	return [fingerprint.toString()];
 }
 
+/** Estrada gerada: via e terreno em volta de cada parada, uma marca por parada */
+function generatedRoad(): string[] {
+	const marks: string[] = [];
+	const fingerprint = new Fingerprint();
+	const world = new RoadWorld(20261231, {
+		add: (chunk) => {
+			if (chunk.kind !== "road") return fingerprint.add(...chunk.grid.heights, ...chunk.grid.normals);
+			fingerprint.add(...chunk.strip.axis, ...chunk.strip.heights);
+		},
+		remove: () => {},
+	});
+	for (const x of [0, 1500, 3000, 6000]) {
+		world.path.extendTo(x);
+		world.follow(x, world.path.axis[4 * world.path.rowAt(x) + 1]);
+		while (world.build());
+		marks.push(fingerprint.toString());
+	}
+	return marks;
+}
+
 /** Impressão digital da simulação neste motor de JavaScript, por cenário */
 export async function run(): Promise<Record<string, string[]>> {
-	const results: Record<string, string[]> = { "matemática e sorteio": numbers() };
+	const results: Record<string, string[]> = { "matemática e sorteio": numbers(), "estrada gerada": generatedRoad() };
 	for (const [id, definition] of Object.entries(VEHICLE_DEFINITIONS)) {
 		results[`${id}, plano`] = drive(await createVehicleRig(definition));
 		for (const start of TRACK_STARTS) {

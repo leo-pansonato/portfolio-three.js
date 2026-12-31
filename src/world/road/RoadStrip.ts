@@ -7,8 +7,11 @@ const ROW_STEP = 2;
 const LENGTH_SAMPLES = 32;
 /** Do asfalto para fora (m): crista da zebra e fim do acostamento */
 const KERB_OFFSET = 1.2;
-const SHOULDER_OFFSET = 2.5;
+export const SHOULDER_OFFSET = 2.5;
 const KERB_HEIGHT = 0.05;
+/** Aba da via aberta: até onde vai além do acostamento e quanto desce (m), para se enterrar no terreno */
+const SKIRT_LENGTH = 1.5;
+const SKIRT_DROP = 0.3;
 /** O talude desce 1 m a cada 2,5 m e termina abaixo da planície, para as duas malhas se cruzarem */
 const EMBANKMENT_SLOPE = 2.5;
 const EMBANKMENT_MIN_LENGTH = 4;
@@ -21,12 +24,20 @@ const ZONE_FADE = 6;
 const HEIGHT_QUANTUM = 1e-4;
 
 /**
- * Grade de alturas de uma via fechada: linhas a cada ~2 m do eixo, perpendiculares a ele, com 17 colunas.
+ * Grade de alturas de uma via, fechada ou um trecho de uma aberta: linhas a cada ~2 m do eixo, perpendiculares a ele, com 17 colunas.
  * Fonte única da forma: a consulta das rodas (RoadSurface), o desenho e o colisor do chassi saem dela.
  */
 export interface RoadStrip {
 	readonly rows: number;
 	readonly columns: number;
+	/**
+	 * Vãos entre linhas que são da via, a partir da linha `firstSpan`. Numa via fechada, todos, e depois da última linha
+	 * vem a primeira; num trecho, as linhas que sobram nas pontas só dão a inclinação ali
+	 */
+	readonly firstSpan: number;
+	readonly spans: number;
+	/** Posição da linha 0 ao longo da via (m) */
+	readonly start: number;
 	/** Distância entre linhas (m) */
 	readonly rowStep: number;
 	/** Do eixo à borda do asfalto (m) */
@@ -100,10 +111,74 @@ function zoneWeights(zones: RoadLayout["zones"], s: number, offset: number) {
 	return weights;
 }
 
+/** Uma linha da via, perpendicular ao eixo */
+export interface RoadRow {
+	/** Ponto do eixo (m) e vetor unitário para a direita dele */
+	x: number;
+	z: number;
+	rightX: number;
+	rightZ: number;
+	/** Altura do eixo (m) e superelevação (tangente; positiva com o lado direito mais baixo) */
+	height: number;
+	bank: number;
+}
+
+/** Via fechada */
 export function buildRoadStrip(layout: RoadLayout): RoadStrip {
-	const { points, halfWidth } = layout;
+	const { points, halfWidth, zones } = layout;
 	const { parameters, step } = evenParameters(points);
 	const rows = parameters.length;
+	const position = (row: number, component: number) => {
+		const parameter = parameters[(row + rows) % rows];
+		const span = Math.floor(parameter);
+		return spline(points, component, span, parameter - span);
+	};
+	const read = (row: number, out: RoadRow) => {
+		const tangentX = position(row + 1, 0) - position(row - 1, 0);
+		const tangentZ = position(row + 1, 1) - position(row - 1, 1);
+		const length = Math.sqrt(tangentX * tangentX + tangentZ * tangentZ);
+		out.x = position(row, 0);
+		out.z = position(row, 1);
+		out.rightX = -tangentZ / length;
+		out.rightZ = tangentX / length;
+		out.height = position(row, 2);
+		out.bank = position(row, 3);
+	};
+	return buildStrip(
+		{ rows, rowStep: step, firstSpan: 0, spans: rows, firstRow: 0, halfWidth, zones, read },
+		"embankment",
+	);
+}
+
+/** Trecho de `spans` vãos de uma via aberta, a partir da linha `from` dela */
+export function buildRoadSegment(
+	from: number,
+	spans: number,
+	rowStep: number,
+	halfWidth: number,
+	read: (row: number, out: RoadRow) => void,
+): RoadStrip {
+	return buildStrip(
+		{ rows: spans + 3, rowStep, firstSpan: 1, spans, firstRow: from - 1, halfWidth, zones: [], read },
+		"skirt",
+	);
+}
+
+interface StripSource {
+	rows: number;
+	rowStep: number;
+	firstSpan: number;
+	spans: number;
+	/** Linha da via que é a linha 0 da grade */
+	firstRow: number;
+	halfWidth: number;
+	zones: RoadLayout["zones"];
+	read(row: number, out: RoadRow): void;
+}
+
+/** @param edge o que há depois do acostamento: talude até a planície ou aba enterrada no terreno */
+function buildStrip(source: StripSource, edge: "embankment" | "skirt"): RoadStrip {
+	const { rows, rowStep, firstSpan, spans, firstRow, halfWidth } = source;
 	const kerb = halfWidth + KERB_OFFSET;
 	const shoulder = halfWidth + SHOULDER_OFFSET;
 	// metade direita; a esquerda é o espelho. As duas últimas (talude) dependem da altura
@@ -117,21 +192,12 @@ export function buildRoadStrip(layout: RoadLayout): RoadStrip {
 	const zones = new Float32Array(rows * columns * ZONE_CHANNELS);
 	const materials = new Float64Array(rows * columns * MATERIAL_CHANNELS);
 
-	const position = (row: number, component: number) => {
-		const parameter = parameters[(row + rows) % rows];
-		const span = Math.floor(parameter);
-		return spline(points, component, span, parameter - span);
-	};
-
+	const line: RoadRow = { x: 0, z: 0, rightX: 0, rightZ: 1, height: 0, bank: 0 };
 	for (let row = 0; row < rows; row++) {
-		const tangentX = position(row + 1, 0) - position(row - 1, 0);
-		const tangentZ = position(row + 1, 1) - position(row - 1, 1);
-		const length = Math.sqrt(tangentX * tangentX + tangentZ * tangentZ);
-		axis.set([position(row, 0), position(row, 1), -tangentZ / length, tangentX / length], row * 4);
-
-		const height = position(row, 2);
-		const bank = position(row, 3);
-		const s = row * step;
+		source.read(firstRow + row, line);
+		axis.set([line.x, line.z, line.rightX, line.rightZ], row * 4);
+		const { height, bank } = line;
+		const s = (firstRow + row) * rowStep;
 		for (let column = 0; column < columns; column++) {
 			const cell = row * columns + column;
 			const side = Math.sign(column - middle);
@@ -139,12 +205,12 @@ export function buildRoadStrip(layout: RoadLayout): RoadStrip {
 			const offset = ring === 0 ? 0 : side * half[Math.min(ring, half.length) - 1];
 			let y = height - bank * offset;
 
-			const weights = zoneWeights(layout.zones, s, offset);
+			const weights = zoneWeights(source.zones, s, offset);
 			zones.set([weights.sand, weights.kerb, weights.worn], cell * ZONE_CHANNELS);
 			// a zebra ocupa só a crista dela, e o desgaste, só o asfalto
 			const kerbWeight = ring === 5 ? weights.kerb : 0;
 			const wornWeight = ring <= 4 ? weights.worn : 0;
-			y += wornWeight * WORN_AMPLITUDE * noise(row, column) + kerbWeight * KERB_HEIGHT;
+			y += wornWeight * WORN_AMPLITUDE * noise(firstRow + row, column) + kerbWeight * KERB_HEIGHT;
 			let { grip, rollingCoefficient, roughness, looseness }: SurfaceMaterial = SURFACES.asphalt;
 			for (const [weight, surface] of [
 				[wornWeight, SURFACES.wornAsphalt],
@@ -159,15 +225,18 @@ export function buildRoadStrip(layout: RoadLayout): RoadStrip {
 			materials.set([grip, rollingCoefficient, roughness, looseness], cell * MATERIAL_CHANNELS);
 
 			if (ring > half.length) {
-				const run = Math.max(EMBANKMENT_MIN_LENGTH, EMBANKMENT_SLOPE * (y - TOE_HEIGHT));
+				const toe = edge === "skirt" ? y - SKIRT_DROP : TOE_HEIGHT;
+				const run =
+					edge === "skirt" ? SKIRT_LENGTH : Math.max(EMBANKMENT_MIN_LENGTH, EMBANKMENT_SLOPE * (y - toe));
 				const down = (ring - half.length) / 2;
 				offsets[cell] = offset + side * run * down;
-				y += (TOE_HEIGHT - y) * down;
+				y += (toe - y) * down;
 			} else {
 				offsets[cell] = offset;
 			}
 			heights[cell] = Math.round(y / HEIGHT_QUANTUM) * HEIGHT_QUANTUM;
 		}
 	}
-	return { rows, columns, rowStep: step, halfWidth, axis, offsets, heights, zones, materials };
+	const start = firstRow * rowStep;
+	return { rows, columns, firstSpan, spans, start, rowStep, halfWidth, axis, offsets, heights, zones, materials };
 }
