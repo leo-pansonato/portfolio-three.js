@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SURFACES, SurfaceMaterial } from "../data/surfaces";
 import { VehicleDefinition } from "../data/vehicles/types";
 import { createRaycastHit, PhysicsBody, PhysicsWorld, QuatLike, RaycastHit, Vec3Like } from "../physics/PhysicsWorld";
 import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
@@ -79,6 +80,9 @@ export default class VehiclePhysics {
 	private readonly hits: RaycastHit[] = [];
 	private readonly surfaceHit = createRaycastHit();
 	private readonly surfaceSample = createSurfaceSample();
+	/** Aderência (1 = asfalto seco) e resistência ao rolamento (força ÷ carga) do piso sob cada roda; adimensionais */
+	private readonly surfaceGrip: number[] = [];
+	private readonly rollingCoefficient: number[] = [];
 	/** Rodas que recebem o torque do motor */
 	private readonly driven: boolean[] = [];
 	/** Esterço por roda (rad) */
@@ -182,6 +186,8 @@ export default class VehiclePhysics {
 		definition.wheels.adjustments.forEach((wheel, index) => {
 			this.connectionPoints.push(new THREE.Vector3(wheel.position.x, wheel.position.y, wheel.position.z));
 			this.hits.push(createRaycastHit());
+			this.surfaceGrip.push(1);
+			this.rollingCoefficient.push(0);
 			this.wheelForward.push(new THREE.Vector3(1, 0, 0));
 			this.wheelRight.push(new THREE.Vector3(0, 0, 1));
 			this.wheelStates.push(createWheelState());
@@ -264,7 +270,7 @@ export default class VehiclePhysics {
 		for (let i = 0; i < this.connectionPoints.length; i++) {
 			const hardPoint = this.tempHardPoint.copy(this.connectionPoints[i]).applyQuaternion(rotation).add(position);
 			const hit = this.hits[i];
-			if (this.findContact(hardPoint, direction, rayLength, hit)) {
+			if (this.findContact(i, hardPoint, direction, rayLength, hit)) {
 				const length = Math.min(this.suspensionRestLength, Math.max(0, hit.distance - radius));
 				const compressionRate = this.suspensionLengthsValid
 					? (this.suspension.wheels[i].length - length) / dt
@@ -279,11 +285,24 @@ export default class VehiclePhysics {
 		this.suspension.computeForces();
 	}
 
-	/** Contato mais próximo ao longo da suspensão: piso (SurfaceProbe) ou objeto (raio, ignorando o chassi) */
-	private findContact(origin: Vec3Like, direction: Vec3Like, maxDistance: number, out: RaycastHit): boolean {
+	/**
+	 * Contato mais próximo da roda ao longo da suspensão: piso (SurfaceProbe) ou objeto (raio, ignorando o chassi).
+	 * O material é o do piso; objetos valem como asfalto.
+	 */
+	private findContact(
+		index: number,
+		origin: Vec3Like,
+		direction: Vec3Like,
+		maxDistance: number,
+		out: RaycastHit,
+	): boolean {
 		const surfaceHit = this.surfaceHit;
 		const onSurface = surfaceContact(this.surface, origin, direction, maxDistance, this.surfaceSample, surfaceHit);
 		const onCollider = this.physicsWorld.castRayWithNormal(origin, direction, maxDistance, out, this.chassisBody);
+		const onObject = !onSurface || (onCollider && out.distance < surfaceHit.distance - SAME_SURFACE_TOLERANCE);
+		const material: SurfaceMaterial = onObject ? SURFACES.asphalt : this.surfaceSample;
+		this.surfaceGrip[index] = material.grip;
+		this.rollingCoefficient[index] = material.rollingCoefficient;
 		if (!onSurface || (onCollider && out.distance <= surfaceHit.distance + SAME_SURFACE_TOLERANCE))
 			return onCollider;
 		out.distance = surfaceHit.distance;
@@ -366,9 +385,9 @@ export default class VehiclePhysics {
 			const suspension = this.suspension.wheels[i];
 			const load = suspension.inContact ? suspension.force : 0;
 			input.driveTorque = 0;
-			input.brakeTorque = this.brakeTorques[i];
+			input.brakeTorque = this.brakeTorques[i] + this.surfaceDragTorque(i);
 			input.inertia = wheelInertia;
-			input.grip = i < 2 ? axleGrip.front : axleGrip.rear;
+			input.grip = this.surfaceGrip[i] * (i < 2 ? axleGrip.front : axleGrip.rear);
 			input.normalLoad = load;
 			input.longitudinalContactMass = 0;
 			input.lateralContactMass = 0;
@@ -405,6 +424,12 @@ export default class VehiclePhysics {
 		this.driveline.step(this.drivelineCommands, dt);
 		for (let i = 0; i < this.wheelStates.length; i++)
 			this.wheelDynamics.commit(this.wheelStates[i], this.wheelSteps[i]);
+	}
+
+	/** Torque com que o piso segura a roda, além do rolamento no asfalto (N·m) */
+	private surfaceDragTorque(index: number): number {
+		const wheel = this.suspension.wheels[index];
+		return wheel.inContact ? this.rollingCoefficient[index] * wheel.force * this.definition.physics.wheelRadius : 0;
 	}
 
 	private prepareWheel(index: number, input: Readonly<WheelStepInput>, dt: number): void {
@@ -474,6 +499,7 @@ export default class VehiclePhysics {
 			wheel.slipAngle = tire.slipAngle;
 			wheel.longitudinalForce = tire.longitudinalForce;
 			wheel.lateralForce = tire.lateralForce;
+			wheel.surfaceDragTorque = this.surfaceDragTorque(i);
 			wheel.driveTorque = this.driven[i] ? this.wheelSteps[i].driveTorque : 0;
 			wheel.normalizedSlip = Math.hypot(
 				tire.slipRatio / this.tire.peakSlipRatio,

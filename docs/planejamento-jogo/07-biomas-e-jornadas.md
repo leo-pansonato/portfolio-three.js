@@ -31,7 +31,7 @@ Aderência final = piso × condição. Um deserto pode ter rodovia impecável, e
 
 ## Superfícies
 
-Fonte única dos valores. *Hipóteses iniciais*, a ajustar em T03.4 e T07.1. Aderência é relativa ao asfalto seco; a resistência é o `rollingCoefficient` de [`SurfaceProbe`](03-conducao-e-camera.md#consulta-do-piso).
+Fonte única dos valores. *Hipóteses iniciais*, a ajustar em T07.1. No jogo (T03.4): asfalto, asfalto gasto, zebra e areia compacta. Aderência é relativa ao asfalto seco; a resistência é o `rollingCoefficient` de [`SurfaceProbe`](03-conducao-e-camera.md#consulta-do-piso).
 
 | Superfície | Aderência | Resistência | Vale como via | Efeito |
 | --- | --- | --- | --- | --- |

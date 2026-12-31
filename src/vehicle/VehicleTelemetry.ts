@@ -32,6 +32,8 @@ export interface WheelTelemetry {
 	normalizedSlip: number;
 	/** Temperatura da superfície do pneu em contato (°C) */
 	surfaceTemperature: number;
+	/** Torque com que o piso segura a roda, além do rolamento no asfalto (N·m, ≥ 0) */
+	surfaceDragTorque: number;
 	/** Calor que sai do pneu como fumaça (W) */
 	vaporPower: number;
 }
@@ -110,6 +112,7 @@ export function createWheelTelemetry(suspensionRestLength: number): WheelTelemet
 		driveTorque: 0,
 		normalizedSlip: 0,
 		surfaceTemperature: 0,
+		surfaceDragTorque: 0,
 		vaporPower: 0,
 	};
 }

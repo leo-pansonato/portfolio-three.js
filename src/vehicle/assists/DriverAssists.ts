@@ -55,6 +55,7 @@ export default class DriverAssists {
 		contactSpeed: 0,
 		longitudinalForce: 0,
 		driveTorque: 0,
+		surfaceDragTorque: 0,
 		lateralUse: 0,
 	};
 	private readonly axles: DrivenAxles = {
@@ -131,7 +132,7 @@ export default class DriverAssists {
 			fastest = Math.max(fastest, speed);
 			axles.contactSpeed += wheel.contactSpeed / driven.length;
 			axles.tireTorque += wheel.longitudinalForce * this.definition.physics.wheelRadius;
-			axles.brakeTorque += commands.wheelBrakeTorques[index];
+			axles.brakeTorque += commands.wheelBrakeTorques[index] + wheel.surfaceDragTorque;
 			axles.lateralUse = Math.max(axles.lateralUse, Math.abs(wheel.lateralUse));
 		}
 		axles.angularVelocity = (total / driven.length + fastest) / 2;
@@ -166,6 +167,15 @@ export default class DriverAssists {
 			torques[i] = this.settings.abs || !pedal ? allowed : Math.max(torques[i], allowed);
 			if (pedal && this.settings.abs && this.abs.isCutting(i)) this.absActive = true;
 		}
+		// de ré, a força dos freios gira o carro para o outro lado
+		if (commands.brake <= 0 || !this.settings.abs || telemetry.forwardSpeed <= 0) return;
+		this.abs.balanceSides(
+			torques,
+			this.stability.brakeTorques,
+			commands.handbrakeTorque > 0 ? 1 : 2,
+			telemetry.yawRate,
+			dt,
+		);
 	}
 
 	/** Velocidade do contato pela velocidade e pela guinada do chassi, como as dos sensores de um carro */
@@ -180,6 +190,7 @@ export default class DriverAssists {
 		wheel.angularVelocity = source.angularVelocity;
 		wheel.longitudinalForce = source.longitudinalForce;
 		wheel.driveTorque = source.driveTorque;
+		wheel.surfaceDragTorque = source.surfaceDragTorque;
 		wheel.lateralUse = source.slipAngle / this.peakSlipAngle;
 	}
 }

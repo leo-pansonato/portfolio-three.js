@@ -1,4 +1,5 @@
-import { RoadLayout, RoadZone } from "./RoadLayout";
+import { SURFACES, SurfaceMaterial } from "../../data/surfaces";
+import { RoadLayout } from "./RoadLayout";
 
 /** Distância entre linhas da grade ao longo do eixo (m); a real é ajustada para fechar a volta */
 const ROW_STEP = 2;
@@ -38,10 +39,12 @@ export interface RoadStrip {
 	readonly heights: Float64Array;
 	/** Areia, zebra e desgaste (0–1), por linha e coluna */
 	readonly zones: Float32Array;
+	/** Aderência e coeficiente de resistência ao rolamento (`SurfaceMaterial`, adimensionais), por linha e coluna */
+	readonly materials: Float64Array;
 }
 
 export const ZONE_CHANNELS = 3;
-const ZONE_CHANNEL = { sand: 0, kerb: 1, worn: 2 } as const;
+export const MATERIAL_CHANNELS = 2;
 
 /** Valor de uma B-spline cúbica uniforme fechada no vão `i`, em `t` (0–1) */
 function spline(points: RoadLayout["points"], component: number, i: number, t: number): number {
@@ -86,10 +89,15 @@ function noise(a: number, b: number): number {
 	return ((h ^ (h >>> 15)) >>> 0) / 2147483647.5 - 1;
 }
 
-function zoneWeight(zone: RoadZone, s: number, offset: number): number {
-	if (zone.side === "right" && offset <= 0) return 0;
-	if (zone.side === "left" && offset >= 0) return 0;
-	return Math.max(0, Math.min(1, (s - zone.from) / ZONE_FADE + 0.5, (zone.to - s) / ZONE_FADE + 0.5));
+/** Peso de cada tipo de zona no ponto (0–1); as do mesmo tipo se somam, então duas que se encostam não deixam emenda */
+function zoneWeights(zones: RoadLayout["zones"], s: number, offset: number) {
+	const weights = { sand: 0, kerb: 0, worn: 0 };
+	for (const { kind, side, from, to } of zones) {
+		if ((side === "right" && offset <= 0) || (side === "left" && offset >= 0)) continue;
+		const weight = Math.max(0, Math.min(1, (s - from) / ZONE_FADE + 0.5, (to - s) / ZONE_FADE + 0.5));
+		weights[kind] = Math.min(1, weights[kind] + weight);
+	}
+	return weights;
 }
 
 export function buildRoadStrip(layout: RoadLayout): RoadStrip {
@@ -107,6 +115,7 @@ export function buildRoadStrip(layout: RoadLayout): RoadStrip {
 	const offsets = new Float64Array(rows * columns);
 	const heights = new Float64Array(rows * columns);
 	const zones = new Float32Array(rows * columns * ZONE_CHANNELS);
+	const materials = new Float64Array(rows * columns * MATERIAL_CHANNELS);
 
 	const position = (row: number, component: number) => {
 		const parameter = parameters[(row + rows) % rows];
@@ -130,16 +139,22 @@ export function buildRoadStrip(layout: RoadLayout): RoadStrip {
 			const offset = ring === 0 ? 0 : side * half[Math.min(ring, half.length) - 1];
 			let y = height - bank * offset;
 
-			let kerbWeight = 0;
-			for (const zone of layout.zones) {
-				const weight = zoneWeight(zone, s, offset);
-				if (weight === 0) continue;
-				const channel = cell * ZONE_CHANNELS + ZONE_CHANNEL[zone.kind];
-				zones[channel] = Math.max(zones[channel], weight);
-				if (zone.kind === "kerb" && ring === 5) kerbWeight = Math.max(kerbWeight, weight);
-				if (zone.kind === "worn" && ring <= 4) y += weight * WORN_AMPLITUDE * noise(row, column);
+			const weights = zoneWeights(layout.zones, s, offset);
+			zones.set([weights.sand, weights.kerb, weights.worn], cell * ZONE_CHANNELS);
+			// a zebra ocupa só a crista dela, e o desgaste, só o asfalto
+			const kerbWeight = ring === 5 ? weights.kerb : 0;
+			const wornWeight = ring <= 4 ? weights.worn : 0;
+			y += wornWeight * WORN_AMPLITUDE * noise(row, column) + kerbWeight * KERB_HEIGHT;
+			let { grip, rollingCoefficient }: SurfaceMaterial = SURFACES.asphalt;
+			for (const [weight, surface] of [
+				[wornWeight, SURFACES.wornAsphalt],
+				[kerbWeight, SURFACES.kerb],
+				[weights.sand, SURFACES.compactSand],
+			] as const) {
+				grip += weight * (surface.grip - grip);
+				rollingCoefficient += weight * (surface.rollingCoefficient - rollingCoefficient);
 			}
-			y += kerbWeight * KERB_HEIGHT;
+			materials.set([grip, rollingCoefficient], cell * MATERIAL_CHANNELS);
 
 			if (ring > half.length) {
 				const run = Math.max(EMBANKMENT_MIN_LENGTH, EMBANKMENT_SLOPE * (y - TOE_HEIGHT));
@@ -152,5 +167,5 @@ export function buildRoadStrip(layout: RoadLayout): RoadStrip {
 			heights[cell] = Math.round(y / HEIGHT_QUANTUM) * HEIGHT_QUANTUM;
 		}
 	}
-	return { rows, columns, rowStep: step, halfWidth, axis, offsets, heights, zones };
+	return { rows, columns, rowStep: step, halfWidth, axis, offsets, heights, zones, materials };
 }

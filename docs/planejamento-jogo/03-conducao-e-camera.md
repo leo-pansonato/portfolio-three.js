@@ -19,7 +19,7 @@ Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estr
 
 | Abordagem | A favor | Contra | Veredito |
 | --- | --- | --- | --- |
-| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Falta piso variado e aderência parada | **Manter** |
+| **Dinâmica atual, com forças próprias por roda** | Calibrada por testes reais, repetível, 0,04 ms por passo, já tem ABS e estabilidade | Falta aderência parada | **Manter** |
 | Controlador de veículo do Rapier | Pronto, pouco código | O projeto já saiu dele (ADR-0003); perde pneu, diferencial e eletrônica | Não |
 | Carro com quatro corpos e juntas | Massa das rodas e contatos completos | Mais caro, mais instável, difícil de calibrar | Não |
 
@@ -30,7 +30,7 @@ Provar que dirigir é bom em relevo e em pisos diferentes, antes de existir estr
 Contrato único entre o mundo e o carro. A etapa [05](05-estrada-terreno-e-colisoes.md) entrega a versão da estrada; a [02](02-fundamentos-da-simulacao.md#tarefas) entrega a versão plana.
 
 ```ts
-/** src/world/SurfaceProbe.ts — posições locais da bolha (m). Hoje: altura e normal; os demais campos entram em T03.4 */
+/** src/world/SurfaceProbe.ts — posições locais da bolha (m). `surface` e `onRoad` entram quando houver quem os use (T03.6 e T03.7) */
 interface SurfaceSample {
 	height: number;          // altura do piso (m)
 	normal: Vec3Like;        // unitária
@@ -53,9 +53,25 @@ Por roda e por passo:
 4. Multiplicar `grip` pelo fator do eixo já existente em `WheelStepInput.grip`.
 5. Somar `rollingCoefficient × carga × raio` ao torque de resistência da roda.
 
-**Metade do carro na areia** resolve-se sozinho: cada roda recebe seu valor. As duas da areia freiam e seguram menos, o carro puxa para o asfalto na frenagem, e ABS e estabilidade reagem como já fazem hoje.
+**Metade do carro na areia** resolve-se por roda: as duas da areia freiam e seguram menos, e o carro puxa para o asfalto na frenagem. O ABS compensa ([medição](#aderência-por-piso)).
 
 Entre dois pisos, `grip` e resistência são misturados pelos pesos de [07](07-biomas-e-jornadas.md#superfícies). Os valores de cada superfície moram lá.
+
+### Aderência por piso
+
+**Implementada (T03.4), 2026-12-30.** Valores em `src/data/surfaces.ts`, guardados por ponto da grade da via. Simulado com as ajudas ligadas e o volante solto, do lançamento até quase parar:
+
+| Freada | M4 | G63 |
+| --- | --- | --- |
+| Asfalto, de 100 km/h | 37,9 m, como antes | 42,6 m, como antes |
+| Areia compacta, de 80 km/h | 38,6 m | 40,1 m |
+| Só o lado direito na areia, de 80 km/h | 35,8 m, desvio de 3,4° | 37,7 m, desvio de 3,0° |
+| O mesmo, sem o equilíbrio entre os lados | 29,7 m, desvio de 13,9° | 34,0 m, desvio de 26,6° |
+| Só o lado direito na areia, de 130 km/h | 77,1 m, desvio de 3,0° | 85,3 m, desvio de 3,6° |
+
+- **O ABS precisou mudar.** Com a aderência por roda, o carro girava além do limite de 10°. Agora a roda do lado para o qual o carro gira é aliviada até ele voltar a ficar reto, a ideia da limitação de guinada dos carros reais. A freada em curva no asfalto não mudou.
+- **A eletrônica conhece a resistência do piso.** Sem isso o controle de tração cortava o motor e a M4 não saía da areia.
+- **Limite conhecido:** entrar freando a 180 km/h com um lado na areia ainda desvia o G63 cerca de 16° se ninguém corrigir no volante.
 
 ### Prova do contato
 
@@ -87,7 +103,7 @@ Volta fechada de cerca de 1,6 km, desenhada à mão com dados no mesmo formato d
 - A 250 km/h numa rampa constante, a carga da roda oscila até 0,4% com alturas arredondadas em 0,1 mm (meta: menos de 5%). Com 1 mm, chega a 3,8%: por isso o arredondamento é de 0,1 mm.
 - Desenho e piso das rodas diferem menos de 1 cm (teste).
 - Passo da física do M4, na reta: mediana de 0,031 ms, igual ao piso plano (0,031 ms).
-- Pendente: areia sem efeito no pneu (T03.4), câmera (T03.5), marcas e fumaça (T03.6) e volta à pista (T03.7) ainda supõem piso plano.
+- Pendente: câmera (T03.5), marcas e fumaça (T03.6) e volta à pista (T03.7) ainda supõem piso plano.
 
 
 | Parte | Testa |
