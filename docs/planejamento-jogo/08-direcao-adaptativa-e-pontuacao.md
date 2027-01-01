@@ -16,8 +16,8 @@ Em 2026-12-31 o usuário pediu o modelo do No Hesi. Estas regras valem no jogo; 
 
 | Regra | Valor |
 | --- | --- |
-| Começo | Sozinha, ao passar de 90 km/h dentro das faixas |
-| Velocidade | 1 a 90 km/h, 10 a partir de 300 km/h; abaixo de 90, nada |
+| Começo | Sozinha, ao passar de 120 km/h dentro das faixas |
+| Velocidade | 1 a 120 km/h, 10 a partir de 300 km/h; abaixo de 120, nada |
 | Passagem | Pelo menos 20 km/h mais rápido que o outro carro |
 | Limpa (até 2,6 m) | combo +0,1 e 100 pontos × multiplicador |
 | Perto (até 1,25 m) | +0,25 e 250 |
@@ -27,7 +27,7 @@ Em 2026-12-31 o usuário pediu o modelo do No Hesi. Estas regras valem no jogo; 
 | Acostamento | 3 s fora das faixas param a pontuação, que volta depois do mesmo tempo dentro |
 | Batida leve | Combo pela metade; quatro custam uma vida |
 | Batida forte (perda de 4 m/s) | Uma vida e o combo |
-| Fim | Sem vidas (3), 8 s abaixo de 90 km/h, fim do tempo, troca de carro ou de pista. Os pontos ficam |
+| Fim | Sem vidas (3), 8 s abaixo de 120 km/h, fim do tempo, troca de carro ou de pista. Os pontos ficam |
 | Tecla R | Zera o combo, a corrida segue |
 | Bônus | Câmera interna × 1,2; câmbio manual × 1,1 |
 | Modos | Livre, 3 minutos e 10 minutos, cada um com as três melhores corridas de cada [classe](10-progressao-e-economia.md#classes) |
