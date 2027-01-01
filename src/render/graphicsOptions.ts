@@ -51,6 +51,13 @@ export const MOTION_BLUR = {
 	alta: { name: "Alto", quality: { samples: 13, scale: 1 } },
 } as const;
 
+/** Reflexo dos carros no piso da garagem: `scale` = lado da imagem espelhada sobre o da tela */
+export const REFLECTIONS = {
+	off: { name: "Desligados", scale: 0 },
+	media: { name: "Médios", scale: 1 / 3 },
+	alta: { name: "Altos", scale: 1 / 2 },
+} as const;
+
 /** Cada item da imagem que pesa no desempenho */
 export interface GraphicsDetail {
 	readonly textures: keyof typeof TEXTURE_LEVELS;
@@ -60,6 +67,7 @@ export interface GraphicsDetail {
 	readonly shadowDistance: keyof typeof SHADOW_DISTANCES;
 	readonly antialiasing: keyof typeof ANTIALIASING;
 	readonly motionBlur: keyof typeof MOTION_BLUR;
+	readonly reflections: keyof typeof REFLECTIONS;
 	readonly bloom: boolean;
 	/** Em telas de alta densidade, desenha em todos os pixels delas (até 2 por ponto) */
 	readonly highDensity: boolean;
@@ -74,6 +82,7 @@ export const GRAPHICS_PRESETS = {
 		shadowDistance: "curta",
 		antialiasing: "fxaa",
 		motionBlur: "off",
+		reflections: "off",
 		bloom: false,
 		highDensity: false,
 	},
@@ -85,6 +94,7 @@ export const GRAPHICS_PRESETS = {
 		shadowDistance: "media",
 		antialiasing: "msaa4",
 		motionBlur: "media",
+		reflections: "media",
 		bloom: true,
 		highDensity: true,
 	},
@@ -96,6 +106,7 @@ export const GRAPHICS_PRESETS = {
 		shadowDistance: "media",
 		antialiasing: "msaa4",
 		motionBlur: "alta",
+		reflections: "alta",
 		bloom: true,
 		highDensity: true,
 	},
@@ -107,6 +118,7 @@ export const GRAPHICS_PRESETS = {
 		shadowDistance: "longa",
 		antialiasing: "msaa4smaa",
 		motionBlur: "alta",
+		reflections: "alta",
 		bloom: true,
 		highDensity: true,
 	},
