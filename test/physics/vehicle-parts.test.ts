@@ -125,6 +125,17 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 		}
 	});
 
+	it("rebaixado, repousa no batente sem vibrar", async () => {
+		const build = { ...withTuning({ rideHeight: TUNING_RANGES.rideHeight[0] }), parts: uniformParts(3) };
+		const loads = await measure(build, (rig) => {
+			const seen: number[] = [];
+			rig.steps(300);
+			rig.steps(60, () => seen.push(rig.physics.suspension.wheels[0].force));
+			return seen;
+		});
+		expect(Math.max(...loads) - Math.min(...loads)).toBeLessThan(20);
+	});
+
 	it("marchas mais curtas giram mais o motor; a barra traseira firme faz o carro girar mais na curva", async () => {
 		const at80 = (rig: VehicleRig) => {
 			accelerate(rig, 80);

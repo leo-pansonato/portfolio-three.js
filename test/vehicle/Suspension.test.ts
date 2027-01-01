@@ -88,7 +88,9 @@ describe("Suspension — batente progressivo", () => {
 			suspension.computeForces();
 			return suspension.wheels[0].bumpStopForce;
 		};
-		expect(forceAt(-0.1)).toBeCloseTo(0.3 * forceAt(0.1), 6);
+		expect(forceAt(-0.5)).toBeCloseTo(0.3 * forceAt(0.1), 6);
+		// sem degrau em torno do repouso
+		expect(forceAt(-0.001)).toBeCloseTo(forceAt(0), -2);
 	});
 
 	it("rigidez cresce com a penetração (progressivo)", () => {
