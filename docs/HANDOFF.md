@@ -2,6 +2,12 @@
 
 Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar ao fim de cada bloco de trabalho.
 
+## Bloco de 2027-01-01: gráficos realistas
+
+[Plano](planos/2027-01-01-graficos-realistas.md), com custos previstos e critérios por item. Uma entrega por PR.
+
+- **Desfoque de movimento** (Esc → Vídeo → Desfoque de movimento; ARCHITECTURE §3.5): rastro na pista, na paisagem e nas rodas; o carro continua nítido. Custo a 145 km/h (item `correndo` do `tools/perf/bench.mjs`): de 0,8 a 1,1 ms na Ultra e até 0,9 ms na Média; parado, zero.
+
 ## Bloco de 2026-12-30 (2): ABS, tração, estabilidade e novo conta-giros
 
 - **Assistências** (`vehicle/assists/`, ARCHITECTURE §3.3), ligadas por padrão e separadas por carro. Teclas provisórias: T (estabilidade), Y (tração), B (ABS). Salvas por carro no `SettingsStore`.
