@@ -4,10 +4,19 @@ import { VehicleSoundParams } from "../../src/audio/vehicleSound";
 
 const RATE = 48000;
 
+/** As três saídas: pneus dianteiros, traseiros e ar */
+function renderParts(synth: SurfaceSynth, seconds: number): Float32Array[] {
+	const parts = [0, 1, 2].map(() => new Float32Array(Math.round(seconds * RATE)));
+	const [front, rear, air] = parts;
+	for (let i = 0; i < air.length; i += 128) {
+		synth.process(front.subarray(i, i + 128), rear.subarray(i, i + 128), air.subarray(i, i + 128));
+	}
+	return parts;
+}
+
 function render(synth: SurfaceSynth, seconds: number): Float32Array {
-	const out = new Float32Array(Math.round(seconds * RATE));
-	for (let i = 0; i < out.length; i += 128) synth.process(out.subarray(i, i + 128));
-	return out;
+	const [front, rear, air] = renderParts(synth, seconds);
+	return air.map((x, i) => x + front[i] + rear[i]);
 }
 
 function level(params: Partial<VehicleSoundParams>): number {
@@ -79,6 +88,16 @@ describe("SurfaceSynth", () => {
 		expect(rms(sound({ ...slide, ...sand }))).toBeLessThan(rms(sound(slide)));
 	});
 
+	it("cada eixo canta na própria saída, e o vento só no ar", () => {
+		const synth = new SurfaceSynth(RATE);
+		Object.assign(synth.target, { rearSlide: 8, rearLoad: 1 });
+		render(synth, 0.3);
+		const [front, rear, air] = renderParts(synth, 0.5).map(rms);
+		expect(rear).toBeGreaterThan(0.01);
+		expect(front).toBe(0);
+		expect(air).toBe(0);
+	});
+
 	it("tudo ao mesmo tempo não satura nem gera valor inválido", () => {
 		const synth = new SurfaceSynth(RATE);
 		Object.assign(synth.target, {
@@ -92,9 +111,9 @@ describe("SurfaceSynth", () => {
 			looseness: 0.5,
 		});
 		for (let i = 0; i < 5; i++) {
-			const out = render(synth, 0.2);
-			expect(out.every(Number.isFinite)).toBe(true);
-			expect(peak(out)).toBeLessThanOrEqual(1);
+			const parts = renderParts(synth, 0.2);
+			expect(parts.every((part) => part.every(Number.isFinite))).toBe(true);
+			for (const part of parts) expect(peak(part)).toBeLessThanOrEqual(1);
 		}
 	});
 });

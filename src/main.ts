@@ -259,7 +259,7 @@ class Game {
 			this.environment.surface,
 			this.physicsManager,
 		);
-		this.audio = new VehicleAudio(this.player, this.physicsManager);
+		this.audio = new VehicleAudio(this.player, this.physicsManager, this.camera);
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
 		this.ui.mountRaceHud();
@@ -648,13 +648,13 @@ class Game {
 		// parado, a suspensão assentando não conta como distância
 		if (speed > 0.5) this.progressStore.drive(this.player.vehicleId, speed * deltaTime, deltaTime);
 
-		const inside = this.cameraController.isInside;
-		this.scoreKeeper.interior = this.player.interior = inside;
+		const { viewpoint } = this.cameraController;
+		this.scoreKeeper.interior = this.player.interior = viewpoint === "cabin";
 		// atualizar lógica do Jogo (componentes)
 		this.update(deltaTime);
 		performanceManager.lap("cena");
 
-		this.audio.setInterior(inside);
+		this.audio.setViewpoint(viewpoint);
 		this.audio.update(deltaTime);
 		performanceManager.lap("som");
 

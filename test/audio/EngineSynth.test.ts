@@ -39,7 +39,7 @@ function createBank(noise = 0): { bank: EngineBank; samples: Float32Array } {
 		for (let copy = 0; copy < 3; copy++) for (const sample of loop) chunks.push(sample);
 		layers.push({ rpm, load, loopStart: start / RATE, loopEnd: (start + length) / RATE });
 	}
-	const events: EngineEventClip[] = ["upshift", "start"].map((name) => {
+	const events: EngineEventClip[] = ["upshift", "start", "pops"].map((name) => {
 		const start = chunks.length;
 		for (let i = 0; i < RATE / 2; i++) chunks.push(0.5 * Math.sin((2 * Math.PI * 170 * i) / RATE));
 		return { name, start: start / RATE, end: chunks.length / RATE, rpm: 3000 };
@@ -54,8 +54,9 @@ function createSynth(noise = 0) {
 
 function render(synth: EngineSynth, seconds: number): Float32Array {
 	const out = new Float32Array(Math.round(seconds * RATE));
-	for (let i = 0; i < out.length; i += 128) synth.process(out.subarray(i, i + 128));
-	return out;
+	const exhaust = new Float32Array(out.length);
+	for (let i = 0; i < out.length; i += 128) synth.process(out.subarray(i, i + 128), exhaust.subarray(i, i + 128));
+	return out.map((x, i) => x + exhaust[i]);
 }
 
 function rms(samples: Float32Array): number {
@@ -151,6 +152,22 @@ describe("EngineSynth", () => {
 		let crossings = 0;
 		for (let i = 1; i < middle.length; i++) if (middle[i - 1] < 0 && middle[i] >= 0) crossings++;
 		expect(Math.abs(crossings - 34)).toBeLessThanOrEqual(1);
+	});
+
+	it("os estalos saem só pelo escapamento; as trocas, pelo motor inteiro", () => {
+		for (const [name, expected] of [
+			["pops", true],
+			["upshift", false],
+		] as const) {
+			const synth = createSynth();
+			synth.rpm = 3000;
+			synth.play(name, 3000);
+			const engine = new Float32Array(RATE / 4);
+			const exhaust = new Float32Array(RATE / 4);
+			synth.process(engine, exhaust);
+			expect(rms(exhaust) > 0.1).toBe(expected);
+			expect(rms(engine)).toBeGreaterThan(0.1);
+		}
 	});
 
 	it("a partida começa do silêncio e um evento interrompe o outro sem estalo", () => {

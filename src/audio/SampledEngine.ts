@@ -9,7 +9,7 @@ const GAIN_TIME = 0.06;
 
 /**
  * Motor por amostras no Web Audio (ADR-0007): carrega cada banco uma vez, sob demanda, e o entrega ao `EngineSynth`,
- * que roda na thread de áudio. Até o banco ficar pronto, o motor fica mudo. O AudioWorklet exige contexto seguro
+ * que roda na thread de áudio. Sai em dois canais: o motor inteiro e o que só sai pelo escapamento. Até o banco ficar pronto, o motor fica mudo. O AudioWorklet exige contexto seguro
  * (HTTPS ou localhost); sem ele o motor também fica mudo.
  */
 export default class SampledEngine {
@@ -99,7 +99,7 @@ export default class SampledEngine {
 	private async createNode(): Promise<void> {
 		await this.context.audioWorklet.addModule(workletUrl);
 		if (this.disposed) return;
-		const node = new AudioWorkletNode(this.context, "engine", { numberOfInputs: 0, outputChannelCount: [1] });
+		const node = new AudioWorkletNode(this.context, "engine", { numberOfInputs: 0, outputChannelCount: [2] });
 		node.connect(this.output);
 		this.node = node;
 		this.rpm = node.parameters.get("rpm")!;
