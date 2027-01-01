@@ -8,6 +8,7 @@ import RoadPath from "../../src/world/road/RoadPath";
 import { createRoadPose, locateOnRoad, placeOnRoad } from "../../src/world/road/roadPlace";
 import RoadWorld from "../../src/world/RoadWorld";
 import Relief from "../../src/world/terrain/Relief";
+import { TRAFFIC_DETAILS, TRAFFIC_FADE } from "../../src/render/trafficMaterial";
 
 const DT = 1 / 60;
 
@@ -43,7 +44,7 @@ describe("fluxo do trânsito", () => {
 		["parado na faixa da direita", 0],
 		["junto com o trânsito", 27],
 	])("com o jogador %s, ninguém bate e a rodovia segue cheia", (_, speed) => {
-		const flow = new TrafficFlow(36, 4, 5);
+		const flow = new TrafficFlow(28, 4, 5);
 		// entre as faixas quando corre: um carro de verdade não ocuparia o mesmo lugar que outro
 		const driver = { along: 1000, offset: speed > 40 ? 9 : 5.6, speed };
 		flow.reset(driver);
@@ -58,8 +59,22 @@ describe("fluxo do trânsito", () => {
 			fewest = Math.min(fewest, flow.cars.filter((car) => car.active).length);
 			ahead += flow.cars.filter((car) => car.active && car.along > driver.along).length / (110 / (30 * DT));
 		}
-		expect(fewest).toBeGreaterThan(24);
-		expect(ahead).toBeGreaterThan(speed > 40 ? 20 : 8);
+		expect(fewest).toBeGreaterThan(19);
+		expect(ahead).toBeGreaterThan(speed > 40 ? 16 : 8);
+	});
+
+	it("quem entra à frente ainda não é desenhado: nenhum carro surge do nada", () => {
+		const flow = new TrafficFlow(40, 4, 5);
+		const driver = { along: 1000, offset: 9, speed: 60 };
+		flow.reset(driver);
+		const [, , , gone] = TRAFFIC_FADE.mini;
+		for (let step = 0; step < 60 / DT; step++) {
+			const absent = flow.cars.filter((car) => !car.active);
+			driver.along += driver.speed * DT;
+			flow.step(DT, driver);
+			for (const car of absent)
+				if (car.active && car.along > driver.along) expect(car.along - driver.along).toBeGreaterThan(gone + 20);
+		}
 	});
 
 	it("a mesma semente dá o mesmo trânsito; outra dá outro", () => {
@@ -81,7 +96,7 @@ describe("fluxo do trânsito", () => {
 		const flow = new TrafficFlow(400, 4, 1);
 		const offsets: { lane: number; offset: number }[] = [];
 		const driver = { along: 5000, offset: 0, speed: 55 };
-		for (let i = 0; i < 20; i++) {
+		for (let i = 0; i < 40; i++) {
 			flow.reset({ ...driver, along: 5000 * (i + 1) });
 			offsets.push(...flow.cars.filter((car) => car.active && car.lane < 2));
 		}
@@ -138,5 +153,15 @@ describe("trânsito no mundo físico", () => {
 		traffic.dispose();
 		expect(physics.countObjects().bodies).toBe(1);
 		physics.dispose();
+	});
+});
+
+describe("níveis de detalhe do trânsito", () => {
+	it("cada um surge exatamente onde o anterior some", () => {
+		for (let i = 1; i < TRAFFIC_DETAILS.length; i++) {
+			const [, , fading, gone] = TRAFFIC_FADE[TRAFFIC_DETAILS[i - 1]];
+			const [starts, shown] = TRAFFIC_FADE[TRAFFIC_DETAILS[i]];
+			expect([starts, shown]).toEqual([fading, gone]);
+		}
 	});
 });

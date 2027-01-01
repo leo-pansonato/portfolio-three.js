@@ -104,4 +104,27 @@ describe("LightingManager", () => {
 		expect(width()).toBeLessThan(wide);
 		lighting.dispose();
 	});
+
+	it("as sombras de longe se revezam, e um salto da câmera refaz todas", () => {
+		const { scene, camera, lighting } = createLighting();
+		const lights = scene.children.filter((child) => child instanceof THREE.DirectionalLight);
+		const redrawn = () => {
+			lighting.update(1 / 60);
+			const due = lights.map(({ shadow }) => shadow.autoUpdate || shadow.needsUpdate);
+			// o que o renderizador faria
+			for (const { shadow } of lights) {
+				shadow.needsUpdate = false;
+				shadow.map ??= {} as THREE.WebGLRenderTarget;
+			}
+			return due;
+		};
+		expect(redrawn()).toEqual([true, true, true, true]);
+		const turns = [redrawn(), redrawn()];
+		for (const turn of turns) expect(turn.filter(Boolean)).toHaveLength(3);
+		expect(turns[0]).not.toEqual(turns[1]);
+		camera.position.x += 50;
+		expect(redrawn()).toEqual([true, true, true, true]);
+		for (const { shadow } of lights) shadow.map = null;
+		lighting.dispose();
+	});
 });

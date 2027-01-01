@@ -1,4 +1,4 @@
-/* global window, performance, localStorage, requestAnimationFrame */
+/* global window, performance, setTimeout, localStorage, requestAnimationFrame */
 /**
  * Teste de desempenho padrão: os mesmos lugares, o mesmo piloto e a mesma estrada, no jogo compilado.
  *

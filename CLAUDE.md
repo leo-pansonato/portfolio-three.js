@@ -38,6 +38,7 @@ node build_sky.mjs <céu .hdr> ../../public/textures/sky --puro  # céus das pai
 node build_ground.mjs  # asfaltos fotografados em public/textures/ground (dentro de tools/assets)
 node build_nature.mjs <pasta com os originais> [nome]  # plantas e pedras em public/assets/nature (dentro de tools/assets)
 node build_traffic.mjs  # carros leves do trânsito, a partir dos modelos compilados (dentro de tools/assets)
+npm run build && npx vite preview --port 4173  # e, em tools/perf: npm install && node bench.mjs depois.json --contra antes.json (teste de desempenho padrão)
 ```
 
 `UPDATE_BASELINE=1 npm test` regrava `test/baselines/*.json`. Só faça isso quando a mudança de comportamento for intencional, e diga no commit quais números mudaram e por quê. CI (`.github/workflows/ci.yml`) roda typecheck, lint, verificação de formatação, testes e build em push na `master` e em PRs. Configuração em `eslint.config.mjs` e `.prettierrc.json`; `no-explicit-any` é aviso em `src/` e livre em `test/`.
@@ -100,6 +101,7 @@ Antes de declarar uma tarefa concluída:
 - Nada de alocação em `update`/passo de física (vetores, arrays, closures).
 - Recursos GPU (`geometry`, `material`, `texture`) e objetos WASM da física têm dono e `dispose`/`free` explícitos.
 - Não otimize sem medir; registre a medição (antes/depois) no PR.
+- Mudança que desenha algo novo ou mexe em shader passa pelo teste padrão (`tools/perf/bench.mjs`), antes e depois. Piora só entra justificada, depois de tentar compensar.
 
 ## Incertezas e decisões
 
