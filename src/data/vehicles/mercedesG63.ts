@@ -1,3 +1,4 @@
+import hulls from "./hulls.json";
 import { CameraMode, VehicleDefinition } from "./types";
 
 export const mercedesG63: VehicleDefinition = {
@@ -16,6 +17,7 @@ export const mercedesG63: VehicleDefinition = {
 	physics: {
 		mass: 2620,
 		size: { x: 4.6, y: 1.2, z: 1.8 },
+		hulls: [hulls.mercedes_g63.body, hulls.mercedes_g63.cabin],
 		// 53% do peso na dianteira
 		centerOfMass: { x: 0.18, y: -0.28, z: 0 },
 		wheelRadius: 0.38,
@@ -25,11 +27,12 @@ export const mercedesG63: VehicleDefinition = {
 	},
 	suspension: {
 		springRate: 65500,
-		compressionDamping: 8000,
-		reboundDamping: 4000,
+		compressionDamping: 7000,
+		reboundDamping: 8000,
 		maxCompression: 0.25,
 		bumpStopLength: 0.08,
 		bumpStopStiffness: 1e7,
+		tireStiffness: 320000,
 		antiRollStiffness: { front: 30000, rear: 15000 },
 	},
 	tire: {

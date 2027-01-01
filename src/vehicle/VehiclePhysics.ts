@@ -31,6 +31,12 @@ import WheelDynamics, {
 const CHASSIS_CONTACT_FORCE_THRESHOLD = 150;
 
 /**
+ * Quanto a lataria amassa no apoio (m): alargado assim, ele segura o giro do carro que rola. Com isto, um capotamento
+ * perde velocidade e para como os de teste, em vez de rolar feito um objeto rígido.
+ */
+const BODY_CRUSH = 0.15;
+
+/**
  * Diferença (m) até a qual o raio e a consulta do piso são o mesmo chão, visto pelo colisor e pela função: vale o raio.
  * Acima dela, vale o que estiver mais perto da roda.
  */
@@ -99,7 +105,7 @@ export default class VehiclePhysics {
 		clutchTorque: 0,
 		converterCoupling: 0,
 	};
-	/** Inércias do chassi em rolagem (eixo X) e arfagem (eixo Z), as da caixa uniforme do collider (kg·m²) */
+	/** Inércias do chassi em rolagem (eixo X) e arfagem (eixo Z), as de uma caixa uniforme do tamanho dele (kg·m²) */
 	private readonly rollInertia: number;
 	private readonly pitchInertia: number;
 	/** Comprimentos da suspensão do último passo valem para o estado atual (falso após escrever o estado do chassi) */
@@ -159,8 +165,13 @@ export default class VehiclePhysics {
 		);
 		this.tire = new Tire(definition.tire);
 		const half = { x: chassisSize.x / 2, y: chassisSize.y / 2, z: chassisSize.z / 2 };
-		this.rollInertia = (physicsData.mass / 3) * (half.y * half.y + half.z * half.z);
-		this.pitchInertia = (physicsData.mass / 3) * (half.x * half.x + half.y * half.y);
+		const inertia = {
+			x: (physicsData.mass / 3) * (half.y * half.y + half.z * half.z),
+			y: (physicsData.mass / 3) * (half.x * half.x + half.z * half.z),
+			z: (physicsData.mass / 3) * (half.x * half.x + half.y * half.y),
+		};
+		this.rollInertia = inertia.x;
+		this.pitchInertia = inertia.z;
 		this.wheelDynamics = new WheelDynamics(this.tire, physicsData.wheelRadius);
 		for (let i = 0; i < definition.wheels.adjustments.length; i++) this.wheelSteps.push(createWheelStep());
 		this.driveline = new Driveline(definition, this.wheelDynamics, this.wheelSteps);
@@ -175,21 +186,21 @@ export default class VehiclePhysics {
 			ccdEnabled: true,
 		});
 
-		physicsWorld.createCollider(
-			{
-				shape: "cuboid",
-				halfExtents: {
-					x: chassisSize.x / 2,
-					y: chassisSize.y / 2,
-					z: chassisSize.z / 2,
+		// a massa inteira vai no primeiro sólido; os outros só dão forma
+		physicsData.hulls.forEach((points, index) =>
+			physicsWorld.createCollider(
+				{
+					shape: "convex",
+					points,
+					friction: 0.5,
+					restitution: 0.1,
+					...(index === 0
+						? { massProperties: { mass: physicsData.mass, center: physicsData.centerOfMass, inertia } }
+						: { density: 0 }),
+					contactForceThreshold: CHASSIS_CONTACT_FORCE_THRESHOLD,
 				},
-				friction: 0.5,
-				restitution: 0.1,
-				density: physicsData.mass / (chassisSize.x * chassisSize.y * chassisSize.z),
-				centerOfMass: physicsData.centerOfMass,
-				contactForceThreshold: CHASSIS_CONTACT_FORCE_THRESHOLD,
-			},
-			this.chassisBody,
+				this.chassisBody,
+			),
 		);
 
 		definition.wheels.adjustments.forEach((wheel, index) => {
@@ -287,10 +298,26 @@ export default class VehiclePhysics {
 	 * depende da ordem das rodas e um carro simétrico continua simétrico.
 	 */
 	updateVehicle(dt: number): void {
+		this.crushBody();
 		this.updateSuspension(dt);
 		this.updateTires(dt);
 		this.updateBrakeHeat(dt);
 		this.applyWheelImpulses(dt);
+	}
+
+	/** A lataria que amassou no último passo tira giro do carro, no máximo todo ele */
+	private crushBody(): void {
+		const impulse = this.chassisBody.contactImpulse;
+		if (impulse === 0) return;
+		const spin = this.chassisBody.getAngularVelocity(this.tempAngularVelocity);
+		const speed = spin.length();
+		if (speed === 0) return;
+		// inércia em torno do eixo do giro: rolar é mais fácil que girar de ponta
+		const rotation = this.chassisBody.getRotation(this.tempQuaternion).invert();
+		const axis = this.tempVector3.copy(spin).divideScalar(speed).applyQuaternion(rotation);
+		const inertia = this.rollInertia * axis.x * axis.x + this.pitchInertia * (axis.y * axis.y + axis.z * axis.z);
+		const lost = (impulse * BODY_CRUSH) / inertia;
+		this.chassisBody.setAngularVelocity(spin.multiplyScalar(Math.max(0, 1 - lost / speed)));
 	}
 
 	/** O rolamento do pneu entra no torque de freio da roda, mas não esquenta o disco */

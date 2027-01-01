@@ -29,9 +29,11 @@ export interface Vec3 {
 export interface VehiclePhysicsConfig {
 	/** Massa do chassi (kg) */
 	mass: number;
-	/** Collider do chassi (m): x comprimento (frente +X), y altura, z largura */
+	/** Caixa que dá a inércia do chassi e as medidas para quem não precisa do formato (m): x comprimento (frente +X), y altura, z largura */
 	size: Vec3;
-	/** Centro de massa em relação ao centro do collider do chassi (m, eixos locais) */
+	/** Formato de colisão: sólidos convexos, cada um com os pontos em sequência (x, y, z em eixos do chassi, m) */
+	hulls: readonly (readonly number[])[];
+	/** Centro de massa em relação ao centro do chassi (m, eixos locais) */
 	centerOfMass: Vec3;
 	/** Raio das rodas (m) */
 	wheelRadius: number;
@@ -50,9 +52,9 @@ export interface VehiclePhysicsConfig {
 export interface VehicleSuspensionConfig {
 	/** Rigidez da mola linear por roda (N/m) */
 	springRate: number;
-	/** Amortecimento na compressão por roda (N·s/m) */
+	/** Amortecimento na compressão por roda, em movimento lento (N·s/m) */
 	compressionDamping: number;
-	/** Amortecimento na extensão por roda (N·s/m) */
+	/** Amortecimento na extensão por roda, em movimento lento (N·s/m) */
 	reboundDamping: number;
 	/** Fim de curso: compressão máxima a partir do comprimento livre (m) */
 	maxCompression: number;
@@ -60,6 +62,8 @@ export interface VehicleSuspensionConfig {
 	bumpStopLength: number;
 	/** Batente progressivo: força = rigidez × penetração² (N/m²) */
 	bumpStopStiffness: number;
+	/** Rigidez vertical do pneu (N/m): cede junto com o batente */
+	tireStiffness: number;
 	/** Barra estabilizadora por eixo: força por diferença de compressão entre as rodas do eixo (N/m) */
 	antiRollStiffness: { front: number; rear: number };
 }

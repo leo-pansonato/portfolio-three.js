@@ -38,6 +38,7 @@ node build_sky.mjs <céu .hdr> ../../public/textures/sky --puro  # céus das pai
 node build_ground.mjs  # asfaltos fotografados em public/textures/ground (dentro de tools/assets)
 node build_nature.mjs <pasta com os originais> [nome]  # plantas e pedras em public/assets/nature (dentro de tools/assets)
 node build_garage.mjs <pasta com os originais> <pasta temporária>  # sala da garagem com a luz pronta; depois, build_sky.mjs na vista que ela gera (dentro de tools/assets)
+node build_hulls.mjs  # formato de colisão dos carros, a partir dos modelos compilados (dentro de tools/assets)
 node build_traffic.mjs  # carros leves do trânsito, a partir dos modelos compilados (dentro de tools/assets)
 npm run build && npx vite preview --port 4173  # e, em tools/perf: npm install && node bench.mjs depois.json --contra antes.json (teste de desempenho padrão)
 ```

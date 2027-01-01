@@ -41,6 +41,18 @@ export default function TestsTab({ settings, state, progress, actions }: TestsTa
 					onClick={actions.placeBarrier}
 				/>
 				<Action
+					label="Queda"
+					hint="Solta o carro de 1,5 m de altura, para ver a suspensão"
+					button="Soltar o carro"
+					onClick={() => actions.stunt("drop")}
+				/>
+				<Action
+					label="Capotamento"
+					hint="Joga o carro de lado a 65 km/h. Depois, a tecla R o põe de volta na pista"
+					button="Capotar"
+					onClick={() => actions.stunt("roll")}
+				/>
+				<Action
 					label="Próxima ponte"
 					hint="Leva o carro a 150 m dela, na estrada sem fim ou na rodovia"
 					button="Ir até a ponte"

@@ -151,7 +151,7 @@ describe("PhysicsBody.applyImpulseAtPoint / getVelocityAtPoint", () => {
 	});
 });
 
-describe("ColliderConfig.centerOfMass", () => {
+describe("ColliderConfig.massProperties", () => {
 	const MASS = 1000; // kg, cubo de 1 m
 	const INERTIA = (MASS * 1 * 1) / 6; // kg·m²
 	const OFFSET = -0.3; // m, centro de massa abaixo do centro geométrico
@@ -163,15 +163,18 @@ describe("ColliderConfig.centerOfMass", () => {
 			{
 				shape: "cuboid",
 				halfExtents: { x: 0.5, y: 0.5, z: 0.5 },
-				density: MASS,
-				centerOfMass: { x: 0, y: OFFSET, z: 0 },
+				massProperties: {
+					mass: MASS,
+					center: { x: 0, y: OFFSET, z: 0 },
+					inertia: { x: INERTIA, y: INERTIA, z: INERTIA },
+				},
 			},
 			body,
 		);
 		return { world, body };
 	}
 
-	it("impulso no centro de massa deslocado não gira; a massa continua densidade × volume", async () => {
+	it("impulso no centro de massa deslocado não gira; a massa é a pedida", async () => {
 		const { world, body } = await lowCube();
 		body.applyImpulseAtPoint({ x: 500, y: 0, z: 0 }, { x: 0, y: 100 + OFFSET, z: 0 });
 
@@ -189,15 +192,42 @@ describe("ColliderConfig.centerOfMass", () => {
 		expect(body.getAngularVelocity({ x: 0, y: 0, z: 0 }).z).toBeCloseTo(-30 / INERTIA, 4);
 		world.dispose();
 	});
+});
 
-	it("rejeita centro de massa sem densidade ou em forma que não seja caixa", async () => {
-		const world = await RapierPhysicsWorld.create(new THREE.Scene());
-		const body = world.createRigidBody({ type: "dynamic", position: { x: 0, y: 10, z: 0 } });
-		const centerOfMass = { x: 0, y: -0.1, z: 0 };
-		expect(() => world.createCollider({ shape: "ball", radius: 1, density: 1, centerOfMass }, body)).toThrow();
-		expect(() =>
-			world.createCollider({ shape: "cuboid", halfExtents: { x: 1, y: 1, z: 1 }, centerOfMass }, body),
-		).toThrow();
+describe("colisor convexo", () => {
+	it("apoia o corpo pelo ponto mais baixo e rejeita pontos sem volume", async () => {
+		const world = await RapierPhysicsWorld.create(null);
+		const ground = world.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
+		world.createGroundCollider(ground);
+		const body = world.createRigidBody({ type: "dynamic", position: { x: 0, y: 1.2, z: 0 } });
+		// tronco de pirâmide, com a base maior embaixo
+		const points = [-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [x, -1, z, x / 2, 0.5, z / 2]));
+		world.createCollider({ shape: "convex", points, density: 100 }, body);
+		for (let i = 0; i < 120; i++) world.update(1 / 60);
+
+		expect(body.getPosition({ x: 0, y: 0, z: 0 }).y).toBeCloseTo(1, 1);
+		expect(() => world.createCollider({ shape: "convex", points: [0, 0, 0] }, body)).toThrow();
+		world.dispose();
+	});
+});
+
+describe("PhysicsBody.contactImpulse", () => {
+	it("vale o último passo: o tranco da queda, e zero no ar", async () => {
+		const world = await RapierPhysicsWorld.create(null);
+		const ground = world.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
+		world.createGroundCollider(ground);
+		const body = world.createRigidBody({ type: "dynamic", position: { x: 0, y: 2, z: 0 } });
+		world.createCollider({ shape: "ball", radius: 0.5, density: 1000, contactForceThreshold: 1 }, body);
+		let strongest = 0;
+		let inAir = 0;
+		for (let i = 0; i < 90; i++) {
+			world.update(1 / 60);
+			strongest = Math.max(strongest, body.contactImpulse);
+			if (body.getPosition({ x: 0, y: 0, z: 0 }).y > 0.6) inAir += body.contactImpulse;
+		}
+		const mass = (1000 * 4 * Math.PI * 0.125) / 3;
+		expect(inAir).toBe(0);
+		expect(strongest / (mass * Math.sqrt(2 * 9.82 * 1.5))).toBeGreaterThan(0.8);
 		world.dispose();
 	});
 });

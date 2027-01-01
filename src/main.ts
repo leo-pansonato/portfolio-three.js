@@ -33,6 +33,7 @@ import AdaptiveResolution from "./render/AdaptiveResolution";
 import LoadProgress from "./loaders/LoadProgress";
 import { compiledFraction, compileMaterials, Priority } from "./render/gpuWarmup";
 import { SCRAPE_EFFICIENCY } from "./vehicle/brakeScrape";
+import { performStunt } from "./vehicle/stunts";
 import { createDiscMaterial } from "./render/BrakeGlow";
 import DawnTransition from "./render/DawnTransition";
 import ParkedCars from "./render/garage/ParkedCars";
@@ -554,6 +555,11 @@ class Game {
 				placeBarrier: () => {
 					this.setPaused(false);
 					this.placeBarrier();
+				},
+				stunt: (kind) => {
+					this.setPaused(false);
+					if (this.location === GARAGE) this.ui.notify("Saia da garagem para testar");
+					else performStunt(this.player.physics, kind);
 				},
 				visit: (kind) => {
 					this.setPaused(false);
