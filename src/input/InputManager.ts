@@ -45,6 +45,8 @@ export default class InputManager {
 	private readonly emitMenuCommand = (command: MenuCommand) => this.onMenuCommand?.(command);
 	private bindings: InputBindings;
 	private menu = false;
+	/** A tecla segurada é de uma tela que já saiu: a repetição dela não vale na nova */
+	private staleKey = false;
 	/** O próprio jogo soltou o ponteiro */
 	private releasing = false;
 	private pointerLostAt = -Infinity; // ms
@@ -118,6 +120,12 @@ export default class InputManager {
 		if (!open) return;
 		this.heldKeys.clear();
 		this.releasePointer();
+	}
+
+	/** A tela mudou: o que estiver apertado precisa ser solto antes de valer nela */
+	awaitRelease(): void {
+		this.menuReader.reset();
+		this.staleKey = true;
 	}
 
 	lockPointer(): void {
@@ -376,8 +384,9 @@ export default class InputManager {
 			// num botão com o foco, Enter e espaço são do navegador
 			if (command === "confirm" && (e.repeat || document.activeElement !== document.body)) return;
 			e.preventDefault();
+			if (!e.repeat) this.staleKey = false;
 			// só as setas repetem
-			if (e.repeat && (command === "previousTab" || command === "nextTab")) return;
+			if (e.repeat && (this.staleKey || command === "previousTab" || command === "nextTab")) return;
 			this.onMenuCommand?.(command);
 			return;
 		}

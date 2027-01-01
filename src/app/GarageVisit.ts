@@ -37,7 +37,7 @@ export interface GarageEvents {
 	/** Escolhe o destino anterior (−1) ou o seguinte (+1) */
 	turnDestination(step: number): void;
 	/** Vaga livre confirmada: mostrar os carros à venda */
-	openShop(): void;
+	openShop(vehicleId: string | null): void;
 }
 
 /**
@@ -50,8 +50,8 @@ export default class GarageVisit {
 	private playerBay = 0;
 	/** O carro em uso acabou de mudar: o modelo parado fica na vaga até o novo aparecer */
 	private swapping = false;
-	/** Pediu para dirigir antes de o cenário aparecer */
-	private wantsToDrive = false;
+	/** Dirigir ou abrir a tunagem, pedido de madrugada: acontece assim que o cenário aparecer */
+	private waiting: (() => void) | null = null;
 	/** O acelerador já foi solto desde que a escolha começou */
 	private armed = false;
 	/** O carro já passou do portão */
@@ -79,7 +79,8 @@ export default class GarageVisit {
 
 	/** O jogador chegou, ou voltou para escolher: o carro em uso vai para a vaga dele */
 	enter(phase: "details" | "choosing" = "choosing"): void {
-		this.left = this.wantsToDrive = false;
+		this.left = false;
+		this.waiting = null;
 		this.updateBays();
 		this.placePlayer();
 		this.store.set({ focus: this.playerBay });
@@ -114,11 +115,12 @@ export default class GarageVisit {
 	tune = (): void => {
 		const { phase, bays, focus } = this.store.getState();
 		const id = bays[focus];
-		if (phase !== "choosing" || !id || this.events.isNight()) return;
+		if (phase !== "choosing" || !id) return;
 		if (!this.events.owns(id)) {
-			this.events.openShop();
+			this.events.openShop(id);
 			return;
 		}
+		if (this.waitForDay(this.tune)) return;
 		this.takeFocused();
 		this.setPhase("tuning");
 	};
@@ -165,12 +167,10 @@ export default class GarageVisit {
 		const { phase, bays, focus } = this.store.getState();
 		if (phase !== "choosing") return;
 		if (!bays[focus]) {
-			this.events.openShop();
+			this.events.openShop(null);
 			return;
 		}
-		// de madrugada não há o que dirigir: sai assim que o cenário aparecer
-		this.wantsToDrive = this.events.isNight();
-		if (this.wantsToDrive) return;
+		if (this.waitForDay(this.drive)) return;
 		this.takeFocused();
 		this.track()?.openGate(focus);
 		this.events.onStart();
@@ -207,7 +207,7 @@ export default class GarageVisit {
 				if (this.store.getState().phase === "details") this.choose();
 				else this.drive();
 			}
-			if (this.wantsToDrive && !this.events.isNight()) this.drive();
+			if (!this.events.isNight()) this.waiting?.();
 		}
 		if (!this.choosing && !this.swapping) return;
 		frame.throttle = frame.brake = frame.steer = 0;
@@ -234,6 +234,12 @@ export default class GarageVisit {
 		this.events.onLeave();
 	}
 
+	/** De madrugada não há o que dirigir nem ver: guarda o pedido para quando o cenário aparecer */
+	private waitForDay(action: () => void): boolean {
+		this.waiting = this.events.isNight() ? action : null;
+		return this.waiting !== null;
+	}
+
 	private setPhase(phase: GaragePhase): void {
 		if (phase === this.store.getState().phase) return;
 		this.armed = false;
@@ -243,7 +249,7 @@ export default class GarageVisit {
 
 	private focusOn(bay: number): void {
 		if (bay === this.store.getState().focus) return;
-		this.wantsToDrive = false;
+		this.waiting = null;
 		this.camera.garage?.lookAt(garage.bays[bay]);
 		this.store.set({ focus: bay });
 	}

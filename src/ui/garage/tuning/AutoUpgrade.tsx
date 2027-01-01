@@ -46,6 +46,7 @@ export default function AutoUpgrade({ vehicleId, actions, tuning, parts, onPlan 
 		names.indexOf(classOf(performanceIndex(strongest.lap))) + 1,
 	);
 	const choose = async (name: PerformanceClass) => {
+		if (searching) return;
 		setSearching(name);
 		try {
 			const found = await upgradeTo(name, async (tried) =>
@@ -66,13 +67,14 @@ export default function AutoUpgrade({ vehicleId, actions, tuning, parts, onPlan 
 					: "Escolha a classe. As peças chegam o mais perto possível do topo dela."}
 			</p>
 			<div className="tuning-tiles" role="group" aria-label="Classe desejada">
-				{reach.map((name) => (
+				{reach.map((name, i) => (
 					<Tile
 						key={name}
 						title={`Classe ${name}`}
 						note={`Até ${PERFORMANCE_CLASSES[names.indexOf(name)].limit}`}
 						pressed={chosen?.name === name && chosen.parts === parts}
-						disabled={searching !== null}
+						busy={searching !== null}
+						autoFocus={i === 0}
 						onClick={() => void choose(name)}
 					/>
 				))}

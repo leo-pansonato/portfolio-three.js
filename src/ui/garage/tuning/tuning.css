@@ -95,6 +95,13 @@
 	justify-content: start;
 }
 
+/* Em telas quase quadradas, a letra tem um tamanho mínimo e os cartões precisam de duas linhas */
+@media (max-aspect-ratio: 3 / 2) {
+	.tuning-tiles {
+		flex-wrap: wrap;
+	}
+}
+
 /* Cartões */
 .tuning-tiles {
 	display: flex;
@@ -136,7 +143,7 @@
 	transform: translateY(1px);
 }
 
-.tuning .tuning-tile:disabled {
+.tuning .tuning-tile[aria-disabled="true"] {
 	opacity: 0.5;
 	cursor: default;
 }
@@ -172,6 +179,7 @@
 }
 
 .tuning-tile small {
+	font-stretch: 100%;
 	font-size: calc(var(--u) * 16);
 	font-weight: 550;
 	font-variant-numeric: tabular-nums;
@@ -186,6 +194,7 @@
 /* Peças da categoria */
 .tuning-parts {
 	display: flex;
+	flex-wrap: wrap;
 	gap: calc(var(--u) * 10);
 	padding-left: calc(var(--u) * 12);
 }
@@ -306,6 +315,7 @@
 /* Ajuste fino */
 .tuning-tabs {
 	display: flex;
+	flex-wrap: wrap;
 	gap: calc(var(--u) * 2);
 	margin-left: calc(var(--u) * -12);
 }
@@ -455,6 +465,8 @@
 
 .tuning-locked span {
 	flex: 1;
+	white-space: normal;
+	text-wrap: balance;
 }
 
 .tuning-locked svg {

@@ -598,7 +598,8 @@ export default class VehiclePhysics {
 		this.previousVelocity.copy(velocity);
 		this.hasPreviousVelocity = true;
 
-		telemetry.steeringAngle = this.wheelSteering(0);
+		// a média das duas: a convergência, oposta em cada uma, não é volante virado
+		telemetry.steeringAngle = 0.5 * (this.wheelSteering(0) + this.wheelSteering(1));
 		for (let i = 0; i < telemetry.wheels.length; i++) {
 			const wheel = telemetry.wheels[i];
 			const suspension = this.suspension.wheels[i];

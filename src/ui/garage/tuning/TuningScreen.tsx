@@ -62,7 +62,12 @@ export default function TuningScreen({ vehicleId, garage, progress: store, actio
 	const changed = !sameParts(parts, current.parts);
 	const tuning = page === "tune";
 	const now = useFigures(actions, { vehicleId, ...current, tuning: tuning ? baseline : current.tuning });
-	const planned = useFigures(actions, { vehicleId, parts, tuning: current.tuning });
+	// no ajuste fino, só as peças que o carro já tem
+	const planned = useFigures(actions, {
+		vehicleId,
+		parts: tuning ? current.parts : parts,
+		tuning: current.tuning,
+	});
 	const comparing = tuning ? !sameTuning(current.tuning, baseline) : changed;
 
 	const open = (next: Page) => {
@@ -91,11 +96,13 @@ export default function TuningScreen({ vehicleId, garage, progress: store, actio
 
 	// uma tela nova começa no escolhido ou no primeiro botão
 	useEffect(() => {
-		const main = rootRef.current!.querySelector(".tuning-main")!;
-		const first =
-			main.querySelector<HTMLElement>('[data-nav][aria-pressed="true"]') ?? main.querySelector("[data-nav]");
-		(first as HTMLElement | null)?.focus();
+		focusStart(rootRef.current!);
 	}, [page, category, section]);
+
+	// o botão em foco pode ter sumido (comprar, desfazer): sem isto, o teclado e o controle recomeçariam do zero
+	useEffect(() => {
+		if (document.activeElement === document.body) focusStart(rootRef.current!);
+	});
 
 	const runCommand = (command: MenuCommand) => {
 		const root = rootRef.current!;
@@ -257,6 +264,13 @@ export default function TuningScreen({ vehicleId, garage, progress: store, actio
 			</footer>
 		</section>
 	);
+}
+
+/** Foco no escolhido ou no primeiro botão da página, sem mexer na rolagem */
+function focusStart(root: HTMLElement): void {
+	const main = root.querySelector(".tuning-main")!;
+	const start = main.querySelector<HTMLElement>('[data-nav][aria-pressed="true"]');
+	(start ?? main.querySelector<HTMLElement>("[data-nav]"))?.focus({ preventScroll: true });
 }
 
 /** Traço em 32 × 32 */

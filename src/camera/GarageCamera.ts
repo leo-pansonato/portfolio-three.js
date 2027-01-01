@@ -12,7 +12,7 @@ const VIEWS = {
 	adjust: { position: [6.1, 1.3, 3.2], look: [0.2, 0.55, 0.5], fov: 46 },
 	front: { position: [4.4, 1.5, 1.9], look: [1.5, 0.35, 0.1], fov: 44 },
 	wheel: { position: [3.3, 0.85, 3.1], look: [1.4, 0.05, 0.7], fov: 42 },
-	side: { position: [0.6, 1.05, 3.3], look: [0, 0.25, 0], fov: 62 },
+	side: { position: [0.95, 1.05, 3.45], look: [0.75, 0.2, 0], fov: 66 },
 	rear: { position: [-4.9, 1.35, 2.5], look: [-1.2, 0.35, 0.1], fov: 44 },
 } as const;
 export type GarageView = keyof typeof VIEWS;

@@ -6,20 +6,23 @@ interface TileProps {
 	/** Traço em 32 × 32 */
 	icon?: string;
 	pressed?: boolean;
-	disabled?: boolean;
+	/** Espera uma conta: não responde, mas continua com o foco */
+	busy?: boolean;
+	autoFocus?: boolean;
 	children?: ReactNode;
 	onClick(): void;
 }
 
 /** Cartão inclinado de uma escolha */
-export default function Tile({ title, note, icon, pressed, disabled, children, onClick }: TileProps) {
+export default function Tile({ title, note, icon, pressed, busy, autoFocus, children, onClick }: TileProps) {
 	return (
 		<button
 			type="button"
 			className="tuning-tile"
 			data-nav
 			aria-pressed={pressed}
-			disabled={disabled}
+			aria-disabled={busy}
+			autoFocus={autoFocus}
 			onClick={onClick}
 		>
 			{icon && (

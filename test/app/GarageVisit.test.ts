@@ -207,13 +207,26 @@ describe("GarageVisit", () => {
 		expect(visit.back()).toBe(false);
 	});
 
+	it("pedida de madrugada, a tunagem abre quando o cenário aparece", () => {
+		const scene = setup();
+		scene.world.night = true;
+		scene.visit.enter();
+		scene.visit.lookAtCar(G63);
+		scene.visit.tune();
+		scene.step();
+		expect(state(scene).phase).toBe("choosing");
+		scene.world.night = false;
+		scene.step();
+		expect(state(scene)).toMatchObject({ phase: "tuning", focus: 1 });
+	});
+
 	it("um carro que ainda não é do jogador não abre a tunagem: leva à compra", () => {
 		const scene = setup();
 		scene.world.borrowed = true;
 		scene.visit.enter();
 		scene.visit.tune();
 		expect(state(scene).phase).toBe("choosing");
-		expect(scene.events.openShop).toHaveBeenCalledOnce();
+		expect(scene.events.openShop).toHaveBeenCalledExactlyOnceWith(M4);
 	});
 
 	it("passar do portão avisa uma vez; voltar a escolher recomeça a visita", () => {

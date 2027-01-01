@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 import { VEHICLE_DEFINITIONS } from "../../data/vehicles";
 import type { MenuCommand } from "../../input/GamepadMenuReader";
@@ -31,12 +31,10 @@ export default function PauseMenu(props: PauseMenuProps) {
 }
 
 function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
-	const { tab, vehicleId, place } = useSyncExternalStore(store.subscribe, store.getState);
+	const { tab, vehicleId, viewedId, place } = useSyncExternalStore(store.subscribe, store.getState);
 	const state = useSyncExternalStore(settings.subscribe, settings.getState);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const vehicle = VEHICLE_DEFINITIONS[vehicleId];
-	/** Carro aberto na garagem; ao abrir o menu, o que está em uso */
-	const [viewedId, setViewedId] = useState(vehicleId);
 
 	useEffect(() => {
 		const root = rootRef.current!;
@@ -72,8 +70,7 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 							progress={progress}
 							actions={actions}
 							onViewCar={(id) => {
-								setViewedId(id);
-								store.set({ tab: "Garagem" });
+								store.set({ tab: "Garagem", viewedId: id });
 								focusPanel(rootRef.current!, '[aria-pressed="true"]');
 							}}
 						/>
@@ -81,8 +78,8 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 					{tab === "Garagem" && (
 						<GarageTab
 							vehicleId={vehicleId}
-							viewedId={viewedId}
-							onView={setViewedId}
+							viewedId={viewedId ?? vehicleId}
+							onView={(id) => store.set({ viewedId: id })}
 							units={state.units}
 							progress={progress}
 							actions={actions}

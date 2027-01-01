@@ -1,4 +1,4 @@
-import { STOCK_TUNING, TUNING_KINDS } from "../../../data/vehicles/tuning";
+import { activeTuning, STOCK_TUNING, Tuning, TUNING_KINDS } from "../../../data/vehicles/tuning";
 import { selectSetup } from "../../../game/economy/workshop";
 import type { CarProgress } from "../../../game/progress/progress";
 import type { MenuActions } from "../../menu/mountMenu";
@@ -19,12 +19,13 @@ export default function SavedSetups({ car, vehicleId, actions }: SavedSetupsProp
 			</p>
 			<div className="tuning-tiles" role="group" aria-label="Ajustes guardados">
 				{car.setups.map((tuning, i) => {
-					const changes = TUNING_KINDS.filter((kind) => tuning[kind] !== STOCK_TUNING[kind]).length;
+					const active = countChanges(activeTuning(tuning, car.installed));
+					const waiting = countChanges(tuning) - active;
 					return (
 						<Tile
 							key={i}
 							title={`Ajuste ${i + 1}`}
-							note={changes === 0 ? "Original" : changes === 1 ? "1 mudança" : `${changes} mudanças`}
+							note={describe(active, waiting)}
 							pressed={i === car.setup}
 							onClick={() => void actions.trade((progress) => selectSetup(progress, vehicleId, i))}
 						/>
@@ -33,4 +34,14 @@ export default function SavedSetups({ car, vehicleId, actions }: SavedSetupsProp
 			</div>
 		</>
 	);
+}
+
+function countChanges(tuning: Tuning): number {
+	return TUNING_KINDS.filter((kind) => tuning[kind] !== STOCK_TUNING[kind]).length;
+}
+
+/** @param waiting mudanças guardadas que só valem quando o carro tiver a peça */
+function describe(active: number, waiting: number): string {
+	const changes = active === 0 ? "Original" : active === 1 ? "1 mudança" : `${active} mudanças`;
+	return waiting === 0 ? changes : `${changes}, ${waiting} sem a peça`;
 }

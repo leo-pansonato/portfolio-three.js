@@ -334,7 +334,8 @@ export default class VehicleView {
 		this.updateScan(deltaTime);
 		if (this.details) this.details.seenFromInside = this.interior;
 		placeTunnelCar(this.renderPosition, this.renderQuaternion, this.definition.physics.size);
-		this.details?.update(this.physics.telemetry, this.wheelPoses[0].steering, deltaTime);
+		const steering = 0.5 * (this.wheelPoses[0].steering + this.wheelPoses[1].steering);
+		this.details?.update(this.physics.telemetry, steering, deltaTime);
 		this.brakes?.update(this.physics.telemetry.wheels, deltaTime);
 		this.updateTireEffects(deltaTime);
 		this.updateBrakeSparks(deltaTime);

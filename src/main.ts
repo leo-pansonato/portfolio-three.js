@@ -605,12 +605,15 @@ class Game {
 				owns: (id) => ownsCar(this.progressStore.getState().progress, id),
 				isNight: () => this.dawn.active,
 				takeCar: (id) => this.useCar(id),
-				onPhaseChange: () => this.showScreen(),
+				onPhaseChange: () => {
+					this.inputManager.awaitRelease();
+					this.showScreen();
+				},
 				onStart: () => this.onDeparture(),
 				onLeave: () => void this.goTo({}),
 				turnDestination: (step) => this.turnDestination(step),
-				openShop: () => {
-					this.menuStore?.set({ tab: "Garagem" });
+				openShop: (viewedId) => {
+					this.menuStore?.set({ tab: "Garagem", viewedId });
 					this.setPaused(true);
 				},
 			},

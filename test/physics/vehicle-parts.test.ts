@@ -42,6 +42,16 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 		return steps * DT;
 	}
 
+	it.each([-5, 5])("com convergência %i, acelera em linha reta e a estabilidade não intervém", async (toe) => {
+		const drift = await measure(withTuning({ frontToe: toe }), (rig) => {
+			const start = rig.snapshot().position.z;
+			Object.assign(rig.input, idleInput(), { throttle: true });
+			rig.steps(15 / DT);
+			return Math.abs(rig.snapshot().position.z - start);
+		});
+		expect(drift).toBeLessThan(0.5); // m
+	});
+
 	/** Metros até quase parar */
 	function brake(rig: VehicleRig): number {
 		Object.assign(rig.input, idleInput(), { brake: true });
