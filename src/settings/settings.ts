@@ -1,5 +1,6 @@
 import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
-import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
+import { DEFAULT_INPUT_BINDINGS, DrivingControl, INPUT_ACTIONS, InputAction, PadControl } from "../input/InputBindings";
+import { isPadLayout, PAD_FAMILIES, PadFamily, PadLayout } from "../input/padLayout";
 import { DEFAULT_STEERING, SteeringSettings } from "../input/steering";
 import { TRAFFIC_LEVEL_IDS, TrafficLevel } from "../data/traffic/trafficCars";
 import { RUN_MODE_IDS, RunMode } from "../game/scoring/rules";
@@ -22,6 +23,7 @@ import { TELEMETRY_PAGES, TelemetryPageId } from "../ui/telemetry/pages";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import { TRANSMISSION_MODES } from "../vehicle/GearSelector";
 import { LANDSCAPE_IDS, LandscapeId } from "../data/biomes/biomes";
+import { isPadButton } from "./padButtons";
 import { METRIC_UNITS, UnitSettings, UNITS } from "./units";
 import { createVehicleSettings, VehicleSettings } from "../vehicle/VehicleSettings";
 
@@ -98,6 +100,16 @@ export interface GameSettings {
 	};
 	/** Teclas trocadas pelo jogador (`KeyboardEvent.key` em minúsculas); o que falta usa o padrão */
 	readonly keys: Readonly<Partial<Record<BoundControl, string>>>;
+	readonly pad: {
+		/** Botões trocados pelo jogador; o que falta usa o padrão, e −1 deixa o comando sem botão */
+		readonly buttons: Readonly<Partial<Record<PadControl, number>>>;
+		/** De que controle são os símbolos na tela */
+		readonly symbols: PadFamily | "auto";
+		/** Força da vibração (0–1) */
+		readonly rumble: number;
+		/** Botões ensinados pelo jogador, pelo nome do controle */
+		readonly layouts: Readonly<Record<string, PadLayout>>;
+	};
 	/** Eletrônica e câmbio de cada carro do catálogo, por id */
 	readonly vehicles: Readonly<Record<string, Readonly<VehicleSettings>>>;
 }
@@ -142,6 +154,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 	},
 	audio: { muted: false, master: 1, engine: 1, surface: 1 },
 	keys: {},
+	pad: { buttons: {}, symbols: "auto", rumble: 0.7, layouts: {} },
 	vehicles: perVehicle(createVehicleSettings),
 };
 
@@ -162,6 +175,7 @@ export function parseSettings(value: unknown): GameSettings {
 	const counterSteer = section(raw.counterSteer);
 	const graphics = section(raw.graphics);
 	const audio = section(raw.audio);
+	const pad = section(raw.pad);
 	const vehicles = section(raw.vehicles);
 	const base = DEFAULT_SETTINGS;
 	return {
@@ -219,6 +233,12 @@ export function parseSettings(value: unknown): GameSettings {
 			surface: ranged(audio.surface, 0, 1, base.audio.surface),
 		},
 		keys: parseKeys(section(raw.keys)),
+		pad: {
+			buttons: parseButtons(section(pad.buttons)),
+			symbols: oneOf(pad.symbols, ["auto", ...PAD_FAMILIES], base.pad.symbols),
+			rumble: ranged(pad.rumble, 0, 1, base.pad.rumble),
+			layouts: Object.fromEntries(Object.entries(section(pad.layouts)).filter(isLayoutEntry)),
+		},
 		vehicles: Object.fromEntries(
 			Object.entries(base.vehicles).map(([id, fallback]) => {
 				const vehicle = section(vehicles[id]);
@@ -284,6 +304,22 @@ function parseKeys(raw: Raw): GameSettings["keys"] {
 		keys[control] = key;
 	}
 	return keys;
+}
+
+function parseButtons(raw: Raw): GameSettings["pad"]["buttons"] {
+	const buttons: Partial<Record<PadControl, number>> = {};
+	const taken = new Set<number>();
+	for (const control of ["throttle", "brake", "handbrake", "boost", ...INPUT_ACTIONS] as const) {
+		const button = raw[control];
+		if (!isPadButton(button) || taken.has(button)) continue;
+		if (button >= 0) taken.add(button);
+		buttons[control] = button;
+	}
+	return buttons;
+}
+
+function isLayoutEntry(entry: [string, unknown]): entry is [string, PadLayout] {
+	return isPadLayout(entry[1]);
 }
 
 function section(value: unknown): Raw {

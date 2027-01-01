@@ -518,18 +518,6 @@
 	color: var(--menu-accent-light);
 }
 
-.tuning kbd {
-	display: inline-block;
-	min-width: calc(var(--u) * 26);
-	margin-right: calc(var(--u) * 5);
-	padding: calc(var(--u) * 2) calc(var(--u) * 7);
-	border: 1px solid rgba(255, 255, 255, 0.4);
-	border-radius: calc(var(--u) * 5);
-	font-size: calc(var(--u) * 15);
-	font-weight: 700;
-	text-align: center;
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.tuning,
 	.tuning-sheet {

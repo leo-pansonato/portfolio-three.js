@@ -15,6 +15,8 @@ import type SettingsStore from "../settings/SettingsStore";
 import type { HudMode } from "../settings/settings";
 import type { UnitSettings } from "../settings/units";
 import { MenuActions, MountedMenu, mountMenu } from "../ui/menu/mountMenu";
+import type { PadInput } from "../input/InputManager";
+import type { PromptSource } from "../ui/prompts/Prompt";
 import type { TelemetryPageId } from "../ui/telemetry/pages";
 import type { GarageControls } from "../ui/garage/GarageScreen";
 import type { PerformanceReading, TelemetrySource } from "../ui/telemetry/TelemetryFeed";
@@ -58,9 +60,9 @@ export default class UIManager extends GameComponent {
 	}
 
 	/** Monta o HUD de corrida (React) no elemento `#hud` */
-	mountRaceHud(container = document.getElementById("hud")): void {
+	mountRaceHud(prompts: PromptSource, container = document.getElementById("hud")): void {
 		if (!container || this.raceHud) return;
-		this.raceHud = mountHud(container);
+		this.raceHud = mountHud(container, prompts);
 	}
 
 	disposeRaceHud(): void {
@@ -116,10 +118,16 @@ export default class UIManager extends GameComponent {
 		actions: MenuActions,
 		garage: GarageControls,
 		vehicleId: string,
+		input: PadInput,
 	): MountedMenu | null {
 		const container = document.getElementById("menu");
-		if (container) this.menu = mountMenu(container, settings, progress, actions, garage, vehicleId);
+		if (container) this.menu = mountMenu(container, settings, progress, actions, garage, vehicleId, input);
 		return this.menu;
+	}
+
+	/** Rola a tela aberta: o analógico direito não depende do foco */
+	scroll(pixels: number): void {
+		if (pixels !== 0) document.querySelector(".menu-panel, .tuning-sheet")?.scrollBy(0, pixels);
 	}
 
 	/** O que ocupa a tela: o menu de pausa, a garagem ou o painel do carro */

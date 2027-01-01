@@ -182,7 +182,7 @@ flowchart LR
 ### [ ] P2-2 — Assistências e sensação de direção
 
 - Assistências opcionais (ABS, TCS, ESC), resposta de volante por velocidade, *force feedback* via Gamepad API se disponível. Depende de P2-1.
-- **Parcial (2026-12-30):** aderência calibrada pelos carros reais e esterço limitado ao pico do pneu. ABS, tração e estabilidade por carro, com luzes no conta-giros, ajuda no volante opcional, contraesterço automático, câmbio semiautomático e escolhas salvas. Falta a vibração do controle ([plano](docs/planos/2026-12-30-assistencias-pausa-e-menus.md)).
+- **Parcial (2026-12-30):** aderência calibrada pelos carros reais e esterço limitado ao pico do pneu. ABS, tração e estabilidade por carro, com luzes no conta-giros, ajuda no volante opcional, contraesterço automático, câmbio semiautomático e escolhas salvas. Vibração do controle pronta (2027-01-01), a sentir num controle real ([plano](docs/planos/2026-12-30-assistencias-pausa-e-menus.md)).
 
 ### [ ] P2-3 — Mundo e superfícies
 

@@ -29,6 +29,8 @@ export interface MenuState {
 export default class MenuStore {
 	/** Tratado por quem está na tela; null com o menu fechado */
 	onCommand: ((command: MenuCommand) => void) | null = null;
+	/** Quem está esperando uma tecla fica com os comandos no lugar da tela */
+	intercept: ((command: MenuCommand) => void) | null = null;
 
 	private state: MenuState;
 	private listeners: (() => void)[] = [];
@@ -46,7 +48,7 @@ export default class MenuStore {
 		};
 	};
 
-	readonly command = (command: MenuCommand): void => this.onCommand?.(command);
+	readonly command = (command: MenuCommand): void => (this.intercept ?? this.onCommand)?.(command);
 
 	set(change: Partial<MenuState>): void {
 		this.state = { ...this.state, ...change };

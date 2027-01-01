@@ -1,11 +1,13 @@
 import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 import { VEHICLE_DEFINITIONS } from "../../data/vehicles";
+import type { PadInput } from "../../input/InputManager";
 import type { MenuCommand } from "../../input/GamepadMenuReader";
 import type ProgressStore from "../../persistence/ProgressStore";
 import type SettingsStore from "../../settings/SettingsStore";
 import { SkewButton } from "./controls";
-import { adjust, moveFocus } from "./focusNavigation";
+import { Hint, Legend, Prompt, usePrompts } from "../prompts/Prompt";
+import { adjust, disarm, focusIndex, moveFocus, pressShortcut } from "./focusNavigation";
 import MenuStore, { MENU_TABS, MenuTab } from "./MenuStore";
 import type { MenuActions } from "./mountMenu";
 import CameraTab from "./tabs/CameraTab";
@@ -23,6 +25,7 @@ interface PauseMenuProps {
 	settings: SettingsStore;
 	progress: ProgressStore;
 	actions: MenuActions;
+	input: PadInput;
 }
 
 export default function PauseMenu(props: PauseMenuProps) {
@@ -30,19 +33,23 @@ export default function PauseMenu(props: PauseMenuProps) {
 	return open ? <OpenMenu {...props} /> : null;
 }
 
-function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
+function OpenMenu({ store, settings, progress, actions, input }: PauseMenuProps) {
 	const { tab, vehicleId, viewedId, place } = useSyncExternalStore(store.subscribe, store.getState);
 	const state = useSyncExternalStore(settings.subscribe, settings.getState);
 	const rootRef = useRef<HTMLDivElement>(null);
+	/** Onde o foco estava em cada aba */
+	const places = useRef(new Map<MenuTab, number>());
+	const { padId } = useSyncExternalStore(input.device.subscribe, input.device.getState);
+	const { device } = usePrompts();
 	const vehicle = VEHICLE_DEFINITIONS[vehicleId];
 
 	useEffect(() => {
 		const root = rootRef.current!;
-		root.querySelector<HTMLElement>(".menu-continue")!.focus();
+		focusPanel(root);
 		store.onCommand = (command) => {
 			// com o mouse, o contorno do foco não aparece; ao navegar, sim
 			root.dataset.input = "keys";
-			runCommand(root, store, actions, command);
+			runCommand(root, store, places.current, actions, command);
 		};
 		return () => {
 			store.onCommand = null;
@@ -90,11 +97,19 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 					{tab === "Interface" && <InterfaceTab {...tabProps} vehicle={vehicle} />}
 					{tab === "Vídeo" && <VideoTab {...tabProps} actions={actions} />}
 					{tab === "Som" && <SoundTab {...tabProps} />}
-					{tab === "Controles" && <ControlsTab {...tabProps} />}
+					{tab === "Controles" && <ControlsTab {...tabProps} store={store} input={input} actions={actions} />}
 					{tab === "Testes" && <TestsTab {...tabProps} progress={progress} actions={actions} />}
 				</section>
 				<footer className="menu-footer">
-					<strong>{vehicle.name}</strong>
+					{device === "pad" && padId === null ? (
+						<p role="status">Controle desconectado. Ligue-o de novo ou use o teclado.</p>
+					) : (
+						<Legend>
+							<Hint of="confirm">Selecionar</Hint>
+							<Hint of="back">Voltar ao jogo</Hint>
+							<Hint of="tabs">Trocar de aba</Hint>
+						</Legend>
+					)}
 					<SkewButton className="menu-continue" onClick={actions.resume}>
 						Continuar
 					</SkewButton>
@@ -104,11 +119,21 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 	);
 }
 
-function runCommand(root: HTMLElement, store: MenuStore, actions: MenuActions, command: MenuCommand): void {
+function runCommand(
+	root: HTMLElement,
+	store: MenuStore,
+	places: Map<MenuTab, number>,
+	actions: MenuActions,
+	command: MenuCommand,
+): void {
 	const focused = document.activeElement;
 	switch (command) {
 		case "back":
-			actions.resume();
+			if (!disarm(focused)) actions.resume();
+			break;
+		case "action":
+		case "extra":
+			pressShortcut(root, command);
 			break;
 		case "confirm":
 			if (focused?.getAttribute("role") === "spinbutton") adjust(focused, 1);
@@ -116,10 +141,12 @@ function runCommand(root: HTMLElement, store: MenuStore, actions: MenuActions, c
 			break;
 		case "previousTab":
 		case "nextTab": {
-			const step = command === "nextTab" ? 1 : -1;
-			const index = MENU_TABS.indexOf(store.getState().tab) + step;
-			store.set({ tab: MENU_TABS[(index + MENU_TABS.length) % MENU_TABS.length] });
-			focusPanel(root);
+			const { tab } = store.getState();
+			const index = MENU_TABS.indexOf(tab) + (command === "nextTab" ? 1 : -1);
+			const next = MENU_TABS[(index + MENU_TABS.length) % MENU_TABS.length];
+			places.set(tab, focusIndex(root.querySelector(".menu-panel")!));
+			store.set({ tab: next });
+			focusPanel(root, "", places.get(next));
 			break;
 		}
 		case "left":
@@ -127,14 +154,22 @@ function runCommand(root: HTMLElement, store: MenuStore, actions: MenuActions, c
 			if (adjust(focused, command === "right" ? 1 : -1)) break;
 			selectIfTab(moveFocus(root, command));
 			break;
-		default:
+		case "up":
+		case "down":
 			moveFocus(root, command);
 	}
 }
 
 /** Leva o foco ao painel recém-aberto, que só entra na tela depois do render */
-function focusPanel(root: HTMLElement, which = ""): void {
-	requestAnimationFrame(() => root.querySelector<HTMLElement>(`.menu-panel [data-nav]${which}`)?.focus());
+function focusPanel(root: HTMLElement, which = "", index = -1): void {
+	requestAnimationFrame(() => {
+		const items = root.querySelectorAll<HTMLElement>(`.menu-panel [data-nav]${which}`);
+		// sem lugar lembrado, a opção em uso do primeiro grupo
+		const chosen = items[0]?.parentElement?.querySelector<HTMLElement>('[data-nav][aria-pressed="true"]');
+		const item = items[index] ?? chosen ?? items[0];
+		item?.focus();
+		item?.scrollIntoView({ block: "nearest" });
+	});
 }
 
 /** Andar pela barra de abas já troca de aba */
@@ -182,8 +217,7 @@ function Tabs({ tab, onSelect }: { tab: MenuTab; onSelect(tab: MenuTab): void })
 				))}
 			</div>
 			<span className="menu-tabs__keys" aria-hidden>
-				<kbd>Q</kbd>
-				<kbd>E</kbd>
+				<Prompt of="tabs" />
 			</span>
 		</nav>
 	);

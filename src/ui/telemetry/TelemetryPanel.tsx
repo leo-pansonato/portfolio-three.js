@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 
 import "./telemetry.css";
 
+import { ControlPrompt } from "../prompts/Prompt";
 import { TELEMETRY_PAGES, TelemetryPageId } from "./pages";
 import PerformancePage from "./PerformancePage";
 import { FeedContext } from "./readouts";
@@ -28,14 +29,11 @@ export default function TelemetryPanel({ feed, page }: { feed: TelemetryFeed; pa
 				<h2 className="tele-title">{TELEMETRY_PAGES.find(({ id }) => id === page)!.title}</h2>
 				{CONTENT[page]}
 				<p className="tele-keys">
-					<span>
-						<kbd>F2</kbd> Fechar
+					<span className="prompt">
+						<ControlPrompt control="toggleTelemetry" /> Fechar
 					</span>
-					<span>
-						<kbd>Page Up</kbd> Anterior
-					</span>
-					<span>
-						<kbd>Page Down</kbd> Próxima
+					<span className="prompt">
+						<ControlPrompt control="nextTelemetryPage" /> Próxima
 					</span>
 				</p>
 			</div>

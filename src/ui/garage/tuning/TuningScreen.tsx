@@ -11,7 +11,8 @@ import type { MenuCommand } from "../../../input/GamepadMenuReader";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import type { UnitSettings } from "../../../settings/units";
 import { SkewButton } from "../../menu/controls";
-import { adjust, moveFocus } from "../../menu/focusNavigation";
+import { Hint, Legend } from "../../prompts/Prompt";
+import { adjust, Direction, moveFocus, pressShortcut } from "../../menu/focusNavigation";
 import { price } from "../../menu/garage/labels";
 import { useFigures } from "../../menu/garage/useFigures";
 import type { MenuActions } from "../../menu/mountMenu";
@@ -104,18 +105,27 @@ export default function TuningScreen({ vehicleId, garage, progress: store, actio
 		if (document.activeElement === document.body) focusStart(rootRef.current!);
 	});
 
+	// escolhida a peça, o passo seguinte é comprar; voltar leva de novo às peças, sem desistir dela
+	useEffect(() => {
+		const root = rootRef.current!;
+		if (plan && root.dataset.input === "keys") root.querySelector<HTMLElement>(".tuning-buy")?.focus();
+	}, [plan]);
+
 	const runCommand = (command: MenuCommand) => {
 		const root = rootRef.current!;
 		root.dataset.input = "keys";
 		const focused = document.activeElement;
-		if (command === "back") back();
+		if (command === "back") {
+			if (focused?.closest(".tuning-offer")) focusStart(root);
+			else back();
+		} else if (command === "action" || command === "extra") pressShortcut(root, command);
 		else if (command === "confirm") (focused as HTMLElement | null)?.click();
 		else if (command === "previousTab" || command === "nextTab") {
 			const step = command === "nextTab" ? 1 : -1;
 			if (tuning) setSection((section + step + TUNE_SECTIONS.length) % TUNE_SECTIONS.length);
 			else if (inCategory) openCategory((category + step + CATEGORIES.length) % CATEGORIES.length);
 		} else if ((command === "left" || command === "right") && adjust(focused, command === "right" ? 1 : -1)) return;
-		else moveFocus(root, command);
+		else moveFocus(root, command as Direction);
 	};
 	const latest = useRef(runCommand);
 	useEffect(() => {
@@ -242,25 +252,27 @@ export default function TuningScreen({ vehicleId, garage, progress: store, actio
 						{cost > progress.credits ? (
 							<p role="status">Faltam {price(cost - progress.credits)} créditos</p>
 						) : (
-							<SkewButton className="tuning-buy" onClick={buy}>
+							<SkewButton className="tuning-buy" shortcut="action" onClick={buy}>
 								{cost === 0 ? "Instalar" : `Comprar por ${price(cost)}`}
 							</SkewButton>
 						)}
-						<SkewButton onClick={() => setPlan(null)}>Desfazer</SkewButton>
+						<SkewButton shortcut="extra" onClick={() => setPlan(null)}>
+							Desfazer
+						</SkewButton>
 					</div>
 				)}
 				{status === "falhou" && <p role="status">Não foi possível salvar. Tente novamente.</p>}
 			</StatsPanel>
 			<footer className="tuning-keys">
 				<button type="button" onClick={back}>
-					<kbd>Esc</kbd> Voltar
+					<Hint of="back">Voltar</Hint>
 				</button>
-				{(tuning || inCategory) && (
-					<span aria-hidden>
-						<kbd>Q</kbd>
-						<kbd>E</kbd> {tuning ? "Trocar de área" : "Trocar de categoria"}
-					</span>
-				)}
+				<Legend>
+					<Hint of="confirm">Selecionar</Hint>
+					{(tuning || inCategory) && (
+						<Hint of="tabs">{tuning ? "Trocar de área" : "Trocar de categoria"}</Hint>
+					)}
+				</Legend>
 			</footer>
 		</section>
 	);
