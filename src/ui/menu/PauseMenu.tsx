@@ -14,8 +14,9 @@ import DrivingTab from "./tabs/DrivingTab";
 import GameTab from "./tabs/GameTab";
 import GarageTab from "./tabs/GarageTab";
 import InterfaceTab from "./tabs/InterfaceTab";
+import SoundTab from "./tabs/SoundTab";
 import TestsTab from "./tabs/TestsTab";
-import VideoSoundTab from "./tabs/VideoSoundTab";
+import VideoTab from "./tabs/VideoTab";
 
 interface PauseMenuProps {
 	store: MenuStore;
@@ -89,7 +90,8 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 					{tab === "Direção" && <DrivingTab {...tabProps} vehicleId={vehicleId} vehicle={vehicle} />}
 					{tab === "Câmera" && <CameraTab {...tabProps} />}
 					{tab === "Interface" && <InterfaceTab {...tabProps} vehicle={vehicle} />}
-					{tab === "Vídeo e som" && <VideoSoundTab {...tabProps} />}
+					{tab === "Vídeo" && <VideoTab {...tabProps} actions={actions} />}
+					{tab === "Som" && <SoundTab {...tabProps} />}
 					{tab === "Controles" && <ControlsTab {...tabProps} />}
 					{tab === "Testes" && <TestsTab {...tabProps} progress={progress} actions={actions} />}
 				</section>

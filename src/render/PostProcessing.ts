@@ -7,52 +7,39 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { compileMaterials, Priority } from "./gpuWarmup";
+import { ANTIALIASING, GRAPHICS_PRESETS, GraphicsDetail, GraphicsPreset } from "./graphicsOptions";
 import { acceptLightHalos } from "./lightHalo";
-
-export type PostQuality = "baixa" | "media" | "alta";
 
 /** Pós-processamento ligado/desligado e qualidade, lidos da URL */
 export interface PostSettings {
 	enabled: boolean;
 	/** null = sem escolha na URL */
-	quality: PostQuality | null;
+	quality: GraphicsPreset | null;
 }
 
-interface QualityPreset {
-	/** Amostras de MSAA no alvo HDR da cena (0 = sem MSAA) */
-	msaaSamples: number;
-	bloom: boolean;
-	/** AA de tela depois do tone mapping; com MSAA não é necessário */
-	antialias: "fxaa" | "smaa" | null;
-}
-
-const PRESETS: Record<PostQuality, QualityPreset> = {
-	baixa: { msaaSamples: 0, bloom: false, antialias: "fxaa" },
-	media: { msaaSamples: 4, bloom: true, antialias: null },
-	alta: { msaaSamples: 4, bloom: true, antialias: "smaa" },
-};
+/** O que muda a cadeia de passes */
+export type PostOptions = Pick<GraphicsDetail, "antialiasing" | "bloom">;
 
 /** Bloom sobre a radiância linear antes do tone mapping (mesma escala da cena, sem exposição) */
 const BLOOM = { strength: 0.08, radius: 0.3, threshold: 10 };
 
-/** `?post=0` desliga; `?quality=baixa|media|alta` escolhe o preset */
+/** `?post=0` desliga; `?quality=baixa|media|alta|ultra` escolhe o preset */
 export function readPostSettings(search: string): PostSettings {
 	const params = new URLSearchParams(search);
 	const quality = params.get("quality");
 	return {
 		enabled: params.get("post") !== "0",
-		quality: quality === "baixa" || quality === "media" || quality === "alta" ? quality : null,
+		quality: quality && Object.hasOwn(GRAPHICS_PRESETS, quality) ? (quality as GraphicsPreset) : null,
 	};
 }
 
 /**
  * Cadeia de pós-processamento WebGL2: cena em alvo HDR linear → bloom (brilho alto e luzes de `lightHalo`) → OutputPass
- * (tone mapping e espaço de cor do renderer, aplicados só aqui), com MSAA 4× no alvo da cena
- * (como o canvas antes do pós) e SMAA/FXAA opcionais.
+ * (tone mapping e espaço de cor do renderer, aplicados só aqui), com MSAA no alvo da cena
+ * e SMAA/FXAA opcionais.
  * Acompanha o tamanho do renderer a cada quadro; dono dos alvos e materiais dos passes.
  */
 export default class PostProcessing {
-	readonly quality: PostQuality;
 	private readonly composer: EffectComposer;
 	private readonly passes: Pass[] = [];
 	private readonly size = new THREE.Vector2();
@@ -62,28 +49,27 @@ export default class PostProcessing {
 		private readonly renderer: THREE.WebGLRenderer,
 		scene: THREE.Scene,
 		camera: THREE.Camera,
-		quality: PostQuality = "media",
+		readonly options: PostOptions,
 	) {
-		this.quality = quality;
-		const preset = PRESETS[quality];
+		const { samples, screen } = ANTIALIASING[options.antialiasing];
 		renderer.getDrawingBufferSize(this.size);
 
 		const target = new THREE.WebGLRenderTarget(this.size.x, this.size.y, {
 			type: THREE.HalfFloatType,
-			samples: preset.msaaSamples,
+			samples,
 		});
 		target.texture.name = "PostProcessing.cena";
 		this.composer = new EffectComposer(renderer, target);
 
 		this.addPass(new RenderPass(scene, camera));
-		if (preset.bloom) {
+		if (options.bloom) {
 			const bloom = new UnrealBloomPass(this.size, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
 			acceptLightHalos(bloom);
 			this.addPass(bloom);
 		}
 		this.addPass(new OutputPass());
-		if (preset.antialias === "smaa") this.addPass(new SMAAPass());
-		else if (preset.antialias === "fxaa") this.addPass(new FXAAPass());
+		if (screen === "smaa") this.addPass(new SMAAPass());
+		else if (screen === "fxaa") this.addPass(new FXAAPass());
 
 		this.syncSize();
 	}

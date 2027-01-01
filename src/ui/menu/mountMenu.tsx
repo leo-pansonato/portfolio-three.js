@@ -7,6 +7,7 @@ import type { TrackId } from "../../data/world/tracks";
 import type { VehicleFigures } from "../../game/garage/figures";
 import type { Progress } from "../../game/progress/progress";
 import type ProgressStore from "../../persistence/ProgressStore";
+import type { ImageCost } from "../../managers/PerformanceManager";
 import type SettingsStore from "../../settings/SettingsStore";
 import MenuStore from "./MenuStore";
 import PauseMenu from "./PauseMenu";
@@ -27,6 +28,8 @@ export interface MenuActions {
 	heatBrakes(): void;
 	/** Põe um muro ao lado do carro e volta ao jogo */
 	placeBarrier(): void;
+	/** Mede o que a imagem atual custa à placa de vídeo */
+	measureImage(): Promise<ImageCost>;
 	/** Mostra as ferramentas de desenvolvimento (endereço com `?dev`) */
 	readonly developer: boolean;
 	/** Baixa a última medição da página Desempenho */

@@ -4,7 +4,7 @@ import { TrackId } from "../data/world/tracks";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
 import Ground from "../render/Ground";
-import GroundTextures from "../render/GroundTextures";
+import GroundTextures, { TextureDetail } from "../render/GroundTextures";
 import EnvironmentFilter from "../render/EnvironmentFilter";
 import NightStage from "../render/NightStage";
 import Sky, { ENVIRONMENT_WIDTH } from "../render/Sky";
@@ -62,6 +62,7 @@ export default class Environment extends GameComponent {
 		private readonly renderer: THREE.WebGLRenderer | null = null,
 		private readonly night: NightStage | null = null,
 		private place: Place = { trackId: "patio", roadSeed: 1 },
+		private textureDetail: TextureDetail = { maxSize: Infinity, anisotropy: 8 },
 	) {
 		super();
 		this.scene = scene;
@@ -138,7 +139,11 @@ export default class Environment extends GameComponent {
 		const sky = this.sky!;
 		const [skyLoaded, textures] = await Promise.all([
 			this.tryLoad("o céu HDR", this.loadSky(sky)),
-			renderer && this.tryLoad("as texturas do piso", GroundTextures.load("textures/ground", renderer)),
+			renderer &&
+				this.tryLoad(
+					"as texturas do piso",
+					GroundTextures.load("textures/ground", renderer, this.textureDetail),
+				),
 		]);
 		if (this.disposed) {
 			textures?.dispose();
@@ -154,6 +159,19 @@ export default class Environment extends GameComponent {
 		this.ground.setHorizon(sky.createHorizon(renderer));
 		await sky.lightEnvironment(renderer, filter);
 		return textures !== null;
+	}
+
+	/** Troca as texturas do piso pelas de outra nitidez; as antigas ficam até as novas chegarem */
+	async setTextureDetail(detail: TextureDetail): Promise<void> {
+		const { maxSize, anisotropy } = this.textureDetail;
+		if (!this.renderer || (detail.maxSize === maxSize && detail.anisotropy === anisotropy)) return;
+		this.textureDetail = detail;
+		await this.ready;
+		const loading = GroundTextures.load("textures/ground", this.renderer, detail);
+		const textures = await this.tryLoad("as texturas do piso", loading);
+		if (!textures) return;
+		if (this.disposed || detail !== this.textureDetail) textures.dispose();
+		else this.ground.setTextures(textures);
 	}
 
 	/** Baixa o céu e o deixa pronto para iluminar a cena */

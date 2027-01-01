@@ -318,6 +318,7 @@ export default class Ground {
 
 	/** Passa a usar estas texturas; o piso vira dono delas */
 	setTextures(textures: GroundTextures): void {
+		this.textures?.dispose();
 		this.textures = textures;
 		this.uniforms.roadColor.value = textures.road.color;
 		this.uniforms.roadSurface.value = textures.road.surface;

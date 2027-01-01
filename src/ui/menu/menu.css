@@ -345,6 +345,7 @@
 }
 
 .menu-choice__value {
+	white-space: nowrap;
 	padding-bottom: calc(var(--u) * 4);
 	font-weight: 700;
 	text-align: center;

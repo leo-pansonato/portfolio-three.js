@@ -12,7 +12,7 @@ interface CSMConfig extends CSMParameters {
 	/** Deslocamento ao longo da normal, em texels da cascata (cresce com a largura de cada uma). */
 	shadowNormalBiasTexels: number;
 	/** Fim de cada cascata em metros a partir da câmera; o último valor é o `maxFar`. */
-	cascadeSplits: number[];
+	cascadeSplits: readonly number[];
 }
 /**
  * Gerenciador de iluminação com CSM
@@ -77,7 +77,6 @@ export default class LightingManager extends GameComponent {
 			lightNear,
 			lightFar,
 			lightMargin,
-			cascadeSplits,
 		} = this.config;
 
 		this.csm = new CSM({
@@ -85,7 +84,7 @@ export default class LightingManager extends GameComponent {
 			cascades: cascades,
 			mode,
 			customSplitsCallback: (_cascades, _near, far, breaks) => {
-				for (const split of cascadeSplits) breaks.push(Math.min(split / far, 1));
+				for (const split of this.config.cascadeSplits) breaks.push(Math.min(split / far, 1));
 			},
 			parent: this.scene,
 			shadowMapSize,
@@ -216,6 +215,17 @@ export default class LightingManager extends GameComponent {
 			shadow.dispose();
 			shadow.map = null;
 		}
+		this.updateFrustums();
+	}
+
+	/** Até onde há sombra (m); as duas cascatas de perto não mudam */
+	setShadowDistance(distance: number): void {
+		const { config, csm } = this;
+		if (distance === config.maxFar || !csm) return;
+		const [near, middle] = config.cascadeSplits;
+		config.cascadeSplits = [near, middle, Math.round(4.525 * Math.sqrt(distance)), distance];
+		config.maxFar = csm.maxFar = distance;
+		for (const light of csm.lights) light.shadow.camera.far = Math.max(600, 3 * distance);
 		this.updateFrustums();
 	}
 
