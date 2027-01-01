@@ -11,6 +11,10 @@ import { TRANSMISSION_MODES } from "../vehicle/GearSelector";
 import { METRIC_UNITS, UnitSettings, UNITS } from "./units";
 import { createVehicleSettings, VehicleSettings } from "../vehicle/VehicleSettings";
 
+/** Automático: no passeio fica só a velocidade */
+export const HUD_MODES = ["auto", "full", "off"] as const;
+export type HudMode = (typeof HUD_MODES)[number];
+
 export type BoundControl = DrivingControl | InputAction;
 
 /** Escolhas do jogador, guardadas entre as visitas. Cada mudança gera um objeto novo; não altere no lugar. */
@@ -27,6 +31,10 @@ export interface GameSettings {
 	};
 	/** Unidades de medida na tela */
 	readonly units: UnitSettings;
+	/** Quanto do painel aparece ao dirigir */
+	readonly hud: {
+		readonly mode: HudMode;
+	};
 	/** Páginas de telemetria sobre a pista */
 	readonly telemetry: {
 		readonly open: boolean;
@@ -77,6 +85,7 @@ export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], autho
 export const DEFAULT_SETTINGS: GameSettings = {
 	game: { vehicleId: "bmw_f82", trackId: "patio", roadSeed: 1, traffic: "normal", scoring: "livre" },
 	units: METRIC_UNITS,
+	hud: { mode: "auto" },
 	telemetry: { open: false, page: "geral" },
 	tests: { debugLines: false },
 	camera: {
@@ -124,6 +133,7 @@ export function parseSettings(value: unknown): GameSettings {
 		},
 		// a de velocidade já esteve em `game`
 		units: parseUnits({ speed: game.speedUnit, ...section(raw.units) }),
+		hud: { mode: oneOf(section(raw.hud).mode, HUD_MODES, base.hud.mode) },
 		telemetry: {
 			open: flag(telemetry.open, base.telemetry.open),
 			page: oneOf(

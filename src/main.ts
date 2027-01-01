@@ -21,7 +21,7 @@ import { PhysicsWorld } from "./physics/PhysicsWorld";
 import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
 import type MenuStore from "./ui/menu/MenuStore";
-import { TRANSMISSION_NAMES } from "./ui/format";
+import { HUD_MODE_NAMES, TRANSMISSION_NAMES } from "./ui/format";
 import { turnPage } from "./ui/telemetry/pages";
 import { describeAssists } from "./ui/telltales";
 import { TRANSMISSION_MODES } from "./vehicle/GearSelector";
@@ -51,7 +51,7 @@ import IndexedDbStorage from "./persistence/IndexedDbStorage";
 import ProgressStore from "./persistence/ProgressStore";
 import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
-import { GameSettings } from "./settings/settings";
+import { GameSettings, HUD_MODES } from "./settings/settings";
 import { createSurfaceSample } from "./world/SurfaceProbe";
 
 /** Configuração do pipeline de cor. A exposição pode ser sobrescrita com `?exposure=<n>` na URL. */
@@ -365,6 +365,7 @@ class Game {
 	/** Leva aos sistemas o que mudou nas escolhas do jogador; sem `before`, leva tudo */
 	private applySettings(now: GameSettings, before?: GameSettings): void {
 		if (now.units !== before?.units) this.ui.setUnits(now.units);
+		this.ui.hudMode = now.hud.mode;
 		if (now.telemetry !== before?.telemetry) {
 			const page = now.telemetry.open ? now.telemetry.page : null;
 			this.ui.setTelemetryPage(page);
@@ -645,6 +646,12 @@ class Game {
 		this.ui.notify(`Câmbio ${TRANSMISSION_NAMES[transmission].toLowerCase()}`);
 	}
 
+	private cycleHud(): void {
+		const mode = HUD_MODES[(HUD_MODES.indexOf(this.settings.getState().hud.mode) + 1) % HUD_MODES.length];
+		this.settings.set("hud", { mode });
+		this.ui.notify(`Painel ${HUD_MODE_NAMES[mode].toLowerCase()}`);
+	}
+
 	private turnTelemetryPage(step: number): void {
 		const { open, page } = this.settings.getState().telemetry;
 		if (open) this.settings.set("telemetry", { page: turnPage(page, step) });
@@ -657,6 +664,7 @@ class Game {
 		input.on("togglePause", () => this.setPaused(!this.paused));
 		input.onPointerLost = () => this.setPaused(true);
 		input.on("toggleTelemetry", () => settings.set("telemetry", { open: !settings.getState().telemetry.open }));
+		input.on("cycleHud", () => this.cycleHud());
 		input.on("previousTelemetryPage", () => this.turnTelemetryPage(-1));
 		input.on("nextTelemetryPage", () => this.turnTelemetryPage(1));
 		input.on("cycleCamera", () => {

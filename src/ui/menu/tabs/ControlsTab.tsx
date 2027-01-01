@@ -23,6 +23,7 @@ const CONTROLS: readonly { control: BoundControl; label: string; pad?: string }[
 	{ control: "toggleAbs", label: "Freios ABS" },
 	{ control: "selectVehicle1", label: "BMW M4", pad: "Direcional ←" },
 	{ control: "selectVehicle2", label: "Mercedes G63", pad: "Direcional →" },
+	{ control: "cycleHud", label: "Painel automático, completo ou oculto" },
 	{ control: "toggleAudio", label: "Ligar ou desligar o som" },
 ];
 

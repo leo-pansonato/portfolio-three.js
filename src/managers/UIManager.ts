@@ -6,11 +6,13 @@ import type { RunSummary } from "../ui/score/scoreView";
 import { VehicleDefinition } from "../data/vehicles";
 import { metersPerSecondToKmh } from "../ui/format";
 import { createHudVehicleSpec } from "../ui/gauge";
+import HudPresence from "../ui/HudPresence";
 import Telltales, { TelltaleInput } from "../ui/telltales";
 import { createAssistSettings } from "../vehicle/assists/DriverAssists";
 import { MountedHud, mountHud } from "../ui/mountHud";
 import type ProgressStore from "../persistence/ProgressStore";
 import type SettingsStore from "../settings/SettingsStore";
+import type { HudMode } from "../settings/settings";
 import type { UnitSettings } from "../settings/units";
 import { MenuActions, MountedMenu, mountMenu } from "../ui/menu/mountMenu";
 import type { TelemetryPageId } from "../ui/telemetry/pages";
@@ -40,6 +42,9 @@ export default class UIManager extends GameComponent {
 		tractionActing: false,
 		absActing: false,
 	};
+	/** Quanto do painel o jogador quer ver */
+	hudMode: HudMode = "auto";
+	private readonly presence = new HudPresence();
 	/** Dica fixa e tempo restante do aviso que a cobre (s) */
 	private hint: string | null = null;
 	private noticeTime = 0;
@@ -134,6 +139,7 @@ export default class UIManager extends GameComponent {
 
 	/** Partida: o ponteiro do conta-giros vai ao fim da escala e volta, com o autoteste das luzes */
 	sweepGauges(): void {
+		this.presence.wake();
 		this.gaugeSweep = 0;
 		this.telltales.startBulbCheck();
 	}
@@ -164,6 +170,20 @@ export default class UIManager extends GameComponent {
 		input.stabilityActing = assists.stabilityActive;
 		input.tractionActing = assists.tractionActive;
 		input.absActing = assists.absActive;
+		const calm = this.presence.update(
+			{
+				longitudinalG: telemetry.longitudinalAccelerationG,
+				lateralG: telemetry.lateralAccelerationG,
+				revs: telemetry.engineRpm / definition.powertrain.revLimitRpm,
+				manual: player.settings.transmission === "manual",
+				gear: telemetry.gear,
+				assisting: input.absActing || input.tractionActing || input.stabilityActing,
+			},
+			deltaTime,
+		);
+		const racing = hud.store.getState().score !== null;
+		if (this.hudMode !== "auto") hud.store.setDisplay(this.hudMode);
+		else hud.store.setDisplay(calm && !racing ? "calm" : "full");
 		hud.store.setLamps(this.telltales.update(input, deltaTime));
 		if (this.noticeTime > 0) {
 			this.noticeTime -= deltaTime;

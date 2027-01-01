@@ -14,7 +14,12 @@ export default function Hud({ store }: { store: HudStore }) {
 	if (!state.spec) return null;
 
 	return (
-		<div className="hud" data-visible={state.visible} data-reduced-motion={state.reducedMotion}>
+		<div
+			className="hud"
+			data-visible={state.visible}
+			data-display={state.display}
+			data-reduced-motion={state.reducedMotion}
+		>
 			{state.hint && <p className="hud-hint">{state.hint}</p>}
 			{state.score && <ScorePanel store={store} score={state.score} />}
 			{state.summary && <RunCard summary={state.summary} />}
