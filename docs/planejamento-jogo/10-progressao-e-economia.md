@@ -23,13 +23,14 @@ Um único dinheiro: **créditos (cr)**. Ganha-se dirigindo, de qualquer jeito.
 
 | Fonte | Valor | Regra |
 | --- | --- | --- |
-| Conduzir | 70 cr/min | Acima de 30 km/h e com pelo menos 250 m inéditos no último minuto |
+| Conduzir | 300 cr/min (implementado) | Nas estradas sem fim, acima de 30 km/h e em trecho inédito |
 | Descobrir | 100 a 1.500 cr | Uma vez por mirante, ponto de interesse, bioma ou destino |
 | Chegar dirigindo a um destino | 500 cr | Uma vez a cada viagem, com a rota percorrida |
 | Pontos de corrida | 1 cr por 1.000 pontos (implementado) | Ao encerrar a corrida |
 | Medalha de percurso | 500, 1.000 e 2.000 cr | Uma vez cada; bronze, prata e ouro |
 | Boas-vindas | 1.500 cr | Uma vez |
 
+- **Por que 300 (2027-01-01, `src/game/economy/CruisePay.ts`):** o valor planejado era 70, somado a descobertas, chegadas e boas-vindas, que ainda não existem. Sozinho, ele levaria quase 6 h até o segundo carro; com 300, são 80 min, dentro do [aceite](#aceite). **Baixar quando as outras fontes entrarem.** O passeio rende também durante a corrida de pontos.
 - **Parado ou em círculos não rende,** porque todos os ganhos contínuos exigem avanço inédito, definido em [08](08-direcao-adaptativa-e-pontuacao.md#avanço-inédito).
 - **Sem punição de dinheiro.** Bater ou sair da pista não custa créditos.
 - Prêmios que só existem online ficam em [12](12-bairros-persistentes-e-disputas-online.md#recompensas) e [13](13-multiplayer-em-tempo-real.md#comboio).
@@ -132,6 +133,7 @@ Dez minutos de corrida simulada pagam de 1.200 a 6.700 créditos. *Hipótese*, a
 
 Calculada para este plano com as regras acima, comprando na ordem da tabela. Premissas por minuto de jogo ativo:
 
+- **Estas contas usam os 70 cr/min planejados**, com as fontes que ainda não existem; refazer em T10.6.
 - **Passeio:** 70 de condução, 25 de chegadas e descobertas que caem de 60 para 35, 15 e 8 conforme as horas passam.
 - **Competitivo:** 70 de condução, 20 de chegadas, 60% das descobertas, pontos de 24 (primeiros 20 min) e depois 51, e medalhas de 30, 12 e 5.
 
@@ -189,7 +191,7 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 | T10.1 | **Concluída.** Montagem: base + peças = definição nova, com validação | — | M | `src/data/vehicles/`, `src/game/garage/` |
 | T10.2 | **Concluída.** Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
 | T10.3 | **Concluída.** Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
-| T10.4 | **Em parte:** pontos de corrida, compra de peças, compra e venda de carros. Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
+| T10.4 | **Em parte:** passeio, pontos de corrida, compra de peças, compra e venda de carros. Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
 | T10.5 | **Em parte:** oficina e compra de carros no menu. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
 | T10.6 | Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
 | T10.7 | Primeiro carro novo completo, o popular: licença, modelo, som e calibração | T01.3, T10.2 | G | `assets-src/`, `src/data/vehicles/` |

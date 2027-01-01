@@ -172,6 +172,19 @@ describe("ProgressStore", () => {
 		});
 	});
 
+	it("o passeio soma ao saldo e, se a gravação falhar, entra na próxima sem contar duas vezes", async () => {
+		const disk = new MemoryStorage(createRecord(RICH));
+		const store = await open(disk);
+		expect(await store.earnDriving(200)).toBe(700);
+		vi.spyOn(disk, "write").mockRejectedValueOnce(new Error("cheio"));
+		expect(await store.earnDriving(200)).toBe(900);
+		expect(store.getState().status).toBe("falhou");
+		expect((await open(disk)).getState().progress.credits).toBe(700);
+		store.save();
+		await store.settled();
+		expect((await open(disk)).getState().progress.credits).toBe(900);
+	});
+
 	it("com outra aba gravando, não grava; quando ela fecha, relê e assume", async () => {
 		const disk = new MemoryStorage(createRecord(EMPTY_PROGRESS));
 		let grant = () => {};

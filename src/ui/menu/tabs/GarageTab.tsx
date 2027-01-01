@@ -2,6 +2,7 @@ import { ReactNode, useState, useSyncExternalStore } from "react";
 
 import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
 import { sameParts, VehicleParts } from "../../../data/vehicles/parts";
+import { CRUISE_PAY } from "../../../game/economy/CruisePay";
 import { buyCar, carCost, ownsCar, resaleOf, sellCar } from "../../../game/economy/dealership";
 import { buildCar, costOf } from "../../../game/economy/workshop";
 import { carOf, Progress } from "../../../game/progress/progress";
@@ -161,7 +162,8 @@ function Purchase({ cost, credits, free, onBuy }: PurchaseProps) {
 	if (cost > credits) {
 		return (
 			<p role="status">
-				Faltam {price(cost - credits)} créditos. Cada 1.000 pontos nas corridas valem 1 crédito.
+				Faltam {price(cost - credits)} créditos. Dirigir nas estradas rende
+				{` ${CRUISE_PAY}`} por minuto; corridas de pontos pagam mais.
 			</p>
 		);
 	}

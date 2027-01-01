@@ -267,6 +267,7 @@ class Game {
 		);
 		this.scoreKeeper = new ScoreKeeper(this.physicsManager, this.player, this.trafficLayer);
 		this.scoreKeeper.onEnd = (result) => this.onRunEnd(result);
+		this.scoreKeeper.onCruisePay = (credits) => void this.onCruisePay(credits);
 		this.cameraController = new CameraController(
 			this.camera,
 			this.player,
@@ -563,6 +564,11 @@ class Game {
 		const run = { points: result.points, vehicleId: this.player.vehicleId };
 		this.ui.showSummary(summary);
 		void this.progressStore.commit(`corrida:${Date.now()}`, (progress) => finishRun(progress, result.mode, run));
+	}
+
+	private async onCruisePay(credits: number): Promise<void> {
+		const balance = await this.progressStore.earnDriving(credits);
+		this.ui.notify(`+${credits} créditos pelo passeio · ${balance.toLocaleString("pt-BR")} no total`);
 	}
 
 	private rebuildTraffic(): void {
