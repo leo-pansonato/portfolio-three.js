@@ -44,6 +44,12 @@ const MACRO_SHADER = /* glsl */ `
 	}
 `;
 
+/** Nitidez das texturas: lado máximo (px) e amostras do filtro anisotrópico */
+export interface TextureDetail {
+	readonly maxSize: number;
+	readonly anisotropy: number;
+}
+
 /** Cor e superfície (normal rg, rugosidade b) de um asfalto fotografado */
 export interface AsphaltSet {
 	color: THREE.Texture;
@@ -61,9 +67,10 @@ export default class GroundTextures {
 		readonly macro: THREE.WebGLRenderTarget,
 	) {}
 
-	static async load(path: string, renderer: THREE.WebGLRenderer): Promise<GroundTextures> {
-		const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-		const options = { mipmaps: true, wrapT: THREE.RepeatWrapping, anisotropy };
+	static async load(path: string, renderer: THREE.WebGLRenderer, detail: TextureDetail): Promise<GroundTextures> {
+		const anisotropy = Math.min(detail.anisotropy, renderer.capabilities.getMaxAnisotropy());
+		const { maxSize } = detail;
+		const options = { mipmaps: true, wrapT: THREE.RepeatWrapping, anisotropy, maxSize };
 		const loadSet = async (name: string): Promise<AsphaltSet> => {
 			const [color, surface] = await Promise.all([
 				loadImageTexture(`${path}/${name}_color.webp`, { ...options, srgb: true }),

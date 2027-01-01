@@ -7,13 +7,28 @@ export interface ImageTextureOptions {
 	mipmaps?: boolean;
 	wrapT?: THREE.Wrapping;
 	anisotropy?: number;
+	/** Lado máximo (px): uma imagem maior é reduzida ao decodificar */
+	maxSize?: number;
 }
 
 /** Baixa uma imagem decodificada fora da thread principal; repete na horizontal. Liberar com `disposeImageTexture`. */
 export async function loadImageTexture(url: string, options: ImageTextureOptions = {}): Promise<THREE.Texture> {
 	const loader = new THREE.ImageBitmapLoader();
 	loader.setOptions({ imageOrientation: "flipY", colorSpaceConversion: "none", premultiplyAlpha: "none" });
-	const texture = new THREE.Texture(await loader.loadAsync(url));
+	let image = await loader.loadAsync(url);
+	const shrink = (options.maxSize ?? Infinity) / Math.max(image.width, image.height);
+	if (shrink < 1) {
+		const full = image;
+		image = await createImageBitmap(full, {
+			resizeWidth: Math.round(full.width * shrink),
+			resizeHeight: Math.round(full.height * shrink),
+			resizeQuality: "high",
+			colorSpaceConversion: "none",
+			premultiplyAlpha: "none",
+		});
+		full.close();
+	}
+	const texture = new THREE.Texture(image);
 	texture.flipY = false;
 	texture.wrapS = THREE.RepeatWrapping;
 	texture.wrapT = options.wrapT ?? THREE.ClampToEdgeWrapping;

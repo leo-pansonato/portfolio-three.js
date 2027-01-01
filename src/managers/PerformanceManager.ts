@@ -15,6 +15,20 @@ const ROWS = [
 	...SECTIONS.map((name) => [name, `· ${name}`] as const),
 ] as const;
 
+/**
+ * Quadros desenhados para medir uma imagem, e quantas vezes cada um: com pouco trabalho a placa reduz o ritmo, e uma imagem
+ * leve pareceria mais cara que uma pesada. Só a segunda metade conta
+ */
+const IMAGE_FRAMES = 40;
+const IMAGE_REPEATS = 3;
+
+/** Custo da imagem parada */
+export interface ImageCost {
+	/** Tempo da placa de vídeo por quadro (ms); null se o navegador não o informa */
+	readonly gpu: number | null;
+	readonly resolution: readonly [width: number, height: number];
+}
+
 /** Quadros que o painel resume */
 const PANEL_FRAMES = 300;
 
@@ -75,6 +89,33 @@ export default class PerformanceManager {
 		this.gpuTimer.poll(this.addGpu);
 		this.drawCalls = this.renderer.info.render.calls;
 		this.triangles = this.renderer.info.render.triangles;
+	}
+
+	/** Desenha a mesma imagem por alguns quadros e mede a placa de vídeo */
+	async measureImage(draw: () => void): Promise<ImageCost> {
+		const times: number[] = [];
+		const collect = (time: number) => times.push(time);
+		const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+		if (this.gpuTimer.available) {
+			for (let i = 0; i < IMAGE_FRAMES; i++) {
+				await frame();
+				this.gpuTimer.begin();
+				draw();
+				this.gpuTimer.end();
+				for (let extra = 1; extra < IMAGE_REPEATS; extra++) draw();
+				this.gpuTimer.poll(collect);
+			}
+			for (let i = 0; i < 4; i++) {
+				await frame();
+				this.gpuTimer.poll(collect);
+			}
+		}
+		const settled = times.slice(times.length >> 1);
+		const { width, height } = this.renderer.domElement;
+		return {
+			gpu: settled.length > 0 ? summarize(Float32Array.from(settled)).median : null,
+			resolution: [width, height],
+		};
 	}
 
 	/** Últimos segundos resumidos, para a página da telemetria */

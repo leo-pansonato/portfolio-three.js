@@ -38,7 +38,15 @@ import { vehicleOcclusion } from "./render/vertexOcclusion";
 import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
-import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProcessing";
+import PostProcessing, { readPostSettings } from "./render/PostProcessing";
+import {
+	GRAPHICS_PRESETS,
+	GraphicsDetail,
+	SHADOW_DISTANCES,
+	SHADOW_LEVELS,
+	TEXTURE_FILTERS,
+	TEXTURE_LEVELS,
+} from "./render/graphicsOptions";
 import { canDrive, drivableCar } from "./game/economy/dealership";
 import FiguresCache from "./game/garage/FiguresCache";
 import { classOf, performanceIndex } from "./game/garage/performance";
@@ -65,12 +73,14 @@ const RENDER_CONFIG = {
 /** Tempo só em linhas de luz, na troca de carro ou de pista (ms) */
 const NIGHT_TIME = 700;
 
-/** O que cada qualidade muda além dos passes de imagem: resolução máxima e lado dos mapas de sombra (px) */
-const QUALITY: Record<PostQuality, { pixelRatio: number; shadowMapSize: number }> = {
-	baixa: { pixelRatio: 1, shadowMapSize: 1024 },
-	media: { pixelRatio: 2, shadowMapSize: 2048 },
-	alta: { pixelRatio: 2, shadowMapSize: 2048 },
-};
+/** Pixels desenhados por ponto da tela, no máximo */
+const MAX_PIXEL_RATIO = 2;
+/** Folga do limite de quadros (ms): os quadros do navegador não chegam em intervalos exatos */
+const FRAME_LIMIT_SLACK = 2;
+
+function textureDetail({ textures, filter }: GraphicsDetail) {
+	return { maxSize: TEXTURE_LEVELS[textures].size, anisotropy: TEXTURE_FILTERS[filter].samples };
+}
 
 /** O carro espera o progresso salvo no máximo isto (ms) */
 const PROGRESS_WAIT = 400;
@@ -119,8 +129,10 @@ class Game {
 
 	private readonly settings = SettingsStore.forBrowser();
 	private readonly url = new URLSearchParams(window.location.search);
-	/** Qualidade em uso; a da URL vale até o jogador escolher outra */
-	private quality: PostQuality = this.settings.getState().graphics.quality;
+	/** Itens gráficos em uso; os da URL valem até o jogador escolher outros */
+	private graphics: GraphicsDetail = this.settings.getState().graphics.detail;
+	/** Resolve quando a última mudança de gráficos está na imagem */
+	private graphicsReady: Promise<void> = Promise.resolve();
 	private readonly progressStore = new ProgressStore(new IndexedDbStorage(), claimWriter);
 	private readonly figures = new FiguresCache(
 		() => RapierPhysicsWorld.create(null),
@@ -134,6 +146,8 @@ class Game {
 	/** Ferramentas de desenvolvimento no menu (`?dev`) */
 	private readonly developer = this.url.has("dev");
 	private paused = false;
+	/** Quando o próximo quadro pode sair, com limite de quadros (ms) */
+	private nextFrame = 0;
 	/** Com o jogo pausado, só redesenha quando algo muda */
 	private needsRedraw = false;
 	private relockPointer = false;
@@ -189,7 +203,7 @@ class Game {
 
 		// instanciando o renderizador e adicionando ao DOM; com pós-processamento o AA é feito na cadeia de passes
 		const postSettings = readPostSettings(window.location.search);
-		if (postSettings.quality) this.quality = postSettings.quality;
+		if (postSettings.quality) this.graphics = GRAPHICS_PRESETS[postSettings.quality];
 		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled });
 		// a conferência de erros espera cada shader; em produção eles já foram validados
 		this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
@@ -204,7 +218,8 @@ class Game {
 		this.renderer.setSize(window.innerWidth, window.innerHeight, true);
 		this.performanceManager = new PerformanceManager(this.renderer, () => ({
 			vehicle: this.player.vehicleId,
-			quality: this.quality,
+			quality: this.settings.getState().graphics.quality,
+			graphics: this.graphics,
 			resolutionScale: this.adaptiveResolution?.scale ?? 1,
 			track: this.settings.getState().game.trackId,
 		}));
@@ -223,12 +238,13 @@ class Game {
 			this.renderer,
 			night,
 			this.settings.getState().game,
+			textureDetail(this.graphics),
 		);
 		this.lightingManager = new LightingManager(this.scene, this.camera);
 		if (postSettings.enabled) {
-			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, this.quality);
+			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, this.graphics);
 		}
-		this.lightingManager.setShadowMapSize(QUALITY[this.quality].shadowMapSize);
+		this.applyShadows();
 		const warmup = new ModelWarmup(
 			this.renderer,
 			this.scene,
@@ -392,13 +408,14 @@ class Game {
 			this.audio.setVolumes(now.audio);
 		}
 		if (now.graphics !== before?.graphics) {
-			const { adaptiveResolution, quality } = now.graphics;
+			const { adaptiveResolution, detail, brightness } = now.graphics;
+			this.renderer.toneMappingExposure = this.exposure * brightness;
 			if (adaptiveResolution !== before?.graphics.adaptiveResolution) {
 				const allowed = before !== undefined || this.url.get("adaptive") !== "0";
 				this.adaptiveResolution = adaptiveResolution && allowed ? new AdaptiveResolution() : null;
-				this.applyPixelRatio();
 			}
-			if (before && quality !== before.graphics.quality) void this.changeQuality(quality);
+			if (before && detail !== before.graphics.detail) this.graphicsReady = this.changeGraphics(detail);
+			this.applyPixelRatio();
 		}
 		if (now.keys !== before?.keys) this.inputManager.setKeys(resolveKeys(now.keys));
 		for (const [id, vehicle] of Object.entries(now.vehicles)) {
@@ -407,25 +424,37 @@ class Game {
 		this.needsRedraw = true;
 	}
 
-	/** Troca os passes de imagem sem travar: os novos só entram depois de compilados */
-	private async changeQuality(quality: PostQuality): Promise<void> {
-		this.quality = quality;
+	/** Aplica os itens gráficos sem travar: os passes de imagem novos só entram depois de compilados */
+	private async changeGraphics(graphics: GraphicsDetail): Promise<void> {
+		this.graphics = graphics;
 		await this.worldReady;
-		if (quality !== this.quality) return;
-		if (this.postProcessing && this.postProcessing.quality !== quality) {
-			const next = new PostProcessing(this.renderer, this.scene, this.camera, quality);
+		if (graphics !== this.graphics) return;
+		const { options } = this.postProcessing ?? {};
+		if (options && (options.antialiasing !== graphics.antialiasing || options.bloom !== graphics.bloom)) {
+			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics);
 			await next.compileOutput();
 			await next.compileEffects();
-			if (quality !== this.quality) {
+			if (graphics !== this.graphics) {
 				next.dispose();
 				return;
 			}
-			this.postProcessing.dispose();
+			this.postProcessing!.dispose();
 			this.postProcessing = next;
 		}
-		this.lightingManager.setShadowMapSize(QUALITY[quality].shadowMapSize);
-		this.applyPixelRatio();
+		this.applyShadows();
+		await this.environment.setTextureDetail(textureDetail(graphics));
 		this.needsRedraw = true;
+	}
+
+	private applyShadows(): void {
+		this.lightingManager.setShadowDistance(SHADOW_DISTANCES[this.graphics.shadowDistance].meters);
+		this.lightingManager.setShadowMapSize(SHADOW_LEVELS[this.graphics.shadows].size);
+	}
+
+	/** Tempo da placa de vídeo para desenhar a imagem atual, com o menu aberto */
+	private async measureImage() {
+		await this.graphicsReady;
+		return this.performanceManager.measureImage(() => this.redrawPaused());
 	}
 
 	private resetCar(): void {
@@ -469,6 +498,7 @@ class Game {
 					this.setPaused(false);
 					this.placeBarrier();
 				},
+				measureImage: () => this.measureImage(),
 				developer: this.developer,
 				exportPerformance: () => this.performanceManager.download(),
 			},
@@ -698,12 +728,19 @@ class Game {
 	}
 
 	private applyPixelRatio(): void {
-		const native = Math.min(window.devicePixelRatio, QUALITY[this.quality].pixelRatio);
-		this.renderer.setPixelRatio(native * (this.adaptiveResolution?.scale ?? 1));
+		const native = Math.min(window.devicePixelRatio, this.graphics.highDensity ? MAX_PIXEL_RATIO : 1);
+		const { resolutionScale } = this.settings.getState().graphics;
+		this.renderer.setPixelRatio(native * resolutionScale * (this.adaptiveResolution?.scale ?? 1));
 	}
 
 	gameLoop(now: number): void {
 		requestAnimationFrame(this.gameLoopBound);
+		const { frameLimit } = this.settings.getState().graphics;
+		if (frameLimit > 0) {
+			if (now < this.nextFrame - FRAME_LIMIT_SLACK) return;
+			// pela agenda, e não pelo último quadro: numa tela de 144 Hz, a média ainda chega ao limite
+			this.nextFrame = Math.max(this.nextFrame, now - 1000 / frameLimit) + 1000 / frameLimit;
+		}
 
 		// deltaTime real (segundos)
 		let deltaTime = (now - this.lastTime) / 1000;

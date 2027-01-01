@@ -6,7 +6,8 @@ export const MENU_TABS = [
 	"Direção",
 	"Câmera",
 	"Interface",
-	"Vídeo e som",
+	"Vídeo",
+	"Som",
 	"Controles",
 	"Testes",
 ] as const;

@@ -4,7 +4,17 @@ import { DEFAULT_STEERING, SteeringSettings } from "../input/steering";
 import { TRAFFIC_LEVEL_IDS, TrafficLevel } from "../data/traffic/trafficCars";
 import { RUN_MODE_IDS, RunMode } from "../game/scoring/rules";
 import { MAX_ROAD_SEED, TRACK_IDS, TrackId } from "../data/world/tracks";
-import type { PostQuality } from "../render/PostProcessing";
+import {
+	ANTIALIASING,
+	GRAPHICS_PRESET_IDS,
+	GRAPHICS_PRESETS,
+	GraphicsDetail,
+	GraphicsPreset,
+	SHADOW_DISTANCES,
+	SHADOW_LEVELS,
+	TEXTURE_FILTERS,
+	TEXTURE_LEVELS,
+} from "../render/graphicsOptions";
 import { TELEMETRY_PAGES, TelemetryPageId } from "../ui/telemetry/pages";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import { TRANSMISSION_MODES } from "../vehicle/GearSelector";
@@ -62,8 +72,16 @@ export interface GameSettings {
 	/** Ajuste fino do contraesterço automático; ligar ou não é de cada carro */
 	readonly counterSteer: Readonly<CounterSteerSettings>;
 	readonly graphics: {
-		readonly quality: PostQuality;
+		/** Os itens de um nível pronto seguem sempre a definição atual dele; `detail` só vale na personalizada */
+		readonly quality: GraphicsPreset | "personalizada";
+		readonly detail: GraphicsDetail;
+		/** Fração da resolução da tela */
+		readonly resolutionScale: number;
 		readonly adaptiveResolution: boolean;
+		/** Máximo de quadros por segundo; 0 = o da tela */
+		readonly frameLimit: number;
+		/** Fator sobre a exposição padrão */
+		readonly brightness: number;
 	};
 	/** Volumes de 0 a 1 */
 	readonly audio: {
@@ -78,6 +96,9 @@ export interface GameSettings {
 	readonly vehicles: Readonly<Record<string, Readonly<VehicleSettings>>>;
 }
 
+export const RESOLUTION_RANGE = [0.5, 1.5] as const;
+export const BRIGHTNESS_RANGE = [0.7, 1.3] as const;
+export const FRAME_LIMITS = [0, 30, 60, 120] as const;
 export const SENSITIVITY_RANGE = [0.3, 2] as const;
 export const STEERING_RANGES = { speed: [0.5, 2], stickCurve: [1, 3], deadzone: [0, 0.3] } as const;
 export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
@@ -98,7 +119,14 @@ export const DEFAULT_SETTINGS: GameSettings = {
 	},
 	steering: DEFAULT_STEERING,
 	counterSteer: DEFAULT_COUNTER_STEER,
-	graphics: { quality: "media", adaptiveResolution: true },
+	graphics: {
+		quality: "media",
+		detail: GRAPHICS_PRESETS.media,
+		resolutionScale: 1,
+		adaptiveResolution: true,
+		frameLimit: 0,
+		brightness: 1,
+	},
 	audio: { muted: false, master: 1, engine: 1, surface: 1 },
 	keys: {},
 	vehicles: perVehicle(createVehicleSettings),
@@ -164,8 +192,11 @@ export function parseSettings(value: unknown): GameSettings {
 			authority: ranged(counterSteer.authority, ...COUNTER_STEER_RANGES.authority, base.counterSteer.authority),
 		},
 		graphics: {
-			quality: oneOf(graphics.quality, ["baixa", "media", "alta"], base.graphics.quality),
+			...parseQuality(graphics),
+			resolutionScale: ranged(graphics.resolutionScale, ...RESOLUTION_RANGE, base.graphics.resolutionScale),
 			adaptiveResolution: flag(graphics.adaptiveResolution, base.graphics.adaptiveResolution),
+			frameLimit: FRAME_LIMITS.find((limit) => limit === graphics.frameLimit) ?? base.graphics.frameLimit,
+			brightness: ranged(graphics.brightness, ...BRIGHTNESS_RANGE, base.graphics.brightness),
 		},
 		audio: {
 			muted: flag(audio.muted, base.audio.muted),
@@ -190,6 +221,27 @@ export function parseSettings(value: unknown): GameSettings {
 				];
 			}),
 		),
+	};
+}
+
+function parseQuality(raw: Raw): Pick<GameSettings["graphics"], "quality" | "detail"> {
+	const quality = oneOf(raw.quality, [...GRAPHICS_PRESET_IDS, "personalizada"], DEFAULT_SETTINGS.graphics.quality);
+	if (quality !== "personalizada") return { quality, detail: GRAPHICS_PRESETS[quality] };
+	const detail = section(raw.detail);
+	const base = DEFAULT_SETTINGS.graphics.detail;
+	const level = <T extends object>(value: unknown, levels: T, fallback: keyof T & string) =>
+		oneOf(value, Object.keys(levels) as (keyof T & string)[], fallback);
+	return {
+		quality,
+		detail: {
+			textures: level(detail.textures, TEXTURE_LEVELS, base.textures),
+			filter: level(detail.filter, TEXTURE_FILTERS, base.filter),
+			shadows: level(detail.shadows, SHADOW_LEVELS, base.shadows),
+			shadowDistance: level(detail.shadowDistance, SHADOW_DISTANCES, base.shadowDistance),
+			antialiasing: level(detail.antialiasing, ANTIALIASING, base.antialiasing),
+			bloom: flag(detail.bloom, base.bloom),
+			highDensity: flag(detail.highDensity, base.highDensity),
+		},
 	};
 }
 
