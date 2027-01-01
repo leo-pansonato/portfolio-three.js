@@ -428,7 +428,7 @@ describe("InputManager — dispositivo em uso", () => {
 		pad.axes[0] = 0.3; // folga
 		input.update();
 		expect(device()).toBe("keys");
-		pad.axes[0] = 0.8;
+		pad.axes[0] = 0.9;
 		input.update();
 		expect(device()).toBe("pad");
 		pad.axes[0] = 0;
@@ -490,5 +490,28 @@ describe("InputManager — dispositivo em uso", () => {
 		expect(input.frame.throttle).toBe(1);
 		expect(input.frame.handbrake).toBe(false);
 		expect(camera).toHaveBeenCalledTimes(1);
+	});
+
+	it("se outro controle assume no lugar do que sumiu, quem ouve sabe das duas coisas", () => {
+		pads = [createPad(), createPad({ index: 1 })]; // o mesmo nome
+		const input = new InputManager();
+		input.update();
+		const seen: (string | null)[] = [];
+		input.device.subscribe(({ padId }) => seen.push(padId));
+		pads = [null, pads[1]];
+		input.update();
+		expect(seen).toEqual([null, "pad"]);
+	});
+
+	it("com a tecla segurada, só as setas valem de novo", () => {
+		const input = new InputManager();
+		input.menuOpen = true;
+		const commands: string[] = [];
+		input.onMenuCommand = (command) => commands.push(command);
+		for (const key of ["t", "z", "arrowdown"]) {
+			press(key);
+			doc.dispatch("keydown", { key, repeat: true, preventDefault: () => {} });
+		}
+		expect(commands).toEqual(["action", "extra", "down", "down"]);
 	});
 });

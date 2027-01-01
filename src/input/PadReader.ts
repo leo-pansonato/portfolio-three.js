@@ -2,6 +2,10 @@ import { knownLayout, PAD_AXIS_COUNT, PAD_BUTTON_COUNT, PadLayout } from "./padL
 
 /** Valor a partir do qual um eixo que faz as vezes de botão conta como apertado */
 const AXIS_PRESS = 0.5;
+/** Movimento do analógico esquerdo, ou do volante, que conta como uso */
+const USE_TRAVEL = 0.5;
+/** Parado por este tempo, o controle em uso cede a vez a outro (ms) */
+const YIELD_AFTER = 3000;
 /** Um direcional num eixo só, quando solto, fica além disto */
 const HAT_RANGE = 1.05;
 /** Movimento que conta como escolha na configuração de um controle: descarta a folga do analógico */
@@ -26,17 +30,27 @@ export interface PadState {
 	/** Apertados no quadro anterior */
 	readonly held: boolean[];
 	readonly axes: number[];
+	/** O jogador mexeu nele neste quadro; um eixo que repousa fora do centro não conta */
+	used: boolean;
 }
 
 interface PadSlot extends PadState {
+	/** Último uso (ms) e onde o analógico esquerdo estava nele */
+	usedAt: number;
+	readonly usedAxes: [number, number];
 	readonly buttonSources: readonly Source[] | null;
 	readonly axisSources: readonly Source[] | null;
 }
 
-/** Lê os controles ligados e os põe todos na mesma ordem de botões; quem dirige é o último em que se apertou algo */
+/**
+ * Lê os controles ligados e os põe todos na mesma ordem de botões. Quem dirige é o último usado; enquanto ele está em
+ * movimento, um botão de outro não lhe toma a vez (volante para dirigir, controle comum para a câmera).
+ */
 export default class PadReader {
 	/** Controle em uso neste quadro */
 	active: PadState | null = null;
+	/** O controle em uso sumiu neste quadro, mesmo que outro tenha assumido */
+	lost = false;
 	private slots: (PadSlot | null)[] = [];
 	private layouts: Readonly<Record<string, PadLayout>> = {};
 
@@ -48,24 +62,25 @@ export default class PadReader {
 	}
 
 	/** Chamar uma vez por quadro */
-	update(): void {
+	update(now = performance.now()): void {
 		const pads = navigator.getGamepads?.() ?? [];
-		let current: PadState | null = null;
-		let pressedNow: PadState | null = null;
-		let first: PadState | null = null;
+		let current: PadSlot | null = null;
+		let other: PadSlot | null = null;
+		let first: PadSlot | null = null;
 		for (let i = 0; i < Math.max(pads.length, this.slots.length); i++) {
 			const pad = pads[i];
 			if (!pad || pad.connected === false) {
 				this.slots[i] = null;
 				continue;
 			}
-			const slot = this.read(pad, i);
+			const slot = this.read(pad, i, now);
 			first ??= slot;
 			if (this.active?.index === i && this.active.id === slot.id) current = slot;
-			if (!pressedNow && hasNewPress(slot)) pressedNow = slot;
+			else if (slot.used) other ??= slot;
 		}
-		// o controle em uso tem a vez quando dois são apertados juntos
-		this.active = current && hasNewPress(current) ? current : (pressedNow ?? current ?? first);
+		this.lost = this.active !== null && current === null;
+		const yields = !current || now - current.usedAt > YIELD_AFTER;
+		this.active = (yields ? other : null) ?? current ?? first;
 	}
 
 	/** Primeiro controle, além do em uso, que sabemos ler por inteiro */
@@ -74,7 +89,7 @@ export default class PadReader {
 		return null;
 	}
 
-	private read(pad: Gamepad, index: number): PadSlot {
+	private read(pad: Gamepad, index: number, now: number): PadSlot {
 		let slot = this.slots[index];
 		if (!slot || slot.id !== pad.id) slot = this.slots[index] = this.createSlot(pad, index);
 		slot.source = pad;
@@ -92,11 +107,20 @@ export default class PadReader {
 		for (let i = 0; i < PAD_AXIS_COUNT; i++) {
 			slot.axes[i] = slot.axisSources ? slot.axisSources[i](pad) : (pad.axes[i] ?? 0);
 		}
+		slot.used = hasNewPress(slot);
+		for (let i = 0; i < slot.usedAxes.length; i++) {
+			if (Math.abs(slot.axes[i] - slot.usedAxes[i]) <= USE_TRAVEL) continue;
+			slot.usedAxes[i] = slot.axes[i];
+			slot.used = true;
+		}
+		if (slot.used) slot.usedAt = now;
 		return slot;
 	}
 
 	private createSlot(pad: Gamepad, index: number): PadSlot {
 		const layout = this.layouts[pad.id] ?? (pad.mapping === "standard" ? null : knownLayout(pad.id));
+		const axisSources = layout && layout.axes.map(createAxis);
+		const axisNow = (i: number) => (axisSources ? axisSources[i](pad) : (pad.axes[i] ?? 0));
 		return {
 			index,
 			id: pad.id,
@@ -107,7 +131,10 @@ export default class PadReader {
 			held: new Array<boolean>(PAD_BUTTON_COUNT).fill(false),
 			axes: new Array<number>(PAD_AXIS_COUNT).fill(0),
 			buttonSources: layout && layout.buttons.map(createSource),
-			axisSources: layout && layout.axes.map(createAxis),
+			axisSources,
+			used: false,
+			usedAt: -Infinity,
+			usedAxes: [axisNow(0), axisNow(1)],
 		};
 	}
 }
@@ -142,11 +169,12 @@ function createSource(text: string): Source {
 	if (end === "+") return ({ axes }) => Math.max(0, axes[index] ?? 0);
 	if (end === "-") return ({ axes }) => Math.max(0, -(axes[index] ?? 0));
 	// antes do primeiro toque, o navegador entrega 0, que seria meio curso
+	const sign = end === "~" ? -1 : 1;
 	let touched = false;
 	return ({ axes }) => {
 		const value = axes[index] ?? 0;
 		touched ||= value !== 0;
-		return touched ? (value + 1) / 2 : 0;
+		return touched ? (sign * value + 1) / 2 : 0;
 	};
 }
 
@@ -166,14 +194,23 @@ export function restingAxes(pad: Pick<Gamepad, "axes">): readonly number[] {
 	return [...pad.axes];
 }
 
+/** Um gatilho em eixo vale 0 até o primeiro toque, e então salta para o repouso de verdade, numa das pontas */
+export function revealRest(
+	{ axes }: Pick<Gamepad, "axes">,
+	before: readonly number[],
+	rest: readonly number[],
+): readonly number[] {
+	const jumped = (value: number, i: number) => rest[i] === 0 && before[i] === 0 && Math.abs(value) > 0.9;
+	return axes.some(jumped) ? axes.map((value, i) => (jumped(value, i) ? Math.sign(value) : rest[i])) : rest;
+}
+
 /** O que o jogador apertou ou moveu desde o repouso, no formato de `PadLayout`; null = nada ainda */
 export function chosenSource(pad: Gamepad, rest: readonly number[], axis: boolean): string | null {
 	if (axis) {
 		const index = pad.axes.findIndex((value, i) => Math.abs(value - (rest[i] ?? 0)) > CHOSEN_TRAVEL);
 		return index < 0 ? null : `a${index}${pad.axes[index] < (rest[index] ?? 0) ? "-" : ""}`;
 	}
-	const button = pad.buttons.findIndex(({ pressed }) => pressed);
-	if (button >= 0) return `b${button}`;
+	// um gatilho que chega como botão e como eixo vale pelo eixo, que tem curso
 	for (let i = 0; i < pad.axes.length; i++) {
 		const [value, start] = [pad.axes[i], rest[i] ?? 0];
 		// um direcional solto fica fora da faixa dos eixos
@@ -183,7 +220,9 @@ export function chosenSource(pad: Gamepad, rest: readonly number[], axis: boolea
 			return sector % 2 ? null : `h${i}${"urdl"[sector / 2]}`;
 		}
 		if (Math.abs(value - start) <= CHOSEN_TRAVEL) continue;
-		return start < -CHOSEN_TRAVEL ? `a${i}` : `a${i}${value > start ? "+" : "-"}`;
+		if (Math.abs(start) > CHOSEN_TRAVEL) return start < 0 ? `a${i}` : `a${i}~`;
+		return `a${i}${value > start ? "+" : "-"}`;
 	}
-	return null;
+	const button = pad.buttons.findIndex(({ pressed }) => pressed);
+	return button < 0 ? null : `b${button}`;
 }

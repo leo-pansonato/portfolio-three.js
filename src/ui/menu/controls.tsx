@@ -131,14 +131,17 @@ interface ActionProps {
 	label: string;
 	hint?: string;
 	button: string;
+	next?: boolean;
 	onClick(): void;
 }
 
 /** Linha com um botão */
-export function Action({ label, hint, button, onClick }: ActionProps) {
+export function Action({ label, hint, button, next, onClick }: ActionProps) {
 	return (
 		<Row label={label} hint={hint} labelId={useId()}>
-			<SkewButton onClick={onClick}>{button}</SkewButton>
+			<SkewButton next={next} onClick={onClick}>
+				{button}
+			</SkewButton>
 		</Row>
 	);
 }

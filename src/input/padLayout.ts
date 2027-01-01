@@ -30,6 +30,7 @@ export type PadFamily = (typeof PAD_FAMILIES)[number];
  * De onde o navegador tira cada botão e eixo num controle fora do mapeamento padrão:
  * - `b3`: botão 3;
  * - `a4`: eixo 4 inteiro, de −1 (solto) a 1 (no fim), como alguns gatilhos;
+ * - `a4~`: o mesmo ao contrário, de 1 (solto) a −1, como os pedais de alguns volantes;
  * - `a1-` e `a1+`: metade de um eixo (num analógico, `a1-` é o eixo ao contrário);
  * - `h9u`, `h9r`, `h9d` e `h9l`: direcional que chega num eixo só;
  * - vazio: o controle não tem.
@@ -39,7 +40,7 @@ export interface PadLayout {
 	readonly axes: readonly string[];
 }
 
-const SOURCE = /^(?:b\d{1,2}|a\d{1,2}[+-]?|h\d{1,2}[urdl]|)$/;
+const SOURCE = /^(?:b\d{1,2}|a\d{1,2}[+~-]?|h\d{1,2}[urdl]|)$/;
 
 /** Valida um mapeamento guardado */
 export function isPadLayout(value: unknown): value is PadLayout {
@@ -97,12 +98,13 @@ export function padIds(id: string): { vendor: number; product: number } | null {
 export function padFamily(id: string): PadFamily {
 	const vendor = padIds(id)?.vendor;
 	if (vendor === SONY) return "playstation";
-	if (vendor === NINTENDO || /nintendo|joy-con|switch|pro controller/i.test(id)) return "nintendo";
+	if (vendor === NINTENDO || /nintendo|joy-con|\bswitch\b/i.test(id)) return "nintendo";
 	// quem fala XInput tem os botões e as letras do Xbox, seja qual for a marca
 	if (vendor === MICROSOFT || /xbox|xinput|x-box/i.test(id)) return "xbox";
 	// sem números, o DualShock 4 se apresenta só como "Wireless Controller"
 	if (/dualsense|dualshock|playstation|^wireless controller/i.test(id)) return "playstation";
-	return "generic";
+	// outras marcas também usam "Pro Controller" no nome, mas trazem o número delas
+	return vendor === undefined && /^pro controller/i.test(id) ? "nintendo" : "generic";
 }
 
 /** Mapeamento conhecido de um controle que o navegador não traduziu; null = desconhecido */

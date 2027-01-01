@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 
 import type { PadInput } from "../../../input/InputManager";
 import { PAD, PAD_AXIS_COUNT, PAD_BUTTON_COUNT, PadLayout } from "../../../input/padLayout";
-import { chosenSource, restingAxes } from "../../../input/PadReader";
+import { chosenSource, restingAxes, revealRest } from "../../../input/PadReader";
 import type SettingsStore from "../../../settings/SettingsStore";
 import PadGlyph, { StickGlyph } from "../../prompts/PadGlyph";
 import { SkewButton } from "../controls";
 
 /** Depois deste tempo sem resposta, o controle não tem o botão pedido (s) */
 const SKIP_AFTER = 8;
+/** O que não volta ao repouso neste tempo é o repouso de verdade (s) */
+const RELEASE_WAIT = 2;
 
 interface Step {
 	text: string;
@@ -44,6 +46,11 @@ const STEPS: readonly Step[] = [
 	{ axis: 3, text: "Puxe o analógico direito para baixo" },
 ];
 
+/** Sem o botão de confirmar e a direção, guardar só deixaria o controle mudo */
+function isUsable({ buttons, axes }: PadLayout): boolean {
+	return buttons[PAD.south] !== "" && axes[0] !== "";
+}
+
 interface PadSetupProps {
 	settings: SettingsStore;
 	input: PadInput;
@@ -55,9 +62,12 @@ export default function PadSetup({ settings, input, onClose }: PadSetupProps) {
 	const [step, setStep] = useState(0);
 	const [left, setLeft] = useState(SKIP_AFTER);
 	const close = useRef(onClose);
+	const root = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		close.current = onClose;
 	});
+
+	useEffect(() => root.current!.querySelector("button")!.focus(), []);
 
 	useEffect(() => {
 		const id = input.pad?.id;
@@ -70,9 +80,13 @@ export default function PadSetup({ settings, input, onClose }: PadSetupProps) {
 			axes: new Array<string>(PAD_AXIS_COUNT).fill(""),
 		};
 		let index = 0;
-		/** Como o controle está solto; null até ele ser solto */
-		let rest: readonly number[] | null = null;
-		let released = restingAxes(input.pad!.source);
+		/** Os eixos com tudo solto, e como estavam no quadro anterior */
+		let rest = restingAxes(input.pad!.source);
+		let before = rest;
+		/** Esperando o jogador soltar o que mostrou */
+		let releasing = true;
+		/** Gatilho que apareceu como botão: espera para ver se também chega num eixo, que tem curso */
+		let digital: string | null = null;
 		let since = performance.now();
 		let frame = 0;
 		// sem isto, os botões apertados aqui mandariam no menu
@@ -82,13 +96,17 @@ export default function PadSetup({ settings, input, onClose }: PadSetupProps) {
 			const { button, axis } = STEPS[index];
 			if (button !== undefined) layout.buttons[button] = source;
 			if (axis !== undefined) layout.axes[axis] = source;
-			rest = null;
+			releasing = true;
+			digital = null;
 			since = performance.now();
 			setStep(++index);
 			setLeft(SKIP_AFTER);
 		};
-		const save = (found: PadLayout) =>
-			settings.set("pad", { layouts: { ...settings.getState().pad.layouts, [id]: found } });
+		const finish = () => {
+			if (isUsable(layout))
+				settings.set("pad", { layouts: { ...settings.getState().pad.layouts, [id]: layout } });
+			close.current();
+		};
 		const poll = () => {
 			const pad = input.pad;
 			if (pad?.id !== id) {
@@ -97,29 +115,32 @@ export default function PadSetup({ settings, input, onClose }: PadSetupProps) {
 			}
 			frame = requestAnimationFrame(poll);
 			const { source } = pad;
-			if (rest === null) {
-				if (chosenSource(source, released, false) !== null) return;
+			const waited = (performance.now() - since) / 1000;
+			rest = revealRest(source, before, rest);
+			before = restingAxes(source);
+			if (releasing) {
+				if (waited > RELEASE_WAIT) rest = before;
+				else if (chosenSource(source, rest, false) !== null) return;
+				releasing = false;
 				if (index === STEPS.length) {
-					save(layout);
-					close.current();
+					cancelAnimationFrame(frame);
+					finish();
 					return;
 				}
-				rest = released;
 			}
-			const chosen = chosenSource(source, rest, STEPS[index].axis !== undefined);
-			if (chosen !== null) {
-				advance(chosen);
+			const { button, axis } = STEPS[index];
+			const chosen = chosenSource(source, rest, axis !== undefined);
+			if (chosen?.startsWith("b") && (button === PAD.l2 || button === PAD.r2)) {
+				digital = chosen;
 				return;
 			}
-			const seconds = Math.ceil(SKIP_AFTER - (performance.now() - since) / 1000);
+			const seconds = Math.ceil(SKIP_AFTER - waited);
 			setLeft(seconds);
-			if (seconds <= 0) advance("");
+			if (chosen !== null || digital !== null) advance(chosen ?? digital!);
+			else if (seconds <= 0) advance("");
 		};
 		poll();
-		// gatilhos em eixo só mostram o repouso depois do primeiro toque
-		const settle = window.setTimeout(() => (released = restingAxes(input.pad?.source ?? { axes: [] })), 300);
 		return () => {
-			window.clearTimeout(settle);
 			cancelAnimationFrame(frame);
 			input.capturePadButton(null);
 		};
@@ -127,7 +148,7 @@ export default function PadSetup({ settings, input, onClose }: PadSetupProps) {
 
 	const current = STEPS[Math.min(step, STEPS.length - 1)];
 	return (
-		<div className="menu-setup" role="status">
+		<div className="menu-setup" role="status" ref={root}>
 			<h2>Configurar botões</h2>
 			<p className="menu-setup__ask">
 				{current.button !== undefined ? (

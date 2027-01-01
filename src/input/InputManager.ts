@@ -21,9 +21,11 @@ export type PadInput = Pick<InputManager, "device" | "pad" | "capturePadButton">
 /** Janela em que o Esc que soltou o ponteiro ainda pode chegar como tecla (ms) */
 const POINTER_ESCAPE_TIME = 200;
 
-/** Movimento que conta como passar a usar o mouse (px) e o analógico (0–1) */
+/** Movimento que conta como passar a usar o mouse (px) */
 const MOUSE_TRAVEL = 40;
-const STICK_TRAVEL = 0.5;
+
+/** Comandos que valem de novo com a tecla segurada */
+const REPEATING: ReadonlySet<MenuCommand> = new Set(["up", "down", "left", "right"]);
 
 /** Navegação do menu pelo teclado */
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = {
@@ -243,6 +245,8 @@ export default class InputManager {
 
 		this.pads.update();
 		const pad = this.pads.active;
+		// se outro assumiu no lugar do que sumiu, quem ouve sabe das duas coisas
+		if (this.pads.lost) this.device.setPad(null);
 		this.device.setPad(pad);
 		if (pad) this.processPad(pad);
 		// um volante sem mapeamento conhecido dirige, e a câmera fica com outro controle
@@ -296,11 +300,13 @@ export default class InputManager {
 
 		for (let i = 0; i < pressed.length; i++) {
 			if (!pressed[i] || held[i]) continue;
-			this.usePad();
 			this.onPadPress?.();
 			this.onPadButton?.(i);
 		}
-		if (Math.abs(axes[0]) > STICK_TRAVEL || Math.abs(axes[1]) > STICK_TRAVEL) this.usePad();
+		if (pad.used) {
+			this.mouseTravel = 0;
+			this.device.use("pad");
+		}
 		if (this.onPadButton) return;
 
 		// ações discretas na borda de subida
@@ -323,11 +329,6 @@ export default class InputManager {
 		if (button === undefined) return 0;
 		const analog = button === PAD.l2 || button === PAD.r2;
 		return analog ? pad.values[button] : pad.pressed[button] ? 1 : 0;
-	}
-
-	private usePad(): void {
-		this.mouseTravel = 0;
-		this.device.use("pad");
 	}
 
 	/** Analógico da câmera: zona morta radial, curva de resposta e taxa em rad/s */
@@ -385,11 +386,14 @@ export default class InputManager {
 		const command = MENU_KEYS[key];
 		if (this.menu && command && !e.ctrlKey && !e.altKey && !e.metaKey) {
 			// num botão com o foco, Enter e espaço são do navegador
-			if (command === "confirm" && (e.repeat || document.activeElement !== document.body)) return;
+			if (command === "confirm" && document.activeElement !== document.body) {
+				// segurado, ele apertaria também o botão que recebe o foco depois: uma compra sem querer
+				if (e.repeat) e.preventDefault();
+				return;
+			}
 			e.preventDefault();
 			if (!e.repeat) this.staleKey = false;
-			// só as setas repetem
-			if (e.repeat && (this.staleKey || command === "previousTab" || command === "nextTab")) return;
+			if (e.repeat && (this.staleKey || !REPEATING.has(command))) return;
 			this.onMenuCommand?.(command);
 			return;
 		}

@@ -9,6 +9,7 @@ import type { BoundControl } from "../../../settings/settings";
 import PadGlyph, { StickGlyph } from "../../prompts/PadGlyph";
 import { usePrompts } from "../../prompts/Prompt";
 import { Action, Choice, Range, SkewButton } from "../controls";
+import { focusNext } from "../focusNavigation";
 import type MenuStore from "../MenuStore";
 import type { MenuActions } from "../mountMenu";
 import PadSetup from "./PadSetup";
@@ -169,7 +170,16 @@ function Pad({ settings, state, input, actions }: ControlsTabProps) {
 		};
 	}, [waiting, settings, input]);
 
-	if (setup) return <PadSetup settings={settings} input={input} onClose={() => setSetup(false)} />;
+	const closeSetup = () => {
+		setSetup(false);
+		focusNext();
+	};
+	const forget = (id: string) => {
+		const { [id]: _taught, ...layouts } = pad.layouts;
+		settings.set("pad", { layouts });
+		focusNext();
+	};
+	if (setup) return <PadSetup settings={settings} input={input} onClose={closeSetup} />;
 	return (
 		<>
 			<p className="menu-lead" role="status">
@@ -254,7 +264,15 @@ function Pad({ settings, state, input, actions }: ControlsTabProps) {
 						}}
 					/>
 					{padId !== null && (
-						<Action label="Botões trocados?" button="Configurar botões" onClick={() => setSetup(true)} />
+						<Action
+							next
+							label="Botões trocados?"
+							button="Configurar botões"
+							onClick={() => setSetup(true)}
+						/>
+					)}
+					{padId !== null && padId in pad.layouts && (
+						<Action label="Configuração sua" button="Voltar à original" onClick={() => forget(padId)} />
 					)}
 				</aside>
 			</div>

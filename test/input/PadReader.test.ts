@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isPadLayout, knownLayout, PAD, padFamily, padName } from "../../src/input/padLayout";
-import PadReader, { chosenSource, restingAxes } from "../../src/input/PadReader";
+import PadReader, { chosenSource, restingAxes, revealRest } from "../../src/input/PadReader";
 import { createPad, createRawPad, DUALSENSE, DUALSENSE_RAW, FakePad, pressButton, XBOX_RAW } from "../support/pads";
 
 function setup(...pads: (FakePad | null)[]) {
@@ -26,6 +26,8 @@ describe("família do controle", () => {
 		["Xbox Wireless Controller (STANDARD GAMEPAD)", "xbox", "Controle do Xbox"],
 		["xinput", "xbox", "Controle do Xbox"],
 		["Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)", "nintendo", "Controle da Nintendo"],
+		["Revolution Pro Controller (Vendor: 146b Product: 0d01)", "generic", "Controle"],
+		["Pro Controller (STANDARD GAMEPAD)", "nintendo", "Controle da Nintendo"],
 		["79-6-Generic USB Joystick", "generic", "Controle"],
 	])("%s", (id, family, name) => {
 		expect(padFamily(id)).toBe(family);
@@ -103,23 +105,54 @@ describe("PadReader", () => {
 		expect(reader.active!.axes).toEqual([-0.4, 0, 0, 0]);
 	});
 
-	it("com dois controles, vale o último em que se apertou um botão; se ele some, o outro assume", () => {
+	it("com dois controles, vale o último usado; se ele some, o outro assume e quem ouve fica sabendo", () => {
 		const [first, second] = [createPad(), createPad({ index: 1, id: DUALSENSE })];
 		const { pads, reader } = setup(first, second);
 		expect(reader.active!.index).toBe(0);
-		second.axes[0] = 1; // analógico não troca: pode ser folga
-		reader.update();
+		second.axes[0] = 0.3; // folga
+		reader.update(0);
 		expect(reader.active!.index).toBe(0);
 		pressButton(second, PAD.south);
-		reader.update();
-		reader.update();
+		reader.update(16);
+		reader.update(32);
 		expect(reader.active!.index).toBe(1);
+		expect(reader.lost).toBe(false);
 		pads[1] = null;
-		reader.update();
-		expect(reader.active!.index).toBe(0);
+		reader.update(48);
+		expect([reader.active!.index, reader.lost]).toEqual([0, true]);
+		reader.update(64);
+		expect(reader.lost).toBe(false);
 		pads[0] = null;
-		reader.update();
+		reader.update(80);
 		expect(reader.active).toBeNull();
+	});
+
+	it("volante em movimento não perde a direção para um botão do outro controle; parado, cede", () => {
+		const wheel = createPad({ id: "volante", mapping: "", axes: [0, 1, 1, 0] });
+		const pad = createPad({ index: 1 });
+		const { reader } = setup(wheel, pad);
+		pressButton(pad, PAD.south);
+		reader.update(0);
+		expect(reader.active!.index).toBe(1);
+		pressButton(pad, PAD.south, false);
+		wheel.axes[0] = 0.7; // girar o volante basta para assumir
+		reader.update(4000);
+		expect(reader.active!.index).toBe(0);
+		pressButton(pad, PAD.r3);
+		reader.update(5000);
+		expect(reader.active!.index).toBe(0);
+		pressButton(pad, PAD.r3, false);
+		reader.update(8000);
+		pressButton(pad, PAD.r3);
+		reader.update(8016);
+		expect(reader.active!.index).toBe(1);
+	});
+
+	it("eixo que repousa fora do centro não conta como uso", () => {
+		const wheel = createPad({ id: "volante", mapping: "", axes: [0, 1, 1, 0] });
+		const { reader } = setup(wheel);
+		reader.update(16);
+		expect(reader.active!.used).toBe(false);
 	});
 });
 
@@ -147,6 +180,41 @@ describe("configuração de um controle novo", () => {
 		expect(chosen(true)).toBe("a1-");
 		pad.axes[1] = 1;
 		expect(chosen(true)).toBe("a1");
+	});
+
+	it("gatilho que chega como botão e como eixo vale pelo eixo", () => {
+		const pad = createRawPad("novo");
+		const rest = restingAxes(source(pad));
+		pressButton(pad, 7);
+		expect(chosenSource(source(pad), rest, false)).toBe("b7");
+		pad.axes[4] = 0.2;
+		expect(chosenSource(source(pad), rest, false)).toBe("a4");
+	});
+
+	it("pedal que repousa em 1 e vai a −1 responde no curso todo", () => {
+		const pad = createPad({ id: "volante", mapping: "", axes: [0, 1, 1, 0] });
+		const rest = restingAxes(source(pad));
+		pad.axes[2] = -1;
+		expect(chosenSource(source(pad), rest, false)).toBe("a2~");
+		const buttons = new Array<string>(16).fill("");
+		buttons[PAD.r2] = "a2~";
+		const { reader } = setup(pad);
+		reader.setLayouts({ volante: { buttons, axes: ["a0", "", "", ""] } });
+		for (const [axis, value] of [
+			[1, 0],
+			[0.5, 0.25],
+			[-1, 1],
+		]) {
+			pad.axes[2] = axis;
+			reader.update();
+			expect(reader.active!.values[PAD.r2]).toBe(value);
+		}
+	});
+
+	it("gatilho que só mostra o repouso no primeiro toque não é tomado por um movimento", () => {
+		const before = [0, 0, 0.4];
+		expect(revealRest({ axes: [0, -0.97, 1] }, before, before)).toEqual([0, -1, 0.4]);
+		expect(revealRest({ axes: [0, 0.5, 0.4] }, before, before)).toBe(before);
 	});
 
 	it("só aceita mapeamentos inteiros e bem escritos", () => {

@@ -1049,7 +1049,7 @@ class Game {
 		rumbleSignals.absActive = assists.absActive;
 		rumbleSignals.tractionActive = assists.tractionActive;
 		const feel = this.drivingFeel.update(deltaTime, rumbleSignals);
-		if (this.garage.choosing || device.getState().device !== "pad") this.rumble.stop();
+		if (this.paused || this.garage.choosing || device.getState().device !== "pad") this.rumble.stop();
 		else this.rumble.update(pad?.source ?? null, feel, this.lastTime);
 	}
 

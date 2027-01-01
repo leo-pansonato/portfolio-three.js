@@ -127,7 +127,7 @@ export default class UIManager extends GameComponent {
 
 	/** Rola a tela aberta: o analógico direito não depende do foco */
 	scroll(pixels: number): void {
-		if (pixels !== 0) document.querySelector(".menu-panel, .tuning-main")?.scrollBy(0, pixels);
+		if (pixels !== 0) document.querySelector(".menu-panel, .tuning-sheet")?.scrollBy(0, pixels);
 	}
 
 	/** O que ocupa a tela: o menu de pausa, a garagem ou o painel do carro */
