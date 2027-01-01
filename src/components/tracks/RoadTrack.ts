@@ -46,7 +46,7 @@ export default class RoadTrack implements Track, WorldSink {
 	private landscape: RoadLandscape | null = null;
 	private readonly solids = new Map<Plant, PhysicsBody>();
 	/** Onde o carro está no mundo (m), e onde estava na última revisão dos corpos */
-	private readonly car = { x: 0, z: 0 };
+	private readonly car = { x: 0, y: 0, z: 0 };
 	private readonly solidsFrom = { x: NaN, z: NaN };
 	private readonly place = { along: 0, offset: 0 };
 	private readonly pose = createRoadPose();
@@ -98,7 +98,9 @@ export default class RoadTrack implements Track, WorldSink {
 		const tunnel = structures.tunnelAround(place.along / ROW_STEP, TUNNEL_VIEW_ROWS);
 		const [entry, exit] = tunnelMouths.value;
 		// por cima do morro ou ao lado dele é dia
-		if (!tunnel || Math.abs(place.offset) > structures.tunnel.portal) {
+		const { portal, crown } = structures.tunnel;
+		const above = car.y > path.height(Math.round(place.along / ROW_STEP)) + crown;
+		if (!tunnel || above || Math.abs(place.offset) > portal) {
 			entry.setScalar(0);
 			exit.setScalar(0);
 			return;
@@ -117,7 +119,7 @@ export default class RoadTrack implements Track, WorldSink {
 		tunnelPlace.value.set(place.along, position.y);
 	}
 
-	follow(x: number, z: number): OriginShift | null {
+	follow(x: number, z: number, y = 0): OriginShift | null {
 		const { surface, shift } = this;
 		shift.x = Math.abs(x) > ORIGIN.far ? Math.round(x / ORIGIN.step) * ORIGIN.step : 0;
 		shift.z = Math.abs(z) > ORIGIN.far ? Math.round(z / ORIGIN.step) * ORIGIN.step : 0;
@@ -137,6 +139,7 @@ export default class RoadTrack implements Track, WorldSink {
 			this.setReady();
 			this.setReady = null;
 		}
+		this.car.y = y;
 		this.car.x = x - shift.x + surface.origin.x;
 		this.car.z = z - shift.z + surface.origin.z;
 		this.placeSolids();

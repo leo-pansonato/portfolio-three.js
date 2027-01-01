@@ -95,8 +95,8 @@ function sceneryDetail({ textures, filter, vegetation }: GraphicsDetail): Scener
 /** O carro espera o progresso salvo no máximo isto (ms) */
 const PROGRESS_WAIT = 400;
 
-/** O atalho para pontes e túneis para o carro a esta distância deles, e a esta distância do eixo da via (m) */
-const VISIT = { before: 150, lane: 1.9 };
+/** O atalho para pontes e túneis para o carro a esta distância deles e do eixo da via (m); pedido de novo ali mesmo, a folga (linhas) leva ao seguinte */
+const VISIT = { before: 150, lane: 1.9, slack: 8 };
 /** Centro do muro de testes a partir do carro (m) */
 const BARRIER_OFFSET = { ahead: 25, right: 3.5 };
 
@@ -602,7 +602,7 @@ class Game {
 			const from = player.physics.chassisBody.getPosition({ x: 0, y: 0, z: 0 });
 			const place = { along: 0, offset: 0 };
 			locateOnRoad(path, from.x + origin.x, from.z + origin.z, place);
-			const next = structures.next(kind, (place.along + VISIT.before) / ROW_STEP);
+			const next = structures.next(kind, (place.along + VISIT.before) / ROW_STEP + VISIT.slack);
 			const pose = createRoadPose();
 			placeOnRoad(path, next.from * ROW_STEP - VISIT.before, VISIT.lane, pose);
 			const { position, forward } = pose;

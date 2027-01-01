@@ -233,10 +233,10 @@ export default class Terrain {
 		return Math.max(base - out / FILL_SLOPE, Math.min(base + out / CUT_SLOPE, natural));
 	}
 
-	/** Chão do vale; junto das pontas da ponte, o aterro da estrada que desce em cone */
+	/** Chão do vale; junto das pontas da ponte, o aterro da estrada que desce em cone; ao lado, o corte se a encosta é mais alta */
 	private underBridge(natural: number, base: number, inside: number, out: number): number {
 		const deck = base - Math.min(DECK_THICKNESS, 0.5 * inside);
-		return Math.min(deck, Math.max(natural, deck - (inside + out) / FILL_SLOPE));
+		return Math.min(deck + out / CUT_SLOPE, Math.max(natural, deck - (inside + out) / FILL_SLOPE));
 	}
 
 	/** Morro sobre o túnel: sobe do alto do muro da boca, e dos lados dele, até o relevo */

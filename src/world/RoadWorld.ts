@@ -2,6 +2,7 @@ import { CELL_SIZE, SEGMENT_LENGTH } from "../core/coordinates";
 import { random } from "../core/random";
 import { BIOMES, LandscapeId } from "../data/biomes/biomes";
 import { copyMaterial, MutableMaterial } from "../data/surfaces";
+import { Vec3Like } from "../physics/PhysicsWorld";
 import { COUNTRY_ROAD, LANE_WIDTH, PAVED_EDGE, RoadShape } from "../data/world/roads";
 import BiomeMap, { createBiomeBlend, stage } from "./biomes/BiomeMap";
 import { Plant, PlantingGround, scatter } from "./biomes/scatter";
@@ -89,6 +90,7 @@ export default class RoadWorld implements SurfaceProbe {
 	private wanted: Wanted[] = [];
 	private readonly focus = { x: NaN, z: NaN };
 	private readonly slope = { x: 0, z: 0 };
+	private readonly global = { x: 0, y: 0, z: 0 };
 	private readonly blend = createBiomeBlend();
 
 	constructor(
@@ -222,10 +224,13 @@ export default class RoadWorld implements SurfaceProbe {
 		return plants.filter(({ x, z }) => !holes[cellOf(x, grid.x) * CELLS_PER_TILE + cellOf(z, grid.z)]);
 	}
 
-	roadDirection(localX: number, localZ: number, margin: number, out: { x: number; z: number }): boolean {
-		const x = localX + this.origin.x;
-		const z = localZ + this.origin.z;
-		for (const { surface } of this.chunks.road.values()) if (surface.roadDirection(x, z, margin, out)) return true;
+	roadDirection(position: Readonly<Vec3Like>, margin: number, out: { x: number; z: number }): boolean {
+		const { global, origin } = this;
+		global.x = position.x + origin.x;
+		global.y = position.y;
+		global.z = position.z + origin.z;
+		for (const { surface } of this.chunks.road.values())
+			if (surface.roadDirection(global, margin, out)) return true;
 		return false;
 	}
 

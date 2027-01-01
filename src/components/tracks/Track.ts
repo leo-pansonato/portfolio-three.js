@@ -44,11 +44,11 @@ export interface Track {
 	/** Nas pistas que se montam aos poucos: resolve quando a vista está completa, desde que `follow` seja chamado */
 	readonly ready?: Promise<void>;
 	/**
-	 * Nas que crescem com o carro: chamado a cada quadro, antes da física, com a posição dele (m).
+	 * Nas que crescem com o carro: chamado a cada quadro, antes da física, com a posição e a altura dele (m).
 	 * Se devolver um deslocamento, a cena da pista e todos os corpos físicos já recuaram; falta recuar o mesmo tanto o
 	 * que mais tiver posição no mundo.
 	 */
-	follow?(x: number, z: number): OriginShift | null;
+	follow?(x: number, z: number, y: number): OriginShift | null;
 	/** Chamado a cada quadro, depois de `follow` */
 	update?(deltaTime: number): void;
 	/** Passa a desenhar a paisagem com outra qualidade */

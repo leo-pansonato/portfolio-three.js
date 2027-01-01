@@ -3,7 +3,7 @@ import { BIOMES, LandscapeId } from "../data/biomes/biomes";
 import { SkyId, SKIES } from "../data/biomes/skies";
 import { HIGHWAY } from "../data/world/roads";
 import { TrackId } from "../data/world/tracks";
-import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
+import { PhysicsBody, PhysicsWorld, Vec3Like } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
 import Ground from "../render/Ground";
 import GroundTextures, { TextureDetail } from "../render/GroundTextures";
@@ -77,7 +77,7 @@ export default class Environment extends GameComponent {
 	/** Piso que as rodas consultam, o da pista em uso: a referência continua valendo quando ela muda */
 	readonly surface: SurfaceProbe = {
 		sample: (x, z, maxY, out) => this.track.surface.sample(x, z, maxY, out),
-		roadDirection: (x, z, margin, out) => this.track.surface.roadDirection?.(x, z, margin, out) ?? false,
+		roadDirection: (position, margin, out) => this.track.surface.roadDirection?.(position, margin, out) ?? false,
 	};
 	/** O objeto é sempre o mesmo: quem ilumina a cena pode guardá-lo */
 	readonly sun: Sun = {
@@ -160,8 +160,8 @@ export default class Environment extends GameComponent {
 	 * Antes da física de cada quadro: a pista acompanha o carro.
 	 * @returns quanto o zero do mundo andou, se andou; o cenário e todos os corpos já recuaram, falta o resto do carro
 	 */
-	follow(position: Readonly<{ x: number; z: number }>): OriginShift | null {
-		const shift = this.track.follow?.(position.x, position.z) ?? null;
+	follow(position: Readonly<Vec3Like>): OriginShift | null {
+		const shift = this.track.follow?.(position.x, position.z, position.y) ?? null;
 		this.showSky(position.x - (shift?.x ?? 0));
 		if (!shift) return null;
 		this.night?.shiftOrigin(shift.x, shift.z);

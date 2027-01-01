@@ -2,7 +2,7 @@
 
 Índice vivo. Comece por aqui, siga a ordem da tabela e volte para saber em que ponto o plano está.
 
-- **Situação:** planejamento concluído e revisado em 2026-12-30. Construção iniciada em 2026-12-30: T01.1, T02.1 a T02.5 e T03.1 a T03.7, T10.1 a T10.3 concluídas; T01.2 feita na máquina atual ([medição](../medicoes/2026-12-30-linha-de-base.md)).
+- **Situação:** planejamento concluído e revisado em 2026-12-30. Construção iniciada em 2026-12-30: T01.1, T02.1 a T02.5 e T03.1 a T03.7, T04.2, T05.1 a T05.5, T02.6, T06.1, T06.3, T07.1 a T07.6 e T10.1 a T10.3 concluídas; T05.6 falta só nas bifurcações; T01.2 feita na máquina atual ([medição](../medicoes/2026-12-30-linha-de-base.md)).
 - **Início:** 2026-12-30.
 - **Próxima ação:** ver [Próxima ação](#próxima-ação).
 

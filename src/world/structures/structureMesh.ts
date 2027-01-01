@@ -60,8 +60,9 @@ const RAIL_PROBE = 9;
 /** Decidido a cada tantas linhas, olhando tantos pedaços para cada lado: nem buracos, nem pedaços soltos */
 const RAIL_ROWS = 4;
 const RAIL_SPREAD = 2;
-/** Da borda do acostamento ao guarda-corpo (m), e o perfil da lâmina */
-const RAIL_OFFSET = 0.35;
+/** Da borda do acostamento à face do guarda-corpo (m): a mesma da mureta, para quem raspa num não bater na ponta da outra */
+const RAIL_OFFSET = -BARRIER_OVERLAP;
+/** Perfil da lâmina */
 const RAIL: readonly ProfilePoint[] = [
 	[0.05, 0.44],
 	[0, 0.5],
@@ -131,6 +132,8 @@ class MeshBuilder {
 			const length = Math.sqrt(sum[0] * sum[0] + sum[1] * sum[1]);
 			return [sum[0] / length, sum[1] / length];
 		};
+		// a repetição vale para o trecho inteiro: no meio dele, a foto voltaria ao começo de uma linha para a outra
+		const period = Math.floor((rows[0] * ROW_STEP) / COORD_PERIOD) * COORD_PERIOD;
 		let around = 0;
 		for (let side = 0; side < sides.length; side++) {
 			const [a, b] = [profile[side], profile[side + 1]];
@@ -154,7 +157,7 @@ class MeshBuilder {
 						out * rightX,
 						up,
 						out * rightZ,
-						(row * ROW_STEP) % COORD_PERIOD,
+						row * ROW_STEP - period,
 						v,
 						[offset, lift, out, up],
 						traits,
@@ -664,7 +667,7 @@ function buildBoxes(
 		const top = structure.kind === "bridge" ? SOLID.bridge : SOLID.tunnel;
 		for (const side of [1, -1] as const) wall(start, end, side, shoulder - BARRIER_OVERLAP, top);
 		if (structure.kind === "tunnel") {
-			const { inner, portal, roof } = structures.tunnel;
+			const { inner, portal, crown, roof } = structures.tunnel;
 			for (const [row, inward, here] of [
 				[structure.from, 1, start === structure.from],
 				[structure.to, -1, end === structure.to],
@@ -679,6 +682,10 @@ function buildBoxes(
 						-PORTAL.foot,
 						roof,
 					);
+				// o alto do muro e a laje, para quem desce o morro por cima da boca
+				const middle = inward * 0.5;
+				block(row, middle * PORTAL.depth, 0, [PORTAL.depth / 2, portal], crown + 0.1, roof + PORTAL.parapet);
+				block(row, middle * PORTAL_SLAB, 0, [PORTAL_SLAB / 2, portal], crown + 0.1, roof);
 			}
 			continue;
 		}

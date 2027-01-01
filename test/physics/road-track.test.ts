@@ -128,7 +128,7 @@ describe("estrada sem fim no mundo físico", () => {
 			let track: RoadTrack | null = null;
 			const surface: SurfaceProbe = {
 				sample: (x, z, maxY, out) => track!.surface.sample(x, z, maxY, out),
-				roadDirection: (x, z, margin, out) => track!.surface.roadDirection(x, z, margin, out),
+				roadDirection: (position, margin, out) => track!.surface.roadDirection(position, margin, out),
 			};
 			const rig = await createVehicleRig(definition, 1 / 60, 1000, surface, false);
 			({ track } = createTrack(rig.physicsWorld));
@@ -260,7 +260,7 @@ describe("estrada sem fim no mundo físico", () => {
 			const probe: { track: RoadTrack | null } = { track: null };
 			const surface: SurfaceProbe = {
 				sample: (x, z, maxY, out) => probe.track!.surface.sample(x, z, maxY, out),
-				roadDirection: (x, z, margin, out) => probe.track!.surface.roadDirection(x, z, margin, out),
+				roadDirection: (position, margin, out) => probe.track!.surface.roadDirection(position, margin, out),
 			};
 			const rig = await createVehicleRig(definition, 1 / 60, 1000, surface, false);
 			const track = (probe.track = createTrack(rig.physicsWorld).track);

@@ -108,6 +108,9 @@ export const ROAD_LAMP_GLSL = /* glsl */ `
 	}
 `;
 
+/** Posição no mundo de um vértice de malha comum, para `applyTunnelLight` */
+export const WORLD_POSITION = "(modelMatrix * vec4(position, 1.0)).xyz";
+
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
 /**

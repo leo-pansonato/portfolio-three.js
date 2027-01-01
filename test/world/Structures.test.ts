@@ -118,6 +118,106 @@ describe.each(PLACES)("pontes e túneis: $name $landscape $seed", (place) => {
 		}
 	});
 
+	it("o terreno ao lado de uma ponte não tem paredão", () => {
+		const { world, at, visit } = createWorld(place);
+		let row = 0;
+		for (let i = 0; i < 6; i++) {
+			const { from, to } = visit("bridge", row);
+			const sample = createSurfaceSample();
+			const heightAt = (x: number, z: number) => (world.sample(x, z, Infinity, sample) ? sample.height : NaN);
+			for (let line = from - 6; line <= to + 6; line += 2) {
+				for (const side of [1, -1]) {
+					for (let offset = place.shape.halfWidth + 6; offset < 110; offset += 2) {
+						const step = heightAt(...at(line, side * offset)) - heightAt(...at(line, side * (offset + 2)));
+						expect(Math.abs(step)).toBeLessThan(6);
+					}
+				}
+			}
+			row = to;
+		}
+	});
+
+	it("o guarda-corpo que leva à ponte continua na linha da mureta", () => {
+		const { world, visit } = createWorld(place);
+		const { from, to } = visit("bridge");
+		const { path } = world;
+		const { boxes } = buildStructures(siteOf(world), from - 12, to + 12, { x: 0, z: 0 });
+		for (const end of [from, to]) {
+			/** Distância do eixo à face de dentro das caixas finas que cobrem uma linha */
+			const faces = (row: number) => {
+				const [x, z, rightX, rightZ] = path.axis.subarray(4 * row, 4 * row + 4);
+				return boxes.flatMap(({ position, halfExtents }) => {
+					const [dx, dz] = [position.x - x, position.z - z];
+					const ahead = Math.abs(dx * rightZ - dz * rightX);
+					if (ahead > halfExtents.x || halfExtents.z > 1) return [];
+					return [Math.abs(dx * rightX + dz * rightZ) - halfExtents.z];
+				});
+			};
+			const inner = [...faces(end - 2), ...faces(end + 2)];
+			expect(inner.length).toBeGreaterThanOrEqual(4);
+			expect(Math.max(...inner) - Math.min(...inner)).toBeLessThan(0.15);
+		}
+	});
+
+	it("a foto do concreto não volta ao começo no meio de um trecho", () => {
+		const { world } = createWorld(place);
+		const { from, to } = world.structures.next("bridge", 0);
+		world.path.extendRows(to + 400);
+		// a repetição cai de 1536 em 1536 linhas: procura uma ponte ou um túnel por cima de uma delas
+		let row = from;
+		for (let i = 0; i < 200; i++) {
+			const [bridge, tunnel] = (["bridge", "tunnel"] as const).map((kind) => world.structures.next(kind, row));
+			const next = bridge.from < tunnel.from ? bridge : tunnel;
+			row = next.to;
+			const wrap = 1536 * Math.ceil(next.from / 1536);
+			if (wrap <= next.from + 2 || wrap >= next.to - 2) continue;
+			world.path.extendRows(next.to + 400);
+			const { coords, indices } = buildStructures(siteOf(world), next.from, next.to, { x: 0, z: 0 }).mesh!;
+			let longest = 0;
+			for (let at = 0; at < indices.length; at += 3) {
+				const along = [0, 1, 2].map((corner) => coords[2 * indices[at + corner]]);
+				longest = Math.max(longest, Math.max(...along) - Math.min(...along));
+			}
+			expect(longest).toBeLessThan(200);
+			return;
+		}
+		throw new Error("nenhuma estrutura sobre a repetição");
+	});
+
+	it("quem passa por baixo da ponte ou por cima do túnel não está na via", () => {
+		const { world, at, visit } = createWorld(place);
+		const sample = createSurfaceSample();
+		const direction = { x: 0, z: 0 };
+		for (const kind of ["bridge", "tunnel"] as const) {
+			const { from, to } = visit(kind);
+			const middle = (from + to) >> 1;
+			const [x, z] = at(middle);
+			const road = world.path.height(middle);
+			expect(world.roadDirection({ x, y: road + 0.6, z }, 1, direction)).toBe(true);
+			expect(world.sample(x, z, kind === "bridge" ? road - 2 : Infinity, sample)).toBe(true);
+			expect(world.roadDirection({ x, y: sample.height + 0.6, z }, 1, direction)).toBe(false);
+		}
+	});
+
+	it("a boca do túnel segura por cima e fica livre por baixo", () => {
+		const { world, visit } = createWorld(place);
+		const { from, to } = visit("tunnel");
+		const { roof, crown } = world.structures.tunnel;
+		const { boxes } = buildStructures(siteOf(world), from, to, { x: 0, z: 0 });
+		for (const end of [from, to]) {
+			const [x, z, rightX, rightZ] = world.path.axis.subarray(4 * end, 4 * end + 4);
+			const road = world.path.height(end);
+			const over = boxes.filter(({ position, halfExtents }) => {
+				const [dx, dz] = [position.x - x, position.z - z];
+				const onAxis = Math.abs(dx * rightX + dz * rightZ) < 1 && Math.abs(dx * rightZ - dz * rightX) < 4;
+				return onAxis && position.y - halfExtents.y > road + crown;
+			});
+			expect(over).toHaveLength(2);
+			const tops = over.map(({ position, halfExtents }) => position.y + halfExtents.y - road);
+			expect(Math.min(...tops)).toBeCloseTo(roof, 3);
+		}
+	});
+
 	it("dois trechos da via desenham e seguram o mesmo que um só, sem repetir nem faltar", () => {
 		const { world, visit } = createWorld(place);
 		const { from, to } = visit("tunnel");

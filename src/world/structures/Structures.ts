@@ -34,7 +34,7 @@ export interface TunnelSection {
 	readonly crown: number;
 	/** Terreno logo acima do teto */
 	readonly roof: number;
-	/** Meia-largura do muro das bocas */
+	/** Meia-largura do muro das bocas: cobre o vão aberto no terreno, que passa até 5 m do interior */
 	readonly portal: number;
 	/** Lâmpadas, em duas linhas no teto: distância ao eixo, altura, e metades do comprimento e da largura */
 	readonly lamp: {
@@ -80,7 +80,7 @@ export function tunnelSection(halfWidth: number): TunnelSection {
 	// no arco, um pouco abaixo do concreto
 	const height = spring + (crown - spring) * Math.sqrt(0.75) - 0.14;
 	const lamp = { offset, height, length: 0.9, width: 0.16 };
-	return { inner, spring, crown, roof: crown + 1.2, portal: inner + 4.5, lamp };
+	return { inner, spring, crown, roof: crown + 1.2, portal: inner + 5.05, lamp };
 }
 
 /**
