@@ -5,6 +5,9 @@ import { PhysicsBody, QuatLike, Vec3Like } from "./PhysicsWorld";
  * PhysicsBody sobre um RigidBody da Rapier; o objeto WASM pertence ao RapierPhysicsWorld
  */
 export default class RapierBody implements PhysicsBody {
+	/** Escrito pelo RapierPhysicsWorld a cada passo */
+	contactImpulse = 0;
+
 	constructor(readonly raw: RAPIER.RigidBody) {}
 
 	getPosition<T extends Vec3Like>(out: T): T {

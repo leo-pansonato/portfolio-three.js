@@ -34,8 +34,20 @@ export interface RigidBodyConfig {
 	ccdEnabled?: boolean;
 }
 
+/** Massa de um colisor, em eixos locais dele */
+export interface MassProperties {
+	/** kg */
+	mass: number;
+	/** Centro de massa (m) */
+	center: Vec3Like;
+	/** Inércia em torno de cada eixo pelo centro de massa (kg·m²) */
+	inertia: Vec3Like;
+}
+
 export interface ColliderConfig {
-	shape: "box" | "cuboid" | "ball" | "capsule" | "cylinder";
+	shape: "box" | "cuboid" | "ball" | "capsule" | "cylinder" | "convex";
+	/** Pontos de convex, x, y e z em sequência (m): o sólido é o menor que contém todos */
+	points?: readonly number[];
 	/** Meias-dimensões de box/cuboid (m) */
 	halfExtents?: Vec3Like;
 	/** Raio de ball/capsule/cylinder (m) */
@@ -46,11 +58,8 @@ export interface ColliderConfig {
 	restitution?: number;
 	/** Densidade (kg/m³): define a massa do corpo */
 	density?: number;
-	/**
-	 * Centro de massa em eixos locais do colisor (m); sem ele, o centro geométrico (densidade uniforme).
-	 * Só box/cuboid com densidade: a massa continua densidade × volume e a inércia é a da caixa uniforme.
-	 */
-	centerOfMass?: Vec3Like;
+	/** No lugar da densidade: massa com o centro e a inércia que não vêm da forma */
+	massProperties?: MassProperties;
 	/** Offset local em relação ao corpo (m) */
 	translation?: Vec3Like;
 	rotation?: QuatLike;
@@ -81,6 +90,8 @@ export interface PhysicsBody {
 	applyImpulseAtPoint(impulse: Vec3Like, point: Vec3Like): void;
 	/** Velocidade (m/s) do ponto do mundo (m) solidário ao corpo */
 	getVelocityAtPoint<T extends Vec3Like>(point: Vec3Like, out: T): T;
+	/** Impulso dos contatos do último passo (N·s), somado entre os que passam do limiar dos seus colisores */
+	readonly contactImpulse: number;
 }
 
 /** Resultado de um raio; reescrito no lugar por castRayWithNormal */

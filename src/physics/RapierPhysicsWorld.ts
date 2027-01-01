@@ -62,6 +62,8 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 	private eventQueue!: RAPIER.EventQueue;
 	private readonly contactEvents: ContactForceEvent[] = [];
 	private contactEventTotal = 0;
+	/** Corpos com `contactImpulse` do último passo */
+	private readonly touched: RapierBody[] = [];
 	/** Soma dos pontos e número de contatos do par em leitura (contactPair) */
 	private readonly contactPointSum = new THREE.Vector3();
 	private contactPointCount = 0;
@@ -124,6 +126,8 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 				callback(this.fixedTimeStep);
 			}
 
+			for (const body of this.touched) body.contactImpulse = 0;
+			this.touched.length = 0;
 			this.world.step(this.eventQueue);
 			this.eventQueue.drainContactForceEvents(this.onContactForceEvent);
 			this.accumulator -= this.fixedTimeStep;
@@ -136,16 +140,17 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 
 	/** Copia o evento da Rapier para o buffer; ponto pela média dos contatos do par (a Rapier aloca os vetores) */
 	private recordContactEvent(event: RAPIER.TempContactForceEvent): void {
-		if (this.contactEventTotal >= MAX_CONTACT_EVENTS) return;
 		const collider1 = this.world.getCollider(event.collider1());
 		const collider2 = this.world.getCollider(event.collider2());
 		if (!collider1 || !collider2) return;
+		const impulse = event.totalForceMagnitude() * this.fixedTimeStep;
+		const bodyA = this.touch(collider1, impulse);
+		const bodyB = this.touch(collider2, impulse);
+		if (this.contactEventTotal >= MAX_CONTACT_EVENTS) return;
 		const out = this.contactEvents[this.contactEventTotal++];
-		const parent1 = collider1.parent();
-		const parent2 = collider2.parent();
-		out.bodyA = parent1 ? (this.bodyByHandle.get(parent1.handle) ?? null) : null;
-		out.bodyB = parent2 ? (this.bodyByHandle.get(parent2.handle) ?? null) : null;
-		out.impulse = event.totalForceMagnitude() * this.fixedTimeStep;
+		out.bodyA = bodyA;
+		out.bodyB = bodyB;
+		out.impulse = impulse;
 		this.contactPointSum.set(0, 0, 0);
 		this.contactPointCount = 0;
 		this.world.contactPair(collider1, collider2, this.onContactManifold);
@@ -153,6 +158,16 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 		out.point.x = this.contactPointSum.x * scale;
 		out.point.y = this.contactPointSum.y * scale;
 		out.point.z = this.contactPointSum.z * scale;
+	}
+
+	/** Soma o impulso ao corpo do colisor e o devolve */
+	private touch(collider: RAPIER.Collider, impulse: number): RapierBody | null {
+		const parent = collider.parent();
+		const body = parent ? (this.bodyByHandle.get(parent.handle) ?? null) : null;
+		if (!body) return null;
+		if (body.contactImpulse === 0) this.touched.push(body);
+		body.contactImpulse += impulse;
+		return body;
 	}
 
 	contactEventCount(): number {
@@ -310,6 +325,13 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 				colliderDesc = RAPIER.ColliderDesc.cylinder(config.halfHeight, config.radius);
 				break;
 
+			case "convex": {
+				const hull = config.points && RAPIER.ColliderDesc.convexHull(new Float32Array(config.points));
+				if (!hull) throw new Error("points de um sólido com volume é obrigatório para shape convex");
+				colliderDesc = hull;
+				break;
+			}
+
 			default:
 				throw new Error(`Shape não suportada: ${config.shape}`);
 		}
@@ -323,23 +345,9 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 		if (config.density !== undefined) {
 			colliderDesc.setDensity(config.density);
 		}
-		if (config.centerOfMass) {
-			const h = config.halfExtents;
-			if ((config.shape !== "box" && config.shape !== "cuboid") || !h || config.density === undefined) {
-				throw new Error("centerOfMass só é suportado em box/cuboid com densidade");
-			}
-			const mass = config.density * 8 * h.x * h.y * h.z;
-			const c = config.centerOfMass;
-			colliderDesc.setMassProperties(
-				mass,
-				{ x: c.x, y: c.y, z: c.z },
-				{
-					x: (mass / 3) * (h.y * h.y + h.z * h.z),
-					y: (mass / 3) * (h.x * h.x + h.z * h.z),
-					z: (mass / 3) * (h.x * h.x + h.y * h.y),
-				},
-				{ x: 0, y: 0, z: 0, w: 1 },
-			);
+		if (config.massProperties) {
+			const { mass, center, inertia } = config.massProperties;
+			colliderDesc.setMassProperties(mass, center, inertia, { x: 0, y: 0, z: 0, w: 1 });
 		}
 
 		if (config.contactForceThreshold !== undefined) {
@@ -548,6 +556,7 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 		this.entityByHandle.clear();
 		this.bodyByHandle.clear();
 		this.contactEventTotal = 0;
+		this.touched.length = 0;
 		this.eventQueue.free();
 		this.world.free();
 	}

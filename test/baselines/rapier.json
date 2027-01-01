@@ -1,66 +1,66 @@
 {
 	"bmw_f82.acceleration": {
 		"hudSpeedAt": [
-			21.813282346525313,
-			48.3092474317905,
-			71.32323277657999,
-			93.4808850029398,
-			109.66351962220162
+			21.82810971180371,
+			48.32213767007359,
+			71.57722948996297,
+			93.68110455469932,
+			109.75674776893031
 		],
-		"distance": 80.48296085000038,
-		"lateralDeviation": 2.0351687998410506e-11,
+		"distance": 80.62112808227539,
+		"lateralDeviation": 9.094679448830674e-11,
 		"nonFinite": false
 	},
 	"bmw_f82.braking": {
-		"initialHudSpeed": 109.66351962220162,
-		"timeToStop": 3.100000000000101,
-		"stoppingDistance": 41.938499450683594,
+		"initialHudSpeed": 109.75674776893031,
+		"timeToStop": 3.166666666666771,
+		"stoppingDistance": 42.3121337890625,
 		"nonFinite": false
 	},
 	"bmw_f82.rest": {
-		"finalHeight": 0.768424391746521,
-		"drift": 0.0000036656856536865234,
+		"finalHeight": 0.7684242725372314,
+		"drift": 0.0000010132789611816406,
 		"residualSpeed": 0.0000035762786865234375,
-		"finalTilt": 0.002315269834609172,
+		"finalTilt": 0.0023152675062864244,
 		"nonFinite": false
 	},
 	"bmw_f82.turn": {
-		"speed": 7.270151903733276,
-		"yawRate": 1.1364859906811593,
-		"radius": 6.3970448939505795,
-		"maxTilt": 0.029534591853785205,
+		"speed": 7.269181569778058,
+		"yawRate": 1.1362862719060125,
+		"radius": 6.397315315254751,
+		"maxTilt": 0.02953436539687081,
 		"nonFinite": false
 	},
 	"mercedes_g63.acceleration": {
 		"hudSpeedAt": [
-			31.508586477744746,
-			60.09171298480195,
-			81.17188709030773,
-			97.52401459058443,
-			111.96278472510821
+			31.051825865983353,
+			59.873504504209166,
+			80.99030218306612,
+			97.36481652036926,
+			111.81828931465961
 		],
-		"distance": 90.96415580809116,
-		"lateralDeviation": 3.487977942233106e-9,
+		"distance": 90.67017348110676,
+		"lateralDeviation": 3.658320740048285e-9,
 		"nonFinite": false
 	},
 	"mercedes_g63.braking": {
-		"initialHudSpeed": 111.96278472510821,
-		"timeToStop": 3.1166666666667684,
-		"stoppingDistance": 46.203521728515625,
+		"initialHudSpeed": 111.81828931465961,
+		"timeToStop": 3.100000000000101,
+		"stoppingDistance": 45.68981170654297,
 		"nonFinite": false
 	},
 	"mercedes_g63.rest": {
-		"finalHeight": 1.0821975469589233,
-		"drift": 0.000006362795829772949,
+		"finalHeight": 1.082197666168213,
+		"drift": 0.0000040978193283081055,
 		"residualSpeed": 0.000007152557373046875,
-		"finalTilt": 0.004289889272351281,
+		"finalTilt": 0.004289900913916486,
 		"nonFinite": false
 	},
 	"mercedes_g63.turn": {
-		"speed": 7.931234877085724,
-		"yawRate": 0.9940821479642274,
-		"radius": 7.978450164634818,
-		"maxTilt": 0.05844420627228633,
+		"speed": 8.100438643086713,
+		"yawRate": 0.9754976642881801,
+		"radius": 8.303903678741863,
+		"maxTilt": 0.05806518801117688,
 		"nonFinite": false
 	}
 }

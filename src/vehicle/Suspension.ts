@@ -17,16 +17,40 @@ export interface SuspensionWheel {
 	force: number;
 }
 
-/** Amortecedor assimétrico (N; positivo empurra o chassi para longe do chão) */
+/** Velocidade (m/s) em que as válvulas do amortecedor abrem: dali em diante ele segura metade por m/s a mais */
+const DAMPER_KNEE = 0.3;
+const OPEN_VALVE_DAMPING = 0.5;
+
+/**
+ * Parte da força que o batente devolve ao descomprimir a partir desta velocidade (m/s): a espuma dele gasta o resto em
+ * calor. Até lá a perda cresce aos poucos; de uma vez, o carro que repousa no batente ficaria vibrando.
+ */
+const BUMP_STOP_RETURN = 0.3;
+const BUMP_STOP_RETURN_SPEED = 0.3;
+
+/** Quanto o pneu amassa além do fim de curso (m); mais que isso, quem apoia o carro é a carroceria */
+const MAX_TIRE_CRUSH = 0.06;
+
+/** Amortecedor assimétrico, mais macio em movimento rápido (N; positivo empurra o chassi para longe do chão) */
 export function damperForce(config: Readonly<VehicleSuspensionConfig>, compressionRate: number): number {
 	const damping = compressionRate > 0 ? config.compressionDamping : config.reboundDamping;
-	return damping * compressionRate;
+	const speed = Math.abs(compressionRate);
+	const effective = speed > DAMPER_KNEE ? DAMPER_KNEE + OPEN_VALVE_DAMPING * (speed - DAMPER_KNEE) : speed;
+	return compressionRate > 0 ? damping * effective : -damping * effective;
 }
 
-/** Batente progressivo: zero até `maxCompression − bumpStopLength`, depois rigidez × penetração² (N) */
+/**
+ * Batente progressivo (rigidez × penetração²) em série com o pneu, que também cede: numa quina ou queda, a roda não
+ * empurra mais do que o pneu aguenta. Zero até `maxCompression − bumpStopLength` (N).
+ */
 export function bumpStopForce(config: Readonly<VehicleSuspensionConfig>, compression: number): number {
-	const penetration = compression - (config.maxCompression - config.bumpStopLength);
-	return penetration > 0 ? config.bumpStopStiffness * penetration * penetration : 0;
+	const { maxCompression, bumpStopLength, bumpStopStiffness, tireStiffness } = config;
+	const travel = Math.min(compression, maxCompression + MAX_TIRE_CRUSH) - (maxCompression - bumpStopLength);
+	if (travel <= 0 || bumpStopStiffness <= 0) return 0;
+	// rigidez · x² = pneu · (travel − x)
+	const ratio = tireStiffness / bumpStopStiffness;
+	const penetration = (Math.sqrt(ratio * ratio + 4 * ratio * travel) - ratio) / 2;
+	return bumpStopStiffness * penetration * penetration;
 }
 
 /**
@@ -82,7 +106,8 @@ export default class Suspension {
 			const wheel = wheels[i];
 			wheel.springForce = config.springRate * wheel.compression;
 			wheel.damperForce = damperForce(config, wheel.compressionRate);
-			wheel.bumpStopForce = bumpStopForce(config, wheel.compression);
+			const returning = Math.min(1, Math.max(0, -wheel.compressionRate / BUMP_STOP_RETURN_SPEED));
+			wheel.bumpStopForce = bumpStopForce(config, wheel.compression) * (1 - (1 - BUMP_STOP_RETURN) * returning);
 			wheel.antiRollForce = 0;
 		}
 

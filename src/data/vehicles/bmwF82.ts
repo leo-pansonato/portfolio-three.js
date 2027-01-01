@@ -1,3 +1,4 @@
+import hulls from "./hulls.json";
 import { CameraMode, VehicleDefinition } from "./types";
 
 export const bmwF82: VehicleDefinition = {
@@ -16,6 +17,7 @@ export const bmwF82: VehicleDefinition = {
 	physics: {
 		mass: 1612,
 		size: { x: 4.6, y: 1.2, z: 1.8 },
+		hulls: [hulls.bmw_m4_f82.body, hulls.bmw_m4_f82.cabin],
 		// 52% do peso na dianteira
 		centerOfMass: { x: 0.14, y: -0.27, z: 0 },
 		wheelRadius: 0.33,
@@ -25,11 +27,12 @@ export const bmwF82: VehicleDefinition = {
 	},
 	suspension: {
 		springRate: 48400,
-		compressionDamping: 4960,
-		reboundDamping: 2480,
+		compressionDamping: 4400,
+		reboundDamping: 4960,
 		maxCompression: 0.2,
 		bumpStopLength: 0.08,
 		bumpStopStiffness: 1e7,
+		tireStiffness: 270000,
 		antiRollStiffness: { front: 25000, rear: 12000 },
 	},
 	tire: {

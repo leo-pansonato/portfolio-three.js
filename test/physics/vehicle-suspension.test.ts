@@ -140,14 +140,14 @@ describe.each(VEHICLES)("suspensão própria — %s", (id) => {
 		rig.dispose();
 	});
 
-	it("amortecimento do catálogo coerente: subamortecido, extensão mais macia que compressão, assenta em 1,5 s", async () => {
+	it("amortecimento do catálogo coerente: subamortecido, extensão mais firme que compressão, assenta em 1,5 s", async () => {
 		const critical = 2 * Math.sqrt(k * cornerMass);
 		const compression = catalog.suspension.compressionDamping / critical;
 		const rebound = catalog.suspension.reboundDamping / critical;
 		expect(compression).toBeGreaterThan(0.2);
 		expect(compression).toBeLessThan(1);
-		expect(rebound).toBeGreaterThan(0.1);
-		expect(rebound).toBeLessThan(compression);
+		expect(rebound).toBeGreaterThan(compression);
+		expect(rebound).toBeLessThan(1);
 
 		const rig = await createVehicleRig(definition(id));
 		rig.steps(180);
@@ -160,32 +160,75 @@ describe.each(VEHICLES)("suspensão própria — %s", (id) => {
 		rig.dispose();
 	});
 
-	it("queda de 1 m: o batente segura antes do fim de curso e o chassi não toca o chão", async () => {
-		const run = async (bumpStopStiffness: number) => {
-			const rig = await createVehicleRig(
-				definition(id, (d) => (d.suspension.bumpStopStiffness = bumpStopStiffness)),
-			);
-			rig.steps(180);
-			lift(rig, 1);
-			let maxCompression = 0;
-			let minHeight = Infinity;
-			rig.steps(4 / DT, () => {
-				for (const w of rig.physics.suspension.wheels) maxCompression = Math.max(maxCompression, w.compression);
-				minHeight = Math.min(minHeight, chassisY(rig));
-			});
-			rig.dispose();
-			return { maxCompression, minHeight };
-		};
-		const withBumpStop = await run(catalog.suspension.bumpStopStiffness);
+	it.each([
+		[0.3, 0.03],
+		[1, 0.15],
+		[2, 0.3],
+	])("queda de %d m: o carro assenta, sem ser lançado de volta", async (height, maxRise) => {
+		const rig = await createVehicleRig(definition(id));
+		rig.steps(180);
+		const rest = chassisY(rig);
+		lift(rig, height);
+		let landed = false;
+		let rise = 0;
+		rig.steps(3 / DT, () => {
+			const offset = chassisY(rig) - rest;
+			landed ||= offset < 0;
+			if (landed) rise = Math.max(rise, offset);
+		});
+		expect(rise).toBeLessThan(maxRise);
+		rig.dispose();
+	});
 
-		expect(withBumpStop.maxCompression).toBeGreaterThan(
-			catalog.suspension.maxCompression - catalog.suspension.bumpStopLength,
+	it.each([
+		["guia de 15 cm", 2, 0.15, 0.35],
+		["tronco de 25 cm", 0.15, 0.25, 0.9],
+		["mureta de 50 cm", 0.3, 0.5, 0.9],
+	])("%s a 60 km/h: a suspensão não lança o carro", async (_name, halfLength, height, maxRise) => {
+		const rig = await createVehicleRig(definition(id));
+		rig.steps(180);
+		const rest = chassisY(rig);
+		const at = rig.physics.chassisBody.getPosition({ x: 0, y: 0, z: 0 });
+		const obstacle = rig.physicsWorld.createRigidBody({
+			type: "static",
+			position: { x: at.x + 15, y: height / 2, z: at.z },
+		});
+		rig.physicsWorld.createCollider(
+			{ shape: "cuboid", halfExtents: { x: halfLength, y: height / 2, z: 5 } },
+			obstacle,
 		);
-		expect(withBumpStop.maxCompression).toBeLessThanOrEqual(catalog.suspension.maxCompression);
-		expect(withBumpStop.minHeight).toBeGreaterThan(catalog.physics.size.y / 2);
+		rig.physics.restoreChassisState({
+			position: at,
+			rotation: { x: 0, y: 0, z: 0, w: 1 },
+			linearVelocity: { x: 60 / 3.6, y: 0, z: 0 },
+			angularVelocity: { x: 0, y: 0, z: 0 },
+		});
+		let rise = 0;
+		rig.steps(4 / DT, () => (rise = Math.max(rise, chassisY(rig) - rest)));
+		expect(rise).toBeLessThan(maxRise);
+		rig.dispose();
+	});
 
-		const withoutBumpStop = await run(0);
-		expect(withoutBumpStop.maxCompression).toBeGreaterThan(withBumpStop.maxCompression);
+	it("capotando a 72 km/h, rola poucas voltas, perde velocidade e para", async () => {
+		const rig = await createVehicleRig(definition(id));
+		rig.steps(120);
+		const tilt = 0.9;
+		const body = rig.physics.chassisBody;
+		rig.physics.restoreChassisState({
+			position: { ...body.getPosition({ x: 0, y: 0, z: 0 }), y: chassisY(rig) + 0.7 },
+			rotation: { x: Math.sin(tilt / 2), y: 0, z: 0, w: Math.cos(tilt / 2) },
+			linearVelocity: { x: 6, y: 0, z: 20 },
+			angularVelocity: { x: 2.5, y: 0, z: 0 },
+		});
+		let turns = 0;
+		rig.steps(10 / DT, () => {
+			turns += (Math.abs(body.getAngularVelocity({ x: 0, y: 0, z: 0 }).x) * DT) / (2 * Math.PI);
+		});
+		const velocity = body.getLinearVelocity({ x: 0, y: 0, z: 0 });
+		expect(turns).toBeGreaterThan(0.5);
+		expect(turns).toBeLessThan(5);
+		expect(Math.hypot(velocity.x, velocity.y, velocity.z)).toBeLessThan(2);
+		rig.dispose();
 	});
 
 	it("rigidez de rolagem sob torque constante: molas k·t²/2 por eixo, barra soma k_barra·t² por eixo", async () => {

@@ -140,7 +140,8 @@ describe("impactos por eventos de contato", () => {
 		for (let i = 0; i < 60; i++) sim.frame(FRAME);
 		const position = body.getPosition({ x: 0, y: 0, z: 0 });
 		const gap = 0.02;
-		const front = position.x + sim.player.getDefinition().physics.size.x / 2 + gap;
+		const nose = Math.max(...sim.player.getDefinition().physics.hulls[0].filter((_, i) => i % 3 === 0));
+		const front = position.x + nose + gap;
 		const barrier = world.createRigidBody({ type: "static", position: { x: front + 0.5, y: 1, z: position.z } });
 		world.createCollider({ shape: "cuboid", halfExtents: { x: 0.5, y: 1, z: 5 } }, barrier);
 		body.setLinearVelocity({ x: kmh / 3.6, y: 0, z: 0 });

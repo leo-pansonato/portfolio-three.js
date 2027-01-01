@@ -250,3 +250,25 @@ Limitações:
 > **2026-12-30 (2):** curva longitudinal do pneu com `shape` 1,5 e freio acima da aderência, com ABS, tração e estabilidade em `vehicle/assists` (ARCHITECTURE §3.3; números no HANDOFF).
 
 > **2026-12-30 (3):** a escolha de marcha saiu do `Powertrain` para `vehicle/GearSelector`, que ganhou o modo semiautomático (ARCHITECTURE §3.3).
+
+## Etapa 4 — impactos e formato da carroceria (2027-01-01)
+
+**Problema.** O batente devolvia toda a energia, e a força dele crescia sem limite numa quina (`rigidez × penetração²`, até 2.000 kN). O amortecedor segurava metade na volta. O colisor era uma caixa igual para os dois carros.
+
+**Decisão.**
+
+- Amortecedor com a volta mais firme que a ida (M4 4.400/4.960 N·s/m, G63 7.000/8.000) e metade da inclinação acima de 0,3 m/s, como nas curvas de amortecedores reais. Os valores foram escolhidos para a arrancada, a frenagem e a volta ficarem como estavam.
+- Batente em série com a rigidez vertical do pneu (`suspension.tireStiffness`), com no máximo 6 cm além do fim de curso, devolvendo 30% da força (`BUMP_STOP_RETURN`, estimativa). Além disso, quem apoia o carro é a carroceria.
+- Dois sólidos convexos por carro, tirados da silhueta do modelo, sem retrovisores. Massa e inércia não mudaram.
+- A lataria que amassa gasta giro: impulso do contato × 0,15 m (`BODY_CRUSH`, calibrado para capotamentos de 1 a 4 voltas).
+
+| Cenário | Antes (M4 / G63) | Depois (M4 / G63) |
+| --- | --- | --- |
+| Queda de 2 m: volta a subir | 60 / 35 cm | 12 / 20 cm |
+| Guia de 15 cm a 60 km/h: altura máxima | 181 / 54 cm | 27 / 18 cm |
+| Tronco de 25 cm a 60 km/h | 396 / 468 cm | 71 / 33 cm |
+| Mureta de 50 cm a 60 km/h | 25 / 2.432 cm | 21 / 62 cm |
+| 0 a 100 km/h | 4,37 / 4,17 s | 4,37 / 4,18 s |
+| Volta na pista de prova | 55,73 / 60,87 s | 55,75 / 60,92 s |
+
+Custo por passo: igual na reta (0,06 ms); até 0,05 ms a mais encostado em algo. Testes: `test/physics/vehicle-suspension.test.ts` (quedas, quinas e capotamento).

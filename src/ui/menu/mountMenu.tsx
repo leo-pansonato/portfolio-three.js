@@ -10,6 +10,7 @@ import type { Progress } from "../../game/progress/progress";
 import type ProgressStore from "../../persistence/ProgressStore";
 import type { ImageCost } from "../../managers/PerformanceManager";
 import type { StructureKind } from "../../world/structures/Structures";
+import type { Stunt } from "../../vehicle/stunts";
 import type SettingsStore from "../../settings/SettingsStore";
 import GarageScreen, { GarageControls } from "../garage/GarageScreen";
 import MenuStore from "./MenuStore";
@@ -33,6 +34,8 @@ export interface MenuActions {
 	heatBrakes(): void;
 	/** Põe um muro ao lado do carro e volta ao jogo */
 	placeBarrier(): void;
+	/** Solta o carro do alto ou o faz capotar, e volta ao jogo */
+	stunt(kind: Stunt): void;
 	/** Leva o carro para perto da próxima ponte ou do próximo túnel e volta ao jogo */
 	visit(kind: StructureKind): void;
 	/** Mede o que a imagem atual custa à placa de vídeo */

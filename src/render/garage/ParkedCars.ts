@@ -132,9 +132,10 @@ export default class ParkedCars {
 			car.body = null;
 			return;
 		}
-		const { x, y, z } = car.definition.physics.size;
-		car.body = this.physicsWorld.createRigidBody({ type: "static", position: car.pose.position });
-		this.physicsWorld.createCollider({ shape: "cuboid", halfExtents: { x: x / 2, y: y / 2, z: z / 2 } }, car.body);
+		const body = this.physicsWorld.createRigidBody({ type: "static", position: car.pose.position });
+		for (const points of car.definition.physics.hulls)
+			this.physicsWorld.createCollider({ shape: "convex", points }, body);
+		car.body = body;
 	}
 
 	private remove(bay: number): void {

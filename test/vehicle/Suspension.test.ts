@@ -4,11 +4,12 @@ import Suspension, { bumpStopForce, damperForce } from "../../src/vehicle/Suspen
 
 const CONFIG: VehicleSuspensionConfig = {
 	springRate: 40000,
-	compressionDamping: 4000,
-	reboundDamping: 2000,
+	compressionDamping: 2000,
+	reboundDamping: 4000,
 	maxCompression: 0.2,
 	bumpStopLength: 0.05,
 	bumpStopStiffness: 1e7,
+	tireStiffness: 250000,
 	antiRollStiffness: { front: 10000, rear: 5000 },
 };
 const REST = 0.5;
@@ -25,9 +26,14 @@ describe("Suspension — forças por roda", () => {
 	});
 
 	it("amortecedor assimétrico: compressão e extensão com coeficientes próprios", () => {
-		expect(damperForce(CONFIG, 0.5)).toBeCloseTo(2000, 9);
-		expect(damperForce(CONFIG, -0.5)).toBeCloseTo(-1000, 9);
-		expect(damperForce(CONFIG, 0)).toBe(0);
+		expect(damperForce(CONFIG, 0.2)).toBeCloseTo(400, 9);
+		expect(damperForce(CONFIG, -0.2)).toBeCloseTo(-800, 9);
+		expect(damperForce(CONFIG, 0)).toBeCloseTo(0, 12);
+	});
+
+	it("em pancada rápida as válvulas abrem: a força cresce pela metade", () => {
+		expect(damperForce(CONFIG, 2.3)).toBeCloseTo(2000 * (0.3 + 1), 9);
+		expect(damperForce(CONFIG, -2.3)).toBeCloseTo(-4000 * (0.3 + 1), 9);
 	});
 
 	it("força total nunca puxa o chassi para o chão", () => {
@@ -59,19 +65,39 @@ describe("Suspension — forças por roda", () => {
 });
 
 describe("Suspension — batente progressivo", () => {
-	it("zero antes da zona, quadrático na penetração", () => {
+	it("zero antes da zona; depois, quadrático no que o pneu não cede", () => {
 		const start = CONFIG.maxCompression - CONFIG.bumpStopLength;
 		expect(bumpStopForce(CONFIG, start - 0.01)).toBe(0);
 		expect(bumpStopForce(CONFIG, start)).toBe(0);
-		expect(bumpStopForce(CONFIG, start + 0.01)).toBeCloseTo(1e7 * 1e-4, 6);
-		expect(bumpStopForce(CONFIG, CONFIG.maxCompression)).toBeCloseTo(1e7 * 0.05 ** 2, 6);
+		for (const travel of [0.01, 0.05]) {
+			const force = bumpStopForce(CONFIG, start + travel);
+			expect(Math.sqrt(force / CONFIG.bumpStopStiffness) + force / CONFIG.tireStiffness).toBeCloseTo(travel, 9);
+		}
+	});
+
+	it("numa quina alta a força para de crescer: o pneu não empurra mais que isso", () => {
+		const high = bumpStopForce(CONFIG, 0.5);
+		expect(high).toBe(bumpStopForce(CONFIG, 1));
+		expect(high).toBeLessThan(CONFIG.tireStiffness * 0.12);
+	});
+
+	it("devolve só uma parte da força ao descomprimir", () => {
+		const suspension = new Suspension(CONFIG, REST, 1);
+		const forceAt = (rate: number) => {
+			suspension.setContact(0, true, REST - CONFIG.maxCompression, rate);
+			suspension.computeForces();
+			return suspension.wheels[0].bumpStopForce;
+		};
+		expect(forceAt(-0.5)).toBeCloseTo(0.3 * forceAt(0.1), 6);
+		// sem degrau em torno do repouso
+		expect(forceAt(-0.001)).toBeCloseTo(forceAt(0), -2);
 	});
 
 	it("rigidez cresce com a penetração (progressivo)", () => {
 		const start = CONFIG.maxCompression - CONFIG.bumpStopLength;
 		const h = 1e-4;
 		const stiffnessAt = (x: number) => (bumpStopForce(CONFIG, x + h) - bumpStopForce(CONFIG, x - h)) / (2 * h);
-		expect(stiffnessAt(start + 0.04)).toBeGreaterThan(stiffnessAt(start + 0.01) * 3);
+		expect(stiffnessAt(start + 0.04)).toBeGreaterThan(stiffnessAt(start + 0.01) * 1.2);
 	});
 
 	it("entra na força total da roda", () => {
@@ -80,8 +106,10 @@ describe("Suspension — batente progressivo", () => {
 		suspension.computeForces();
 		const wheel = suspension.wheels[0];
 
-		expect(wheel.bumpStopForce).toBeCloseTo(25000, 6);
-		expect(wheel.force).toBeCloseTo(CONFIG.springRate * CONFIG.maxCompression + 25000, 6);
+		const bumpStop = bumpStopForce(CONFIG, CONFIG.maxCompression);
+		expect(bumpStop).toBeGreaterThan(5000);
+		expect(wheel.bumpStopForce).toBeCloseTo(bumpStop, 6);
+		expect(wheel.force).toBeCloseTo(CONFIG.springRate * CONFIG.maxCompression + bumpStop, 6);
 	});
 });
 
