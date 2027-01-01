@@ -9,6 +9,7 @@ import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
 import { DEFAULT_STEERING } from "../input/steering";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import DriverAssists from "../vehicle/assists/DriverAssists";
+import { driveStep } from "../vehicle/driveStep";
 import VehicleControl from "../vehicle/VehicleControl";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../vehicle/VehicleState";
@@ -109,23 +110,8 @@ export default class Player extends Entity {
 	 * Controle do veículo a cada passo de física (dt fixo, s)
 	 */
 	private updateControl(dt: number): void {
-		const physics = this.physics;
-		const { steering, counterSteer } = this.assists.settings;
-		this.control.steeringHelp = steering;
-		this.control.counterSteer = counterSteer ? this.counterSteer : null;
 		this.control.steering.speed = this.steeringSpeed;
-		const commands = this.control.step(
-			this.input,
-			physics.forwardSpeed(),
-			dt,
-			physics.drivenWheelSpeed(),
-			physics.engineRpm(),
-			physics.frontTravelAngle(),
-			physics.rearTravelAngle(),
-		);
-		physics.fadeBrakes(commands);
-		this.assists.step(commands, physics.telemetry, dt);
-		physics.applyCommands(commands, dt);
+		driveStep(this.physics, this.control, this.assists, this.input, this.counterSteer, dt);
 	}
 
 	/**
