@@ -1,7 +1,11 @@
+import type { RoadPlace } from "../../world/road/roadPlace";
+
 /** Créditos por minuto de passeio */
 export const CRUISE_PAY = 300;
 /** Velocidade mínima ao longo da via (m/s) */
 const CRUISE_SPEED = 30 / 3.6;
+/** Distância máxima do eixo (m): bem longe, o lugar ao longo da via anda aos saltos */
+const MAX_OFFSET = 30;
 const PAY_TIME = 60;
 
 /** Paga quem dirige por um trecho novo da via, em qualquer ritmo. Parado, voltando ou repetindo o caminho, não rende. */
@@ -17,12 +21,12 @@ export default class CruisePay {
 	}
 
 	/**
-	 * @param along lugar ao longo da via (m)
+	 * @param place lugar em relação à via
 	 * @param speed velocidade no sentido dela (m/s)
 	 * @returns créditos ganhos neste passo
 	 */
-	step(dt: number, along: number, speed: number): number {
-		if (along <= this.farthest) return 0;
+	step(dt: number, { along, offset }: Readonly<RoadPlace>, speed: number): number {
+		if (along <= this.farthest || Math.abs(offset) > MAX_OFFSET) return 0;
 		this.farthest = along;
 		if (speed < CRUISE_SPEED) return 0;
 		this.time += dt;

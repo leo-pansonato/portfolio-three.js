@@ -23,7 +23,7 @@ Um único dinheiro: **créditos (cr)**. Ganha-se dirigindo, de qualquer jeito.
 
 | Fonte | Valor | Regra |
 | --- | --- | --- |
-| Conduzir | 300 cr/min (implementado) | Nas estradas sem fim, acima de 30 km/h e em trecho inédito |
+| Conduzir | 300 cr/min (implementado) | Nas estradas sem fim, acima de 30 km/h, em trecho inédito e a até 30 m do eixo |
 | Descobrir | 100 a 1.500 cr | Uma vez por mirante, ponto de interesse, bioma ou destino |
 | Chegar dirigindo a um destino | 500 cr | Uma vez a cada viagem, com a rota percorrida |
 | Pontos de corrida | 1 cr por 1.000 pontos (implementado) | Ao encerrar a corrida |

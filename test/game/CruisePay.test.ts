@@ -4,9 +4,10 @@ import CruisePay, { CRUISE_PAY } from "../../src/game/economy/CruisePay";
 const DT = 1 / 60;
 
 /** Anda por `seconds` a `speed` (m/s), a partir de `from` (m) */
-function drive(pay: CruisePay, seconds: number, speed: number, from = 0): number {
+function drive(pay: CruisePay, seconds: number, speed: number, from = 0, offset = 2): number {
 	let credits = 0;
-	for (let i = 1; i <= Math.round(seconds / DT); i++) credits += pay.step(DT, from + i * DT * speed, speed);
+	for (let i = 1; i <= Math.round(seconds / DT); i++)
+		credits += pay.step(DT, { along: from + i * DT * speed, offset }, speed);
 	return credits;
 }
 
@@ -29,8 +30,14 @@ describe("créditos do passeio", () => {
 		expect(drive(pay, 11, 20)).toBe(CRUISE_PAY);
 	});
 
+	it("longe da via não rende nem gasta o trecho à frente", () => {
+		const pay = new CruisePay();
+		expect(drive(pay, 120, 20, 5000, -200)).toBe(0);
+		expect(drive(pay, 60.1, 20)).toBe(CRUISE_PAY);
+	});
+
 	it("aparecer adiante não paga o caminho que não foi dirigido", () => {
 		const pay = new CruisePay();
-		expect(pay.step(DT, 50_000, 30)).toBe(0);
+		expect(pay.step(DT, { along: 50_000, offset: 0 }, 30)).toBe(0);
 	});
 });
