@@ -328,6 +328,54 @@ describe("InputManager — menu e ponteiro", () => {
 		expect(input.frame.brake).toBe(0);
 	});
 
+	it("Enter e espaço confirmam, uma vez por toque, salvo num botão com o foco", () => {
+		const input = new InputManager();
+		const commands: string[] = [];
+		input.onMenuCommand = (command) => commands.push(command);
+		input.menuOpen = true;
+		const focus = doc as unknown as { activeElement: object };
+		focus.activeElement = doc.body;
+		press("Enter");
+		doc.dispatch("keydown", { key: "Enter", repeat: true });
+		press(" ");
+		focus.activeElement = {};
+		press("Enter");
+		expect(commands).toEqual(["confirm", "confirm"]);
+	});
+
+	it("E segurado troca de aba uma vez só; a seta segurada repete", () => {
+		const input = new InputManager();
+		const commands: string[] = [];
+		input.onMenuCommand = (command) => commands.push(command);
+		input.menuOpen = true;
+		for (const repeat of [false, true, true]) doc.dispatch("keydown", { key: "e", repeat });
+		for (const repeat of [false, true]) doc.dispatch("keydown", { key: "ArrowLeft", repeat });
+		expect(commands).toEqual(["nextTab", "left", "left"]);
+	});
+
+	it("a tecla apertada com o menu aberto continua valendo quando ele fecha", () => {
+		const input = new InputManager();
+		input.menuOpen = true;
+		press("w");
+		input.menuOpen = false;
+		input.update();
+		expect(input.frame.throttle).toBe(1);
+	});
+
+	it("o ponteiro preso depois de o menu abrir é solto, sem contar como pausa", () => {
+		const input = new InputManager();
+		input.onPointerLost = vi.fn();
+		const exitPointerLock = vi.fn();
+		Object.assign(doc, { exitPointerLock });
+		input.menuOpen = true;
+		doc.pointerLockElement = doc.body;
+		doc.dispatch("pointerlockchange");
+		expect(exitPointerLock).toHaveBeenCalledOnce();
+		doc.pointerLockElement = null;
+		doc.dispatch("pointerlockchange");
+		expect(input.onPointerLost).not.toHaveBeenCalled();
+	});
+
 	it("perder o ponteiro avisa uma vez, e o Esc que o soltou não conta como tecla", () => {
 		const input = new InputManager();
 		const pause = vi.fn();

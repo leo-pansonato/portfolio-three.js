@@ -160,6 +160,15 @@ export default class LightingManager extends GameComponent {
 
 	/** Diz quais mapas de sombra o próximo desenho refaz */
 	private scheduleShadows(lights: readonly THREE.DirectionalLight[]): void {
+		// sem sol (garagem), nenhum mapa é refeito; quando ele volta, todos
+		if (this.sun.intensity === 0) {
+			for (const { shadow } of lights) {
+				shadow.autoUpdate = false;
+				if (!shadow.map) shadow.needsUpdate = true;
+			}
+			this.seenFrom.setScalar(Infinity);
+			return;
+		}
 		const { camera, seenFrom, seenAlong, cameraPosition, cameraDirection } = this;
 		cameraPosition.setFromMatrixPosition(camera.matrixWorld);
 		camera.getWorldDirection(cameraDirection);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Vec3, VehicleDefinition } from "../data/vehicles/types";
+import { VehicleDefinition } from "../data/vehicles/types";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
 import VehicleManager from "../managers/VehicleManager";
 import { brakeScrape } from "../vehicle/brakeScrape";
@@ -12,6 +12,7 @@ import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
 import { placeTunnelCar } from "./tunnelLight";
+import { alignBody, alignWheel } from "./vehicleAlignment";
 import VehicleDetails from "./VehicleDetails";
 
 /** Deslize da borracha em que a marca começa e fica plena (m/s) */
@@ -133,6 +134,8 @@ export default class VehicleView {
 	reducedMotion = false;
 	/** A câmera está na cabine */
 	interior = false;
+	/** Um modelo igual já está no lugar: o novo entra de uma vez, sem o carro de luz */
+	standIn = false;
 	private loadRequestId = 0;
 	private retiredObjects: THREE.Object3D[] = [];
 
@@ -140,7 +143,6 @@ export default class VehicleView {
 	private tempQuaternion = new THREE.Quaternion();
 	private tempSteeringQuat = new THREE.Quaternion();
 	private tempSpinQuat = new THREE.Quaternion();
-	private tempOffset = new THREE.Vector3();
 	/** Pose do chassi interpolada entre os dois últimos passos */
 	private renderPosition = new THREE.Vector3();
 	private renderQuaternion = new THREE.Quaternion();
@@ -195,7 +197,7 @@ export default class VehicleView {
 		const definition = this.definition;
 		try {
 			const requestId = ++this.loadRequestId;
-			void this.showLight(requestId);
+			if (!this.standIn) void this.showLight(requestId);
 			const loading = this.vehicleManager.loadVehicle(definition, VehicleView.WHEEL_COUNT);
 			this.releaseObjects(this.retiredObjects);
 			this.retiredObjects = [];
@@ -203,6 +205,10 @@ export default class VehicleView {
 			if (vehicleModels.isFallback && (await this.lightCar?.load(definition))) {
 				// o carro de luz é melhor que uma caixa: ele fica, dirigível, no lugar do modelo que não veio
 				this.releaseObjects([vehicleModels.body, ...vehicleModels.wheels]);
+				if (this.standIn && requestId === this.loadRequestId) {
+					this.standIn = false;
+					void this.showLight(requestId);
+				}
 				await this.preparation?.prepare([]);
 				return;
 			}
@@ -222,7 +228,7 @@ export default class VehicleView {
 			this.scene.add(this.mesh, ...this.wheelMeshes);
 			this.details = details;
 			this.brakes = brakes;
-			if (entrance === "direta") this.finishReveal();
+			if (entrance === "direta" || this.standIn) this.finishReveal();
 			else this.revealModel(entrance);
 		} catch (error) {
 			console.error(`Erro ao carregar veículo ${definition.body.modelPath}:`, error);
@@ -468,9 +474,9 @@ export default class VehicleView {
 
 	private updateChassisMesh(): void {
 		// também o objeto vazio do carregamento: a câmera mira a mesh e pularia na troca se o ajuste só valesse depois
-		this.fixCarAlignment(this.mesh, this.renderPosition, this.renderQuaternion, this.definition.body);
+		alignBody(this.mesh, this.renderPosition, this.renderQuaternion, this.definition.body);
 		if (this.light) {
-			this.fixCarAlignment(this.light.body, this.renderPosition, this.renderQuaternion, this.definition.body);
+			alignBody(this.light.body, this.renderPosition, this.renderQuaternion, this.definition.body);
 		}
 	}
 
@@ -478,48 +484,10 @@ export default class VehicleView {
 		for (let i = 0; i < this.wheelPoses.length; i++) {
 			const pose = this.wheelPoses[i];
 			const adjustments = this.definition.wheels.adjustments[i] ?? null;
-			this.fixWheelAlignment(i, this.wheelMeshes[i], pose, adjustments);
-			if (this.light) this.fixWheelAlignment(i, this.light.wheels[i], pose, adjustments);
-		}
-	}
-
-	/** Pose do chassi mais o ajuste do modelo (posição em eixos locais, rotação em rad) */
-	private fixCarAlignment(
-		carMesh: THREE.Object3D,
-		position: THREE.Vector3,
-		rotation: THREE.Quaternion,
-		adjustments: { position: Vec3; rotation: Vec3 },
-	): void {
-		carMesh.position.copy(position);
-		carMesh.quaternion.copy(rotation);
-
-		const localOffset = this.tempOffset.set(adjustments.position.x, adjustments.position.y, adjustments.position.z);
-		localOffset.applyQuaternion(carMesh.quaternion);
-		carMesh.position.add(localOffset);
-
-		carMesh.rotateX(adjustments.rotation.x);
-		carMesh.rotateY(adjustments.rotation.y);
-		carMesh.rotateZ(adjustments.rotation.z);
-	}
-
-	private fixWheelAlignment(
-		wheelIndex: number,
-		wheelMesh: THREE.Object3D,
-		pose: WheelPose,
-		adjustments: { rotation: Vec3 } | null,
-	): void {
-		wheelMesh.position.copy(pose.worldPosition);
-		wheelMesh.quaternion.copy(pose.worldQuaternion);
-
-		// rodas do lado direito (índices ímpares) espelhadas
-		if (wheelIndex % 2 === 1) {
-			wheelMesh.rotateY(Math.PI);
-		}
-
-		if (adjustments) {
-			wheelMesh.rotateX(adjustments.rotation.x);
-			wheelMesh.rotateY(adjustments.rotation.y);
-			wheelMesh.rotateZ(adjustments.rotation.z);
+			alignWheel(i, this.wheelMeshes[i], pose.worldPosition, pose.worldQuaternion, adjustments);
+			if (this.light) {
+				alignWheel(i, this.light.wheels[i], pose.worldPosition, pose.worldQuaternion, adjustments);
+			}
 		}
 	}
 

@@ -2,12 +2,14 @@ import * as THREE from "three";
 
 import "./styles/main.css";
 
+import GarageVisit from "./app/GarageVisit";
 import { createRest } from "./app/restBetweenSlices";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
 import Environment, { Place, SceneryDetail } from "./components/Environment";
-import { getVehicleDefinition } from "./data/vehicles";
-import { MAX_ROAD_SEED } from "./data/world/tracks";
+import { getVehicleDefinition, VEHICLE_DEFINITIONS, VehicleDefinition } from "./data/vehicles";
+import garageRoom from "./data/world/garage.json";
+import { GARAGE, MAX_ROAD_SEED, PlaceId, TRACK_IDS } from "./data/world/tracks";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
 import ScoreKeeper from "./components/ScoreKeeper";
@@ -17,6 +19,7 @@ import InputManager from "./input/InputManager";
 import { devMode } from "./managers/DevModeManager";
 import LightingManager from "./managers/LightingManager";
 import PerformanceManager from "./managers/PerformanceManager";
+import VehicleManager from "./managers/VehicleManager";
 import { PhysicsWorld } from "./physics/PhysicsWorld";
 import RapierPhysicsWorld from "./physics/RapierPhysicsWorld";
 import UIManager from "./managers/UIManager";
@@ -32,6 +35,7 @@ import { compiledFraction, compileMaterials, Priority } from "./render/gpuWarmup
 import { SCRAPE_EFFICIENCY } from "./vehicle/brakeScrape";
 import { createDiscMaterial } from "./render/BrakeGlow";
 import DawnTransition from "./render/DawnTransition";
+import ParkedCars from "./render/garage/ParkedCars";
 import LightCar from "./render/LightCar";
 import { createVehicleShaderSamples } from "./render/shaderVariants";
 import { vehicleOcclusion } from "./render/vertexOcclusion";
@@ -52,7 +56,16 @@ import {
 import { canDrive, drivableCar } from "./game/economy/dealership";
 import FiguresCache from "./game/garage/FiguresCache";
 import { classOf, performanceIndex } from "./game/garage/performance";
-import { buildOf, carOf, classPrize, EMPTY_PROGRESS, finishRun, runsOfClass } from "./game/progress/progress";
+import { buildVehicle } from "./game/garage/buildVehicle";
+import {
+	buildOf,
+	CarProgress,
+	carOf,
+	classPrize,
+	EMPTY_PROGRESS,
+	finishRun,
+	runsOfClass,
+} from "./game/progress/progress";
 import { creditsFor, RUN_MODE_IDS } from "./game/scoring/rules";
 import type { RunResult } from "./game/scoring/ScoreRun";
 import { summarize } from "./ui/score/scoreView";
@@ -131,6 +144,7 @@ class Game {
 	private canRender = false;
 	private dawn!: DawnTransition;
 	private opening!: GarageOpening;
+	private garage!: GarageVisit;
 	private readonly progress = new LoadProgress(compiledFraction);
 	private readonly loadingRing = new LoadingRing();
 	private readonly exposure = readExposure();
@@ -167,6 +181,10 @@ class Game {
 	/** Amanhecer da última troca de carro; o modelo completo espera por ele */
 	private vehicleDawn: Promise<void> = Promise.resolve();
 	private menuStore: MenuStore | null = null;
+	/** Onde o jogador está; nas configurações fica o destino, que a garagem não muda */
+	private location: PlaceId = GARAGE;
+	/** Carros do jogador montados, por id, até as peças deles mudarem */
+	private readonly builtCars = new Map<string, { car: CarProgress; definition: VehicleDefinition }>();
 
 	public ui!: UIManager;
 	public inputManager!: InputManager;
@@ -233,7 +251,7 @@ class Game {
 			quality: this.settings.getState().graphics.quality,
 			graphics: this.graphics,
 			resolutionScale: this.adaptiveResolution?.scale ?? 1,
-			track: this.settings.getState().game.trackId,
+			track: this.location,
 		}));
 
 		// linkando o renderizador ao container no HTML
@@ -253,7 +271,7 @@ class Game {
 				prepare: (object) => warmup.compile([object]),
 			},
 			night,
-			this.settings.getState().game,
+			this.place,
 		);
 		this.lightingManager = new LightingManager(this.scene, this.camera, this.environment.sun);
 		if (postSettings.enabled) {
@@ -287,6 +305,7 @@ class Game {
 				return entrance;
 			},
 		};
+		const vehicleManager = new VehicleManager();
 		this.player = new Player(
 			this.scene,
 			this.inputManager.frame,
@@ -296,6 +315,7 @@ class Game {
 			lightCar,
 			drivableCar(this.progressStore.getState().progress, this.settings.getState().game.vehicleId),
 			(id) => buildOf(carOf(this.progressStore.getState().progress, id)),
+			vehicleManager,
 		);
 		this.trafficLayer = new TrafficLayer(
 			this.scene,
@@ -313,7 +333,19 @@ class Game {
 			this.environment.surface,
 			this.physicsManager,
 		);
+		this.cameraController.reducedMotion = this.reducedMotion;
+		this.opening = new GarageOpening(this.cameraController, this.player, this.dawn);
+		const parked = new ParkedCars(
+			this.scene,
+			this.physicsManager,
+			vehicleManager,
+			firstCar,
+			(objects) => warmup.prepare(objects),
+			garageRoom.bays,
+		);
+		this.garage = this.createGarage(parked);
 		this.audio = new VehicleAudio(this.player, this.physicsManager, this.camera);
+		this.audio.prepare();
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
 		this.ui.mountRaceHud();
@@ -324,6 +356,7 @@ class Game {
 			if (!this.paused) this.syncGarage();
 		});
 		this.mountMenu();
+		this.garage.enter(this.reducedMotion ? "choosing" : "details");
 		this.applySettings(this.settings.getState());
 		this.settings.subscribe((now, before) => this.applySettings(now, before));
 		this.bindInputActions();
@@ -344,11 +377,8 @@ class Game {
 			this.lightingManager,
 		];
 
-		this.opening = new GarageOpening(this.cameraController, this.player, this.inputManager, this.dawn, (hint) =>
-			this.ui.setHint(hint),
-		);
 		// antes da primeira imagem, o tempo da primeira tomada correria sem ninguém ver
-		if (!this.reducedMotion) void firstImage.then(() => this.opening.start());
+		void firstImage.then(() => this.garage.startOpening());
 		this.opening.showWorld(worldReady, firstCar);
 
 		// redimensionamento de tela
@@ -357,9 +387,9 @@ class Game {
 		document.addEventListener("visibilitychange", () => {
 			if (document.hidden) this.progressStore.save();
 		});
-		// durante o passeio de abertura não há o que pausar
+		// na escolha do carro não há o que pausar
 		window.addEventListener("blur", () => {
-			if (!this.cameraController.isInspecting) this.setPaused(true);
+			if (!this.garage.choosing) this.setPaused(true);
 		});
 
 		// inicia o loop do jogo
@@ -473,6 +503,10 @@ class Game {
 	}
 
 	private resetCar(): void {
+		if (this.garage.active) {
+			this.garage.enter();
+			return;
+		}
 		this.player.resetCar();
 		this.trafficLayer.traffic?.clearAround();
 		this.scoreKeeper.run.breakCombo();
@@ -495,15 +529,19 @@ class Game {
 				},
 				selectLandscape: (landscape) => {
 					this.setPaused(false);
-					void this.goTo({ landscape });
+					this.changeRoad({ landscape });
 				},
 				selectTrack: (trackId) => {
 					this.setPaused(false);
 					void this.goTo({ trackId });
 				},
+				goToGarage: () => {
+					this.setPaused(false);
+					void this.goTo({ trackId: GARAGE });
+				},
 				newRoad: () => {
 					this.setPaused(false);
-					void this.goTo({ roadSeed: 1 + Math.floor(Math.random() * MAX_ROAD_SEED) });
+					this.changeRoad({ roadSeed: 1 + Math.floor(Math.random() * MAX_ROAD_SEED) });
 				},
 				trade: (change) => this.progressStore.commit(`compra:${Date.now()}`, change),
 				measure: (vehicleId, build) => this.figures.get(vehicleId, getVehicleDefinition(vehicleId)!, build),
@@ -525,10 +563,86 @@ class Game {
 				developer: this.developer,
 				exportPerformance: () => this.performanceManager.download(),
 			},
+			{
+				store: this.garage.store,
+				look: this.garage.look,
+				drive: this.garage.drive,
+				inspect: this.garage.inspect,
+				turnDestination: (step) => this.turnDestination(step),
+			},
 			this.player.vehicleId,
 		);
 		this.menuStore = menu?.store ?? null;
-		this.inputManager.onMenuCommand = this.menuStore?.command ?? null;
+	}
+
+	private createGarage(parked: ParkedCars): GarageVisit {
+		return new GarageVisit(
+			this.player,
+			this.cameraController,
+			this.opening,
+			parked,
+			() => this.environment.garage,
+			{
+				cars: () => {
+					const { garage } = this.progressStore.getState().progress;
+					const owned = garage.filter((id) => id in VEHICLE_DEFINITIONS);
+					// antes de escolher o primeiro carro, todos estão à mão
+					return owned.length > 0 ? owned : Object.keys(VEHICLE_DEFINITIONS);
+				},
+				definition: (id) => this.builtCar(id),
+				isNight: () => this.dawn.active,
+				takeCar: (id) => this.useCar(id),
+				onPhaseChange: () => this.showScreen(),
+				onStart: () => this.onDeparture(),
+				onLeave: () => void this.goTo({}),
+				turnDestination: (step) => this.turnDestination(step),
+				openShop: () => {
+					this.menuStore?.set({ tab: "Garagem" });
+					this.setPaused(true);
+				},
+			},
+		);
+	}
+
+	private builtCar(vehicleId: string): VehicleDefinition {
+		const car = carOf(this.progressStore.getState().progress, vehicleId);
+		let built = this.builtCars.get(vehicleId);
+		if (built?.car !== car) {
+			built = { car, definition: buildVehicle(getVehicleDefinition(vehicleId)!, buildOf(car)) };
+			this.builtCars.set(vehicleId, built);
+		}
+		return built.definition;
+	}
+
+	/** Lugar em que o jogador está, com as escolhas da estrada */
+	private get place(): Place {
+		return { ...this.settings.getState().game, trackId: this.location };
+	}
+
+	private turnDestination(step: number): void {
+		const index = TRACK_IDS.indexOf(this.settings.getState().game.trackId) + step;
+		this.settings.set("game", { trackId: TRACK_IDS[(index + TRACK_IDS.length) % TRACK_IDS.length] });
+	}
+
+	/** Outra paisagem ou outra estrada: na garagem, fica para a saída */
+	private changeRoad(change: Partial<Pick<Place, "landscape" | "roadSeed">>): void {
+		if (this.location === GARAGE) this.settings.set("game", change);
+		else void this.goTo(change);
+	}
+
+	/** O jogador confirmou o carro: o motor pega, e a câmera escolhida entra */
+	private onDeparture(): void {
+		this.cameraController.setMode(this.settings.getState().camera.mode);
+		if (!this.reducedMotion) this.ui.sweepGauges();
+	}
+
+	/** Dá a tela, o som e os comandos a quem está na frente: o menu, a garagem ou o carro */
+	private showScreen(): void {
+		const { paused, garage, inputManager } = this;
+		this.ui.show(paused ? "menu" : garage.choosing ? "garage" : "hud");
+		inputManager.onMenuCommand = (paused ? this.menuStore?.command : garage.command) ?? null;
+		inputManager.menuOpen = paused || garage.choosing;
+		this.audio.setPaused(paused || garage.choosing);
 	}
 
 	/** Muro de testes à direita do carro, paralelo a ele, para ouvir batidas e raspagens */
@@ -551,16 +665,15 @@ class Game {
 		if (paused === this.paused) return;
 		if (paused) this.relockPointer = this.inputManager.isPointerLocked;
 		this.paused = paused;
-		this.inputManager.menuOpen = paused;
-		this.audio.setPaused(paused);
-		this.ui.setPaused(paused);
+		this.showScreen();
 		if (paused) this.progressStore.save();
 		else this.syncGarage();
-		if (!paused && this.relockPointer) this.inputManager.lockPointer();
+		if (!paused && this.relockPointer && !this.garage.choosing) this.inputManager.lockPointer();
 	}
 
 	/** Segue as compras e vendas: troca um carro que não é mais do jogador e instala as peças, o que encerra a corrida */
 	private syncGarage(): void {
+		if (this.garage.active) this.garage.refresh();
 		const { vehicleId } = this.player;
 		const allowed = drivableCar(this.progressStore.getState().progress, vehicleId);
 		if (allowed !== vehicleId) this.selectVehicle(allowed);
@@ -572,10 +685,8 @@ class Game {
 
 	/** O veículo apareceu por inteiro: parado, o conta-giros faz a varredura da partida */
 	private onVehicleReveal(): void {
-		// com o passeio (ou o corte direto) na tela, entrar na câmera escolhida não dá salto
-		if (this.cameraController.isInspecting || this.reducedMotion)
-			this.cameraController.setMode(this.settings.getState().camera.mode);
-		if (!this.reducedMotion && Math.abs(this.player.getTelemetry().forwardSpeed) < 1) this.ui.sweepGauges();
+		if (!this.reducedMotion && !this.garage.active && Math.abs(this.player.getTelemetry().forwardSpeed) < 1)
+			this.ui.sweepGauges();
 	}
 
 	/** Atalho do teclado e do controle */
@@ -584,14 +695,21 @@ class Game {
 		else this.ui.notify(`${getVehicleDefinition(id)!.name}: à venda em Esc > Garagem`);
 	}
 
+	/** Na garagem, a câmera vai à vaga do carro, e ele só entra em uso quando o jogador confirma */
 	private selectVehicle(id: string): void {
+		// já de saída com ele: nada muda
+		if (this.garage.active && !this.garage.choosing && id === this.player.vehicleId) return;
+		if (this.garage.active && this.garage.lookAtCar(id)) return;
+		if (this.canPlayDawn()) this.vehicleDawn = this.playVehicleDawn();
+		this.useCar(id);
+	}
+
+	private useCar(id: string): void {
 		this.scoreKeeper.finish("saida");
 		this.settings.set("game", { vehicleId: id });
 		this.menuStore?.set({ vehicleId: id });
-		if (this.canPlayDawn()) this.vehicleDawn = this.playVehicleDawn();
 		void this.player.changeVehicle(id);
 		this.measureCar(id);
-		this.opening.frameVehicle();
 	}
 
 	/** Leva o carro para perto da próxima ponte ou do próximo túnel da estrada; de outra pista, vai para ela */
@@ -617,18 +735,36 @@ class Game {
 	 * Troca de lugar: sob a madrugada, o cenário muda e o carro vai para outro ponto; a onda revela o lugar novo
 	 * @param arrive põe o carro no lugar; sem ele, na largada
 	 */
-	private async goTo(place: Partial<Place>, arrive = () => this.player.returnToStart()): Promise<void> {
-		this.settings.set("game", place);
+	private async goTo(
+		{ trackId, ...road }: Partial<Place>,
+		arrive = () => this.player.returnToStart(),
+	): Promise<void> {
+		if (trackId === GARAGE) this.settings.set("game", road);
+		else this.settings.set("game", trackId ? { ...road, trackId } : road);
+		this.location = trackId ?? this.settings.getState().game.trackId;
+		this.menuStore?.set({ place: this.location });
 		const animated = this.canPlayDawn();
 		if (animated) {
 			await this.player.turnToLight();
 			this.dawn.cover();
 		}
-		this.environment.setPlace(this.settings.getState().game);
+		// sem animação, a madrugada só esconde o lugar enquanto ele carrega; na abertura, ela já está lá
+		const covers = !animated && !this.dawn.active;
+		if (covers) this.dawn.cover();
+		this.garage.exit();
+		this.environment.setPlace(this.place);
 		this.scoreKeeper.setRoad(this.environment.road);
-		arrive();
+		if (this.location === GARAGE) this.garage.enter();
+		else {
+			this.cameraController.setMode(this.settings.getState().camera.mode);
+			arrive();
+		}
 		this.rebuildTraffic();
 		this.cameraController.snap();
+		if (covers) {
+			await this.environment.trackReady;
+			this.dawn.drop();
+		}
 		if (!animated) return;
 		await Promise.all([this.waitNight(), this.environment.trackReady]);
 		await this.dawn.reveal();
@@ -689,8 +825,8 @@ class Game {
 	}
 
 	private rebuildTraffic(): void {
-		const { trackId, traffic, roadSeed } = this.settings.getState().game;
-		this.trafficLayer.rebuild(trackId === "rodovia" ? this.environment.road : null, traffic, roadSeed);
+		const { traffic, roadSeed } = this.settings.getState().game;
+		this.trafficLayer.rebuild(this.location === "rodovia" ? this.environment.road : null, traffic, roadSeed);
 	}
 
 	/** Na abertura, a madrugada já está na tela ou o passeio mostra o carro */
@@ -810,6 +946,7 @@ class Game {
 
 		// ler dispositivos de entrada antes de qualquer consumidor
 		this.inputManager.update();
+		this.garage.readControls(this.inputManager.frame);
 
 		this.followVehicle();
 		performanceManager.lap("mundo");
@@ -867,6 +1004,7 @@ class Game {
 		this.loadingRing.update(this.progress.value);
 		this.dawn.update(deltaTime, this.player.chassisPose, this.player.getDefinition().physics.size.x / 2);
 		this.opening.update(deltaTime);
+		this.garage.update();
 		this.renderer.toneMappingExposure = this.exposure * this.cameraController.fade;
 	}
 

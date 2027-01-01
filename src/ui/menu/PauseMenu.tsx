@@ -31,7 +31,7 @@ export default function PauseMenu(props: PauseMenuProps) {
 }
 
 function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
-	const { tab, vehicleId } = useSyncExternalStore(store.subscribe, store.getState);
+	const { tab, vehicleId, place } = useSyncExternalStore(store.subscribe, store.getState);
 	const state = useSyncExternalStore(settings.subscribe, settings.getState);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const vehicle = VEHICLE_DEFINITIONS[vehicleId];
@@ -68,6 +68,7 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 						<GameTab
 							{...tabProps}
 							vehicleId={vehicleId}
+							place={place}
 							progress={progress}
 							actions={actions}
 							onViewCar={(id) => {

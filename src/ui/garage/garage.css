@@ -1,0 +1,252 @@
+/* Por cima da imagem, sem fundo: um escurecido leve no canto garante a leitura */
+.garage,
+.garage-hint {
+	position: absolute;
+	color: var(--menu-ink);
+	font-size: calc(var(--u) * 17);
+	font-weight: 500;
+	white-space: nowrap;
+	text-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 12) rgba(0, 0, 0, 0.65);
+	animation: garage-enter 380ms var(--menu-ease) both;
+}
+
+.garage {
+	left: calc(env(safe-area-inset-left, 0px) + var(--u) * 60);
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--u) * 46);
+	display: grid;
+	justify-items: start;
+	gap: calc(var(--u) * 16);
+	pointer-events: auto;
+}
+
+/* invisível, mas pintada: com zero o navegador a pularia */
+.garage[inert] {
+	opacity: 0.001;
+	animation: none;
+	will-change: opacity;
+}
+
+.garage::before {
+	content: "";
+	position: absolute;
+	inset: -45% -45% -30% -30%;
+	z-index: -1;
+	pointer-events: none;
+	background: radial-gradient(closest-side, rgba(6, 5, 4, 0.4), transparent);
+}
+
+@keyframes garage-enter {
+	from {
+		opacity: 0;
+		transform: translateY(calc(var(--u) * 10));
+	}
+}
+
+:is(.garage, .garage-hint) button {
+	margin: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+/* Carro em foco */
+.garage-car {
+	animation: garage-car 260ms var(--menu-ease);
+}
+
+@keyframes garage-car {
+	from {
+		opacity: 0;
+		transform: translateX(calc(var(--u) * 14));
+	}
+}
+
+.garage h1 {
+	margin: 0;
+	font-size: calc(var(--u) * 54);
+	font-style: italic;
+	font-weight: 800;
+	font-stretch: 125%;
+	line-height: 1.1;
+	letter-spacing: -0.01em;
+}
+
+.garage-car p {
+	margin: calc(var(--u) * 8) 0 0;
+	font-size: calc(var(--u) * 20);
+}
+
+.garage-strengths {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--u) * 22);
+	min-height: calc(var(--u) * 34);
+	margin-top: calc(var(--u) * 8);
+	font-size: calc(var(--u) * 20);
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Vagas */
+.garage-bays,
+.garage-destination {
+	display: flex;
+	align-items: center;
+}
+
+.garage-bays {
+	margin-left: calc(var(--u) * -14);
+}
+
+.garage .garage-bay {
+	width: calc(var(--u) * 46);
+	height: calc(var(--u) * 30);
+	padding: 0 calc(var(--u) * 4);
+}
+
+.garage-bay::before {
+	content: "";
+	display: block;
+	height: calc(var(--u) * 5);
+	border-radius: calc(var(--u) * 2);
+	background: rgba(255, 255, 255, 0.6);
+	transform: skewX(-12deg);
+	transition: background-color 180ms;
+}
+
+.garage-bay[data-empty]::before {
+	background: rgba(255, 255, 255, 0.24);
+}
+
+.garage-bay[aria-current="true"]::before {
+	background: var(--menu-accent);
+}
+
+.garage .garage-arrow {
+	display: grid;
+	place-items: center;
+	width: calc(var(--u) * 36);
+	height: calc(var(--u) * 36);
+}
+
+.garage .garage-arrow:disabled {
+	opacity: 0.25;
+	cursor: default;
+}
+
+.garage-arrow svg {
+	width: calc(var(--u) * 9);
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* Destino */
+.garage-destination b {
+	min-width: calc(var(--u) * 170);
+	font-size: calc(var(--u) * 20);
+	font-weight: 700;
+	text-align: center;
+}
+
+.garage-destination span {
+	margin-right: calc(var(--u) * 10);
+}
+
+/* Ações */
+.garage-actions {
+	display: flex;
+	gap: calc(var(--u) * 16);
+	margin-left: calc(var(--u) * 6);
+	text-shadow: none;
+}
+
+.garage .menu-skew {
+	padding: calc(var(--u) * 15) calc(var(--u) * 32);
+	font-size: calc(var(--u) * 21);
+}
+
+.garage .garage-drive {
+	color: var(--menu-on-accent);
+}
+
+.garage .garage-drive::before {
+	border-color: transparent;
+	background: linear-gradient(180deg, var(--menu-accent-light), var(--menu-accent));
+}
+
+.garage-drive:hover::before {
+	background: var(--menu-accent-light);
+}
+
+.garage .menu-skew:active {
+	transform: translateY(1px);
+}
+
+.garage :is(.garage-bay, .garage-arrow):focus-visible {
+	outline: calc(var(--u) * 2) solid var(--menu-ink);
+}
+
+.garage .menu-skew:focus-visible {
+	outline: none;
+}
+
+.garage .menu-skew:focus-visible::before {
+	outline-color: var(--menu-ink);
+}
+
+/* Teclas */
+.garage-keys {
+	margin: 0;
+	word-spacing: calc(var(--u) * 3);
+}
+
+.garage-hint {
+	left: 50%;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--u) * 46);
+	display: flex;
+	gap: calc(var(--u) * 12);
+	pointer-events: auto;
+	translate: -50%;
+	font-size: calc(var(--u) * 20);
+	word-spacing: calc(var(--u) * 4);
+}
+
+.garage-hint button {
+	font: inherit;
+	text-shadow: inherit;
+	padding: calc(var(--u) * 10);
+	word-spacing: inherit;
+}
+
+.garage-hint button:hover {
+	color: var(--menu-accent-light);
+}
+
+:is(.garage-keys, .garage-hint) kbd {
+	display: inline-block;
+	min-width: calc(var(--u) * 26);
+	margin-left: calc(var(--u) * 14);
+	padding: calc(var(--u) * 2) calc(var(--u) * 7);
+	border: 1px solid rgba(255, 255, 255, 0.4);
+	border-radius: calc(var(--u) * 5);
+	font-size: calc(var(--u) * 15);
+	font-weight: 700;
+	text-align: center;
+}
+
+:is(.garage-keys, .garage-hint) kbd:first-child,
+:is(.garage-keys, .garage-hint) kbd + kbd {
+	margin-left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.garage,
+	.garage-hint,
+	.garage-car {
+		animation: none;
+	}
+}

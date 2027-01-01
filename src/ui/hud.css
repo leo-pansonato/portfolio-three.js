@@ -23,8 +23,9 @@
 	transition: opacity var(--hud-fade-ms) var(--hud-ease-in-out);
 }
 
+/* pintado mesmo invisível (com zero, o navegador o pularia): a primeira pintura travaria a partida */
 .hud[data-visible="false"] {
-	opacity: 0;
+	opacity: 0.001;
 }
 
 .hud-cluster {

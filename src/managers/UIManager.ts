@@ -16,6 +16,7 @@ import type { HudMode } from "../settings/settings";
 import type { UnitSettings } from "../settings/units";
 import { MenuActions, MountedMenu, mountMenu } from "../ui/menu/mountMenu";
 import type { TelemetryPageId } from "../ui/telemetry/pages";
+import type { GarageControls } from "../ui/garage/GarageScreen";
 import type { PerformanceReading, TelemetrySource } from "../ui/telemetry/TelemetryFeed";
 
 /** Duração de um aviso passageiro (s) */
@@ -113,17 +114,18 @@ export default class UIManager extends GameComponent {
 		settings: SettingsStore,
 		progress: ProgressStore,
 		actions: MenuActions,
+		garage: GarageControls,
 		vehicleId: string,
 	): MountedMenu | null {
 		const container = document.getElementById("menu");
-		if (container) this.menu = mountMenu(container, settings, progress, actions, vehicleId);
+		if (container) this.menu = mountMenu(container, settings, progress, actions, garage, vehicleId);
 		return this.menu;
 	}
 
-	/** Abre ou fecha o menu de pausa, no lugar do HUD */
-	setPaused(paused: boolean): void {
-		this.menu?.store.set({ open: paused });
-		this.raceHud?.store.setVisible(!paused);
+	/** O que ocupa a tela: o menu de pausa, a garagem ou o painel do carro */
+	show(screen: "menu" | "garage" | "hud"): void {
+		this.menu?.store.set({ open: screen === "menu" });
+		this.raceHud?.store.setVisible(screen === "hud");
 	}
 
 	setUnits(units: UnitSettings): void {

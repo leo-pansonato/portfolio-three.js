@@ -1,6 +1,5 @@
 import CameraController from "../components/CameraController";
 import Player from "../components/Player";
-import { InputFrame, LookInput } from "../input/InputFrame";
 import * as THREE from "three";
 import DawnTransition from "../render/DawnTransition";
 import { ModelEntrance } from "../render/VehicleView";
@@ -13,18 +12,11 @@ const BRAKE_LIGHT_DELAY = 1.2;
 const BRAKE_LIGHT_RISE = 0.35;
 /** Tomadas que mostram a traseira do carro */
 const REAR_SHOTS: readonly (string | null)[] = ["lanterna", "traseira"];
-/** Comando a partir do qual o jogador assumiu o volante (0–1) */
-const TAKEOVER_INPUT = 0.05;
-
-interface Controls {
-	readonly frame: Readonly<InputFrame>;
-	readonly look: Readonly<LookInput>;
-}
 
 /**
  * Abertura do jogo: a câmera passeia pelos detalhes do carro, primeiro o de luz e depois o real, até o jogador
- * assumir o volante (direção, clique ou C). O amanhecer revela o cenário e uma varredura lenta, o carro, dentro da
- * tomada em cena; se o jogador já estiver dirigindo quando o cenário ficar pronto, ele entra sem esperar o carro.
+ * escolher outra coisa (GarageVisit), que encerra a inspeção. O amanhecer revela o cenário e uma varredura lenta, o carro, dentro da
+ * tomada em cena; se o passeio já tiver acabado quando o cenário ficar pronto, ele entra sem esperar o carro.
  */
 export default class GarageOpening {
 	/** Houve passeio; `playing` diz se ainda há */
@@ -35,27 +27,18 @@ export default class GarageOpening {
 	private shot: string | null = null;
 	private shotTime = 0;
 	private entrance: Promise<ModelEntrance> | null = null;
-	private resolveTakeover!: () => void;
-	private readonly takeover = new Promise<void>((resolve) => (this.resolveTakeover = resolve));
+	private endTour!: () => void;
+	private readonly tourEnded = new Promise<void>((resolve) => (this.endTour = resolve));
 
 	constructor(
 		private readonly camera: CameraController,
 		private readonly player: Player,
-		private readonly controls: Controls,
 		private readonly dawn: DawnTransition,
-		private readonly setHint: (hint: string | null) => void,
 	) {}
 
 	/** Começa o passeio; sem isto (movimento reduzido), o cenário aparece direto */
 	start(): void {
 		this.started = this.playing = true;
-		this.setHint("Acelere para assumir o volante");
-		this.frameVehicle();
-	}
-
-	/** O veículo mudou: as tomadas dependem das medidas dele */
-	frameVehicle(): void {
-		if (!this.playing) return;
 		this.camera.startInspection((shot) => {
 			this.shot = shot;
 			this.shotTime = 0;
@@ -87,15 +70,10 @@ export default class GarageOpening {
 			this.brakeHeat = Math.min(1, this.brakeHeat + deltaTime / BRAKE_WARM_TIME);
 			this.player.warmBrakes(this.brakeHeat * BRAKE_SHOW_TEMPERATURE);
 		}
-		const { throttle, brake, steer, handbrake } = this.controls.frame;
-		const driving = throttle + brake + Math.abs(steer) > TAKEOVER_INPUT || handbrake;
-		if (driving || this.controls.look.pointerLocked) this.camera.stopInspection();
-		// também quando a tecla de câmera encerrou o passeio
 		if (this.camera.isInspecting) return;
 		this.playing = false;
 		this.player.showBrakeLights(0);
-		this.setHint(null);
-		this.resolveTakeover();
+		this.endTour();
 	}
 
 	private async play(worldReady: Promise<void>, carReady: Promise<void>): Promise<ModelEntrance> {
@@ -104,7 +82,7 @@ export default class GarageOpening {
 			this.dawn.drop();
 			return "direta";
 		}
-		await Promise.race([carReady, this.takeover]);
+		await Promise.race([carReady, this.tourEnded]);
 		// trocar de veículo durante a espera recomeça o passeio: tenta de novo
 		while (this.playing && this.camera.isInspecting) if (await this.camera.inspectionRevealTime()) break;
 		const dawnPastCar = this.dawn.reveal();

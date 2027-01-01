@@ -7,7 +7,7 @@ function createLighting() {
 	const scene = new THREE.Scene();
 	const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 1000);
 	const sun = { color: new THREE.Color(), intensity: 5, direction: new THREE.Vector3(0, 1, 0) };
-	return { scene, camera, lighting: new LightingManager(scene, camera, sun) };
+	return { scene, camera, sun, lighting: new LightingManager(scene, camera, sun) };
 }
 
 afterEach(() => devMode.setEnabled(false));
@@ -102,6 +102,21 @@ describe("LightingManager", () => {
 		camera.updateProjectionMatrix();
 		lighting.update(1 / 60);
 		expect(width()).toBeLessThan(wide);
+		lighting.dispose();
+	});
+
+	it("sem sol, nenhuma sombra é refeita; quando ele volta, todas são", () => {
+		const { scene, sun, lighting } = createLighting();
+		const shadows = scene.children
+			.filter((child) => child instanceof THREE.DirectionalLight)
+			.map(({ shadow }) => Object.assign(shadow, { map: new THREE.WebGLRenderTarget(1, 1), needsUpdate: false }));
+		const redrawn = () => shadows.filter((shadow) => shadow.autoUpdate || shadow.needsUpdate).length;
+		sun.intensity = 0;
+		lighting.update(1 / 60);
+		expect(redrawn()).toBe(0);
+		sun.intensity = 5;
+		lighting.update(1 / 60);
+		expect(redrawn()).toBe(4);
 		lighting.dispose();
 	});
 

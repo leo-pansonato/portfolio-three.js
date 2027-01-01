@@ -88,6 +88,9 @@ export default class VehicleAudio {
 	private sampledEngine: SampledEngine | null = null;
 	private body: BodyContactSampler | null = null;
 
+	/** Dispositivo já aberto; vira `context` no primeiro toque */
+	private device: AudioContext | null = null;
+
 	private readonly params = createVehicleSoundParams();
 	private definition: Readonly<VehicleDefinition> | null = null;
 	private readonly stage = new SoundStage();
@@ -199,8 +202,13 @@ export default class VehicleAudio {
 		this.sampledEngine = null;
 		this.body?.dispose();
 		this.body = null;
-		void this.context?.close();
-		this.context = null;
+		void this.device?.close();
+		this.device = this.context = null;
+	}
+
+	/** Abre o dispositivo de som durante a abertura: no primeiro toque, travaria a imagem por ~90 ms */
+	prepare(): void {
+		this.device ??= new AudioContext(CONTEXT_OPTIONS);
 	}
 
 	private start(): void {
@@ -208,8 +216,11 @@ export default class VehicleAudio {
 			this.applySuspension();
 			return;
 		}
-		const context = new AudioContext(CONTEXT_OPTIONS);
+		this.prepare();
+		const context = this.device!;
 		this.context = context;
+		// só dentro do toque do jogador o navegador deixa o som começar
+		void context.resume();
 		window.removeEventListener("pointerdown", this.startBound);
 		this.build(context);
 		this.applySuspension();

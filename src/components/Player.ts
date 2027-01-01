@@ -5,6 +5,7 @@ import { sameBuild, STOCK_BUILD, VehicleBuild } from "../data/vehicles/build";
 import { buildVehicle } from "../game/garage/buildVehicle";
 import { InputFrame } from "../input/InputFrame";
 import LightCar from "../render/LightCar";
+import type VehicleManager from "../managers/VehicleManager";
 import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
 import { DEFAULT_STEERING } from "../input/steering";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
@@ -58,11 +59,13 @@ export default class Player extends Entity {
 		vehicleId = "bmw_f82",
 		/** Peças instaladas em cada carro, por id; lidas quando o carro é montado */
 		private readonly buildOf: (vehicleId: string) => VehicleBuild = () => STOCK_BUILD,
+		/** O mesmo de quem mais mostra carros, para os modelos serem um só na placa de vídeo */
+		vehicleManager?: VehicleManager,
 	) {
 		super(scene);
 		this.input = input;
 		this.physicsManager = physicsManager;
-		this.view = new VehicleView(scene, physicsManager, surface, undefined, preparation, lightCar);
+		this.view = new VehicleView(scene, physicsManager, surface, vehicleManager, preparation, lightCar);
 
 		this.currentVehicleId = vehicleId;
 		this.initVehicle();
@@ -247,6 +250,15 @@ export default class Player extends Entity {
 	/** Preferência do sistema por menos movimento: a troca de modelo é direta */
 	set reducedMotion(reduced: boolean) {
 		this.view.reducedMotion = reduced;
+	}
+
+	/** Um modelo igual já está no lugar do próximo carro, que então entra sem transição */
+	get standIn(): boolean {
+		return this.view.standIn;
+	}
+
+	set standIn(standIn: boolean) {
+		this.view.standIn = standIn;
 	}
 
 	/** O modelo completo já apareceu por inteiro */
