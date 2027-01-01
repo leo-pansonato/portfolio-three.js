@@ -21,6 +21,8 @@ export interface ScoreView {
 
 export interface RunSummary extends RunResult {
 	readonly credits: number;
+	/** Parte dos créditos que é o prêmio de estreia na classe */
+	readonly prize: number;
 	/** A melhor da classe neste modo */
 	readonly record: boolean;
 	/** Índice do carro na corrida */
@@ -67,10 +69,18 @@ export function viewScore(
 	return { mode, lives, lightHits, shoulder, interior, manual, passes, lastPass, lastPassPoints, rank };
 }
 
-/** @param best melhores corridas do modo, na classe do carro, antes desta */
-export function summarize(result: RunResult, best: readonly RunRecord[], index: number | null): RunSummary {
+/**
+ * @param best melhores corridas do modo, na classe do carro, antes desta
+ * @param prize prêmio de estreia na classe (créditos)
+ */
+export function summarize(
+	result: RunResult,
+	best: readonly RunRecord[],
+	index: number | null,
+	prize: number,
+): RunSummary {
 	const record = result.points > (best[0]?.points ?? 0);
-	return { ...result, credits: creditsFor(result.points), record, index };
+	return { ...result, credits: creditsFor(result.points) + prize, prize, record, index };
 }
 
 const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

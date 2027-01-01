@@ -51,6 +51,9 @@ export const BONUSES = { interior: 1.2, manual: 1.1 } as const;
 /** Pontos que valem um crédito */
 export const POINTS_PER_CREDIT = 1000;
 
+/** Prêmio único pela primeira corrida em cada classe (créditos) */
+export const CLASS_PRIZE = 1500;
+
 export function creditsFor(points: number): number {
 	return Math.floor(points / POINTS_PER_CREDIT);
 }
