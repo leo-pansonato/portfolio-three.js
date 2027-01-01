@@ -41,6 +41,8 @@ export interface Place {
 export interface SceneryDetail {
 	readonly textures: TextureDetail;
 	readonly vegetation: VegetationDetail;
+	/** Lado da imagem refletida no piso da garagem sobre o da tela; 0 = sem reflexo */
+	readonly reflections: number;
 }
 
 /** Com o que o cenário é desenhado; sem isto (testes), só as formas */
@@ -136,9 +138,9 @@ export default class Environment extends GameComponent {
 		this.ready = this.load();
 	}
 
-	private createScenery({ textures, vegetation }: SceneryDetail): Scenery {
+	private createScenery({ textures, vegetation, reflections }: SceneryDetail): Scenery {
 		const { renderer, prepare } = this.drawing!;
-		return { renderer, textures, assets: new BiomeAssets(renderer, textures), vegetation, prepare };
+		return { renderer, textures, assets: new BiomeAssets(renderer, textures), vegetation, reflections, prepare };
 	}
 
 	private createTrack(): Track {
@@ -261,7 +263,7 @@ export default class Environment extends GameComponent {
 		if (this.disposed || detail !== this.detail) return;
 		const before = this.scenery;
 		const sharper = !isSame(detail.textures, before.textures);
-		this.scenery = sharper ? this.createScenery(detail) : { ...before, vegetation: detail.vegetation };
+		this.scenery = sharper ? this.createScenery(detail) : { ...before, ...detail };
 		this.track.setScenery?.(this.scenery);
 		if (!sharper) return;
 		before.assets.dispose();

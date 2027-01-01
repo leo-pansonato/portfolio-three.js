@@ -5,6 +5,7 @@ import garage from "../../data/world/garage.json";
 import { disposeObjects } from "../disposeObjects";
 import { uploadTextures } from "../gpuWarmup";
 import CarShadows from "./CarShadows";
+import FloorReflection from "./FloorReflection";
 import { applyRoomLight } from "./roomMaterial";
 
 /** Brilho das lâmpadas e da luz do dia atrás dos portões, na escala de luz da cena */
@@ -21,6 +22,7 @@ export default class GarageRoom {
 	private constructor(
 		readonly object: THREE.Group,
 		readonly shadows: CarShadows,
+		readonly reflection: FloorReflection,
 	) {
 		this.gates = garage.bays.map((_, bay) => {
 			const leaf = object.getObjectByName(`gate_${bay}`)!;
@@ -28,12 +30,13 @@ export default class GarageRoom {
 		});
 	}
 
-	static async load(renderer: THREE.WebGLRenderer, anisotropy: number): Promise<GarageRoom> {
+	static async load(renderer: THREE.WebGLRenderer, scene: THREE.Scene, anisotropy: number): Promise<GarageRoom> {
 		const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-		const { scene } = await loader.loadAsync("assets/garage/garage.glb");
+		const { scene: room } = await loader.loadAsync("assets/garage/garage.glb");
 		const shadows = new CarShadows(renderer);
+		const reflection = new FloorReflection(renderer, scene);
 		const textures = new Set<THREE.Texture>();
-		scene.traverse((object) => {
+		room.traverse((object) => {
 			if (!(object instanceof THREE.Mesh)) return;
 			const material = object.material as THREE.MeshStandardMaterial;
 			const glow = GLOW[material.name];
@@ -42,7 +45,7 @@ export default class GarageRoom {
 				(object.material as THREE.MeshBasicMaterial).color.setRGB(...glow);
 				return;
 			}
-			applyRoomLight(material, shadows.map);
+			applyRoomLight(material, shadows.map, reflection.uniforms);
 			for (const texture of [material.map, material.normalMap, material.roughnessMap]) {
 				if (!texture) continue;
 				texture.anisotropy = anisotropy;
@@ -50,7 +53,7 @@ export default class GarageRoom {
 			}
 		});
 		await Promise.all([uploadTextures(renderer, textures), shadows.compile()]);
-		return new GarageRoom(scene, shadows);
+		return new GarageRoom(room, shadows, reflection);
 	}
 
 	/** @param open 0 = fechado, 1 = recolhido acima do vão */
@@ -62,5 +65,6 @@ export default class GarageRoom {
 	dispose(): void {
 		disposeObjects([this.object]);
 		this.shadows.dispose();
+		this.reflection.dispose();
 	}
 }

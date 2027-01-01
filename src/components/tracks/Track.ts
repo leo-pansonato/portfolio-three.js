@@ -15,6 +15,8 @@ export interface Scenery {
 	readonly textures: TextureDetail;
 	readonly assets: BiomeAssets;
 	readonly vegetation: VegetationDetail;
+	/** Lado da imagem refletida no piso da garagem sobre o da tela; 0 = sem reflexo */
+	readonly reflections: number;
 	/** Configura os materiais de um objeto que já está na cena e compila os shaders dele */
 	readonly prepare: (object: THREE.Object3D) => Promise<void>;
 }

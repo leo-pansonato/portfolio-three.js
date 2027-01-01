@@ -51,6 +51,7 @@ import {
 	GRAPHICS_PRESETS,
 	GraphicsDetail,
 	SHADOW_DISTANCES,
+	REFLECTIONS,
 	SHADOW_LEVELS,
 	TEXTURE_FILTERS,
 	TEXTURE_LEVELS,
@@ -101,10 +102,11 @@ const MAX_PIXEL_RATIO = 2;
 /** Folga do limite de quadros (ms): os quadros do navegador não chegam em intervalos exatos */
 const FRAME_LIMIT_SLACK = 2;
 
-function sceneryDetail({ textures, filter, vegetation }: GraphicsDetail): SceneryDetail {
+function sceneryDetail({ textures, filter, vegetation, reflections }: GraphicsDetail): SceneryDetail {
 	return {
 		textures: { maxSize: TEXTURE_LEVELS[textures].size, anisotropy: TEXTURE_FILTERS[filter].samples },
 		vegetation: VEGETATION_LEVELS[vegetation],
+		reflections: REFLECTIONS[reflections].scale,
 	};
 }
 
@@ -1056,8 +1058,12 @@ class Game {
 	}
 
 	render(): void {
-		if (!this.canRender) this.renderer.clear();
-		else if (this.postProcessing) this.postProcessing.render();
+		if (!this.canRender) {
+			this.renderer.clear();
+			return;
+		}
+		this.environment.garage?.drawReflection(this.camera);
+		if (this.postProcessing) this.postProcessing.render();
 		else this.renderer.render(this.scene, this.camera);
 	}
 }

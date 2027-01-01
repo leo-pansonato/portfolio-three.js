@@ -9,6 +9,7 @@ import {
 	GraphicsPreset,
 	MOTION_BLUR,
 	presetOf,
+	REFLECTIONS,
 	SHADOW_DISTANCES,
 	SHADOW_LEVELS,
 	TEXTURE_FILTERS,
@@ -70,6 +71,12 @@ const DETAILS = [
 		label: "Desfoque de movimento",
 		hint: "Rastro na pista e nas rodas em velocidade",
 		levels: MOTION_BLUR,
+	},
+	{
+		key: "reflections",
+		label: "Reflexos no piso",
+		hint: "Os carros refletidos no chão da garagem",
+		levels: REFLECTIONS,
 	},
 ] as const;
 
