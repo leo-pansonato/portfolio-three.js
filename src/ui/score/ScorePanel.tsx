@@ -6,6 +6,7 @@ import { VEHICLE_DEFINITIONS } from "../../data/vehicles";
 import type { RunRecord } from "../../game/progress/progress";
 import { COMBO_TIME, LIGHT_HITS, LIVES, RUN_MODES } from "../../game/scoring/rules";
 import type ScoreRun from "../../game/scoring/ScoreRun";
+import ClassBadge from "../ClassBadge";
 import type HudStore from "../HudStore";
 import { END_NAMES, formatClock, formatMultiplier, formatPoints, PASS_NAMES, RunSummary, ScoreView } from "./scoreView";
 
@@ -129,13 +130,16 @@ export default function ScorePanel({ store, score }: { store: HudStore; score: S
 	);
 }
 
-/** As melhores corridas do modo, com a atual no lugar em que está */
+/** As melhores corridas do modo na classe do carro, com a atual no lugar em que está */
 function Board({ store, score }: { store: HudStore; score: ScoreView }) {
-	const rows: (RunRecord | null)[] = [...store.getState().bestRuns[score.mode]];
+	const { bestRuns, carIndex } = store.getState();
+	const rows: (RunRecord | null)[] = [...bestRuns[score.mode]];
 	rows.splice(score.rank, 0, null);
 	return (
 		<div className="score-board">
-			<h2>Melhores corridas</h2>
+			<h2>
+				Melhores na classe <ClassBadge index={carIndex} />
+			</h2>
 			<ol>
 				{rows.slice(0, BOARD_ROWS).map((run, i) => (
 					<li key={i} data-now={run === null}>
@@ -151,14 +155,14 @@ function Board({ store, score }: { store: HudStore; score: ScoreView }) {
 
 /** Resultado da corrida que acabou de terminar */
 export function RunCard({ summary }: { summary: RunSummary }) {
-	const { points, passes, bestCombo, credits, record, end } = summary;
+	const { points, passes, bestCombo, credits, record, end, index } = summary;
 	return (
 		<section className="score score--done" role="status">
 			<div className="score-panel">
 				<div className="score-main">
 					<h2>
 						{END_NAMES[end]}
-						{record && <em>Novo recorde</em>}
+						<ClassBadge index={index} missing="Sem classe" />
 					</h2>
 					<div className="score-bar">
 						<strong>{formatPoints(points)} PTS</strong>
@@ -179,6 +183,11 @@ export function RunCard({ summary }: { summary: RunSummary }) {
 					</div>
 				</div>
 			</div>
+			{record && (
+				<div className="score-notes">
+					<p className="score-record">Novo recorde da classe</p>
+				</div>
+			)}
 		</section>
 	);
 }

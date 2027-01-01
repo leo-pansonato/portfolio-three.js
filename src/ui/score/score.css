@@ -182,6 +182,12 @@
 	font-weight: 700;
 }
 
+.score-board h2 {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
 .score-board ol {
 	display: grid;
 	gap: calc(var(--hud-u) * 5);
@@ -250,9 +256,8 @@
 	font-size: calc(var(--hud-u) * 20);
 }
 
-.score--done em {
-	color: var(--score-orange);
-	font-style: normal;
+.score-record {
+	color: #ffb258;
 }
 
 .score--done .score-stats {

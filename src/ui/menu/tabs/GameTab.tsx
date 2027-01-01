@@ -9,7 +9,7 @@ import { RUN_MODE_IDS, RUN_MODES } from "../../../game/scoring/rules";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import { keyLabel, resolveKeys } from "../../../settings/keys";
 import { Action, Choice, SkewButton } from "../controls";
-import { CarClass } from "../garage/ClassBadge";
+import CarClass from "../garage/CarClass";
 import { carNote } from "../garage/labels";
 import type { MenuActions } from "../mountMenu";
 import ProgressCard from "../ProgressCard";
@@ -105,7 +105,7 @@ export default function GameTab({ settings, state, vehicleId, progress, actions,
 						/>
 					</div>
 				</div>
-				<ProgressCard progress={progress} units={state.units} />
+				<ProgressCard progress={progress} units={state.units} mode={state.game.scoring} />
 			</div>
 		</>
 	);

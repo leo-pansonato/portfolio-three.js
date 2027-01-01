@@ -11,8 +11,8 @@ import type { SurfaceProbe } from "../../world/SurfaceProbe";
 
 /** Passo da medição (s) */
 export const STEP = 1 / 60;
-/** Passos entre uma pausa e outra: poucos milissegundos de conta */
-const SLICE = 100;
+/** Passos entre uma pausa e outra: cerca de 1 ms de conta */
+const SLICE = 20;
 /** Ninguém leva mais que isto numa fase (passos) */
 const PHASE_LIMIT = 180 / STEP;
 

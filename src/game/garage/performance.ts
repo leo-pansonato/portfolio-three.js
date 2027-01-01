@@ -27,6 +27,10 @@ export function performanceIndex(lap: number): number {
 	return Math.min(MAX_INDEX, Math.max(MIN_INDEX, Math.round(REFERENCE_INDEX * squared * squared)));
 }
 
+export function isIndex(value: unknown): value is number {
+	return Number.isInteger(value) && (value as number) >= MIN_INDEX && (value as number) <= MAX_INDEX;
+}
+
 export function classOf(index: number): PerformanceClass {
 	return PERFORMANCE_CLASSES.find(({ limit }) => index <= limit)!.name;
 }

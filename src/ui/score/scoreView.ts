@@ -21,7 +21,10 @@ export interface ScoreView {
 
 export interface RunSummary extends RunResult {
 	readonly credits: number;
+	/** A melhor da classe neste modo */
 	readonly record: boolean;
+	/** Índice do carro na corrida */
+	readonly index: number | null;
 }
 
 export const PASS_NAMES: Readonly<Record<PassKind, string>> = {
@@ -64,10 +67,10 @@ export function viewScore(
 	return { mode, lives, lightHits, shoulder, interior, manual, passes, lastPass, lastPassPoints, rank };
 }
 
-/** @param best melhores corridas do modo antes desta */
-export function summarize(result: RunResult, best: readonly RunRecord[]): RunSummary {
+/** @param best melhores corridas do modo, na classe do carro, antes desta */
+export function summarize(result: RunResult, best: readonly RunRecord[], index: number | null): RunSummary {
 	const record = result.points > (best[0]?.points ?? 0);
-	return { ...result, credits: creditsFor(result.points), record };
+	return { ...result, credits: creditsFor(result.points), record, index };
 }
 
 const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

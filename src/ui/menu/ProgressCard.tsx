@@ -1,11 +1,13 @@
 import { ChangeEvent, useRef, useState, useSyncExternalStore } from "react";
 
 import { VEHICLE_DEFINITIONS } from "../../data/vehicles";
+import type { RunMode } from "../../game/scoring/rules";
 import type { Progress } from "../../game/progress/progress";
 import { openFile } from "../../persistence/progressRecord";
 import type ProgressStore from "../../persistence/ProgressStore";
 import type { ProgressStatus } from "../../persistence/ProgressStore";
 import { formatLength, UnitSettings } from "../../settings/units";
+import BestRuns from "./BestRuns";
 import { SkewButton } from "./controls";
 
 const STATUS_TEXT: Readonly<Record<ProgressStatus, string>> = {
@@ -27,8 +29,15 @@ function download(text: string): void {
 	URL.revokeObjectURL(link.href);
 }
 
-/** Créditos, distância de cada carro, situação da gravação e o arquivo de cópia */
-export default function ProgressCard({ progress: store, units }: { progress: ProgressStore; units: UnitSettings }) {
+interface ProgressCardProps {
+	progress: ProgressStore;
+	units: UnitSettings;
+	/** Modo de corrida escolhido */
+	mode: RunMode | "off";
+}
+
+/** Créditos, distância de cada carro, situação da gravação, o arquivo de cópia e as melhores corridas */
+export default function ProgressCard({ progress: store, units, mode }: ProgressCardProps) {
 	const { status, progress } = useSyncExternalStore(store.subscribe, store.getState);
 	const fileRef = useRef<HTMLInputElement>(null);
 	/** Lido do arquivo e à espera da confirmação */
@@ -71,6 +80,7 @@ export default function ProgressCard({ progress: store, units }: { progress: Pro
 				</>
 			)}
 			<input ref={fileRef} type="file" accept="application/json" hidden onChange={(event) => void read(event)} />
+			<BestRuns runs={progress.runs} mode={mode === "off" ? "livre" : mode} />
 		</aside>
 	);
 }
