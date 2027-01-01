@@ -21,7 +21,7 @@ export interface Plant {
 
 /** O que o espalhamento pergunta ao terreno */
 export interface PlantingGround {
-	/** Altura (m) e inclinação do terreno em (x, z) */
+	/** Altura (m; NaN onde não há chão) e inclinação do terreno em (x, z) */
 	height(x: number, z: number, slope: { x: number; z: number }): number;
 	/** Distância até o fim do acostamento (m; negativa sobre a via); Infinity longe da estrada */
 	roadClearance(x: number, z: number): number;
@@ -87,6 +87,7 @@ export function scatter(
 						density *= biome === blend.to ? stage(blend.t, 0.35, 1) : 1 - stage(blend.t, 0, 0.65);
 					if (chance >= density || ground.roadClearance(x, z) < rule.clearance) continue;
 					const y = ground.height(x, z, slope);
+					if (Number.isNaN(y)) continue;
 					if (slope.x * slope.x + slope.z * slope.z > rule.maxSlope * rule.maxSlope) continue;
 					const [small, large] = rule.scale;
 					const grown = random(seed, system, i, j, 4);

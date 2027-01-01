@@ -1,3 +1,9 @@
+/** Lados da boca de um túnel, em `TerrainGrid.mouth` */
+export enum Mouth {
+	FLOOR = 1,
+	ROOF = 2,
+}
+
 /**
  * Alturas de um quadrado do terreno em grade regular. Cada quadrado da grade são dois triângulos com a diagonal de
  * (x + 1, z) a (x, z + 1): a mesma forma no desenho, na consulta das rodas e no colisor do Rapier.
@@ -9,6 +15,8 @@ export default class TerrainGrid {
 	readonly normals: Float32Array;
 	/** Pontos por baixo da estrada: um triângulo só com eles não precisa ser desenhado */
 	readonly covered: Uint8Array;
+	/** Perto da boca de um túnel: o ponto é do chão da via ou do morro sobre ela. null onde não há boca */
+	mouth: Uint8Array | null = null;
 
 	/**
 	 * @param x canto de menor x e z no mundo (m)
@@ -27,13 +35,24 @@ export default class TerrainGrid {
 		this.covered = new Uint8Array(points);
 	}
 
-	/** Altura (m) num ponto do mundo dentro do quadrado; escreve a inclinação (m por m, em x e z) em `slope` */
+	/** O quadrado (ix, iz) da grade é o vão da boca de um túnel: nem se vê nem segura nada */
+	isOpening(ix: number, iz: number): boolean {
+		if (!this.mouth) return false;
+		const corner = iz + ix * (this.quads + 1);
+		const line = this.quads + 1;
+		const seen =
+			this.mouth[corner] | this.mouth[corner + 1] | this.mouth[corner + line] | this.mouth[corner + line + 1];
+		return seen === (Mouth.FLOOR | Mouth.ROOF);
+	}
+
+	/** Altura (m) num ponto do mundo dentro do quadrado, NaN no vão de um túnel; escreve a inclinação (m por m, em x e z) em `slope` */
 	height(x: number, z: number, slope: { x: number; z: number }): number {
 		const { heights, quads, step } = this;
 		const u = (x - this.x) / step;
 		const v = (z - this.z) / step;
 		const ix = Math.min(quads - 1, Math.floor(u));
 		const iz = Math.min(quads - 1, Math.floor(v));
+		if (this.isOpening(ix, iz)) return NaN;
 		const near = iz + ix * (quads + 1);
 		const corner = heights[near];
 		const opposite = heights[near + quads + 2];

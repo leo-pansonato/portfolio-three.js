@@ -1,8 +1,8 @@
 import { CELL_SIZE } from "../../core/coordinates";
 import RoadPath, { ROW_STEP } from "../road/RoadPath";
 import { SHOULDER_OFFSET } from "../road/RoadStrip";
-import Relief from "./Relief";
-import TerrainGrid from "./TerrainGrid";
+import Structures, { Structure } from "../structures/Structures";
+import TerrainGrid, { Mouth } from "./TerrainGrid";
 
 /** Lado de um quadro distante (m) e as grades (m) de perto e de longe da estrada */
 export const TILE_SIZE = 256;
@@ -19,6 +19,16 @@ const ROAD_COVER = 0.06;
 const VERGE = 3;
 const FILL_SLOPE = 2;
 const CUT_SLOPE = 1.5;
+/** Por baixo da pista de uma ponte (m): a espessura dela, alcançada aos poucos a partir da ponta */
+const DECK_THICKNESS = 2;
+/** O morro começa atrás do muro da boca do túnel (m), e sobe dali e dos lados do muro com estas inclinações */
+const HILL_SETBACK = 3;
+/** e só começa a subir mais isto adiante (m): a borda recortada do vão fica rente à laje da boca */
+const HILL_LEDGE = 3;
+const HILL_RISE = 1.2;
+const MOUND_SLOPE = 1.5;
+/** Folga (m) em volta do vão do túnel: a diagonal da grade fina, para nenhum triângulo da encosta entrar nele */
+const MOUTH_MARGIN = 3;
 /** Alturas são guardadas em milímetros */
 const QUANTUM = 1000;
 /** Linhas do eixo entre tentativas ao procurar a mais próxima de um ponto, e até onde a tentada pode estar (m) */
@@ -33,11 +43,13 @@ export default class Terrain {
 	private readonly shoulder: number;
 	/** Resultado de `shape`: o ponto está por baixo da pista */
 	private underRoad = false;
+	/** Resultado de `shape`: de que lado da boca de um túnel o ponto está; 0 longe dela */
+	private mouth: Mouth | 0 = 0;
 	/** Resultado de `locate`: linha da via mais próxima, quantas linhas à frente dela e o lado e a distância do eixo (m) */
 	private readonly place = { row: 0, along: 0, offset: 0, beyond: 0 };
 
 	constructor(
-		private readonly relief: Relief,
+		private readonly structures: Structures,
 		private readonly path: RoadPath,
 		halfWidth: number,
 	) {
@@ -60,7 +72,8 @@ export default class Terrain {
 	buildCell(i: number, j: number): TerrainGrid {
 		const grid = new TerrainGrid(i * CELL_SIZE, j * CELL_SIZE, NEAR_STEP, CELL_SIZE / NEAR_STEP);
 		const [from, to] = this.rowsNear(grid.x, grid.x + CELL_SIZE);
-		this.fill(grid, (x, z) => this.shape(x, z, from, to));
+		const near = this.structures.near(grid.x, grid.x + CELL_SIZE);
+		this.fill(grid, (x, z) => this.shape(x, z, from, to, near));
 		// a borda com um quadro distante segue as retas dele: nenhuma fresta
 		const { heights, quads } = grid;
 		const line = quads + 1;
@@ -86,7 +99,8 @@ export default class Terrain {
 	/** Quadro distante, em grade grossa e sem a estrada: onde houver células, são elas que valem */
 	buildTile(i: number, j: number): TerrainGrid {
 		const grid = new TerrainGrid(i * TILE_SIZE, j * TILE_SIZE, FAR_STEP, TILE_SIZE / FAR_STEP);
-		this.fill(grid, (x, z) => this.relief.height(x, z));
+		const near = this.structures.near(grid.x, grid.x + TILE_SIZE);
+		this.fill(grid, (x, z) => this.structures.height(x, z, near));
 		return grid;
 	}
 
@@ -98,11 +112,14 @@ export default class Terrain {
 		for (let ix = 0, at = 0; ix < line; ix++) {
 			for (let iz = 0; iz < line; iz++, at++) {
 				this.underRoad = false;
+				this.mouth = 0;
 				const x = grid.x + (ix - 1) * step;
 				const z = grid.z + (iz - 1) * step;
 				values[at] = Math.round(height(x, z) * QUANTUM) / QUANTUM;
-				if (this.underRoad && ix > 0 && iz > 0 && ix <= quads + 1 && iz <= quads + 1)
-					covered[iz - 1 + (ix - 1) * (quads + 1)] = 1;
+				if (ix === 0 || iz === 0 || ix > quads + 1 || iz > quads + 1) continue;
+				const point = iz - 1 + (ix - 1) * (quads + 1);
+				if (this.underRoad) covered[point] = 1;
+				if (this.mouth) (grid.mouth ??= new Uint8Array(covered.length))[point] = this.mouth;
 			}
 		}
 		for (let ix = 0, point = 0; ix <= quads; ix++) {
@@ -138,10 +155,19 @@ export default class Terrain {
 		return ((x - axis[at]) * axis[at + 3] - (z - axis[at + 1]) * axis[at + 2]) / ROW_STEP;
 	}
 
-	/** Distância de (x, z) ao fim do acostamento (m; negativa sobre a via); Infinity fora do alcance da estrada */
+	/** Distância de (x, z) ao fim do acostamento (m; negativa sobre a via); Infinity fora do alcance da estrada e sobre um túnel */
 	roadClearance(x: number, z: number): number {
 		const [from, to] = this.rowsNear(x, x);
-		return this.locate(x, z, from, to) ? this.place.beyond - this.shoulder : Infinity;
+		if (!this.locate(x, z, from, to)) return Infinity;
+		const structure = this.structures.at(this.place.row);
+		if (structure?.kind === "tunnel" && this.inside(structure) >= HILL_SETBACK) return Infinity;
+		return this.place.beyond - this.shoulder;
+	}
+
+	/** Quanto o lugar achado por `locate` já entrou numa estrutura, da ponta mais próxima (m) */
+	private inside({ from, to }: Structure): number {
+		const row = this.place.row + Math.max(-1, Math.min(1, this.place.along));
+		return Math.max(0, Math.min(row - from, to - row)) * ROW_STEP;
 	}
 
 	/** Procura a via perto de (x, z), entre as linhas `from` e `to`, e guarda em `place`; false se está fora do alcance */
@@ -182,8 +208,8 @@ export default class Terrain {
 	}
 
 	/** Altura do terreno em (x, z) moldado às linhas `from` a `to` da via */
-	private shape(x: number, z: number, from: number, to: number): number {
-		const natural = this.relief.height(x, z);
+	private shape(x: number, z: number, from: number, to: number, near: readonly Structure[]): number {
+		const natural = this.structures.height(x, z, near);
 		if (!this.locate(x, z, from, to)) return natural;
 		const { shoulder, path } = this;
 		const { row, along, offset, beyond } = this.place;
@@ -191,11 +217,34 @@ export default class Terrain {
 		const across = Math.max(-edge, Math.min(edge, offset));
 		const road = path.height(Math.max(0, row + Math.max(-1, Math.min(1, along)))) - path.bank(row) * across;
 		const base = road - ROAD_COVER;
+		const structure = this.structures.at(row);
+		if (structure) {
+			const inside = this.inside(structure);
+			if (structure.kind === "bridge") return this.underBridge(natural, base, inside, Math.max(0, beyond - edge));
+			const { inner } = this.structures.tunnel;
+			if (beyond <= inner + MOUTH_MARGIN) this.mouth = inside < HILL_SETBACK ? Mouth.FLOOR : Mouth.ROOF;
+			if (inside >= HILL_SETBACK) return this.overTunnel(natural, base, inside - HILL_SETBACK, beyond);
+		}
 		if (beyond <= edge) {
 			this.underRoad = beyond < shoulder - 0.6 && Math.abs(along) <= 1;
 			return base;
 		}
 		const out = beyond - edge;
 		return Math.max(base - out / FILL_SLOPE, Math.min(base + out / CUT_SLOPE, natural));
+	}
+
+	/** Chão do vale; junto das pontas da ponte, o aterro da estrada que desce em cone; ao lado, o corte se a encosta é mais alta */
+	private underBridge(natural: number, base: number, inside: number, out: number): number {
+		const deck = base - Math.min(DECK_THICKNESS, 0.5 * inside);
+		return Math.min(deck + out / CUT_SLOPE, Math.max(natural, deck - (inside + out) / FILL_SLOPE));
+	}
+
+	/** Morro sobre o túnel: sobe do alto do muro da boca, e dos lados dele, até o relevo */
+	private overTunnel(natural: number, base: number, inside: number, beyond: number): number {
+		const { roof, portal } = this.structures.tunnel;
+		const cut = base + Math.max(0, beyond - this.shoulder - VERGE) / CUT_SLOPE;
+		const mound = base + roof - MOUND_SLOPE * Math.max(0, beyond - portal);
+		const hill = Math.min(natural, Math.max(cut, mound) + HILL_RISE * Math.max(0, inside - HILL_LEDGE));
+		return beyond <= portal ? Math.max(hill, base + roof) : hill;
 	}
 }

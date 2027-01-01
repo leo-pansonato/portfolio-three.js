@@ -69,12 +69,12 @@ describe("Environment", () => {
 		const boxes = scene.children.filter((child) => child.children.length > 0 && child.name === "");
 		const disposed = trackDisposal(collectGpuResources(boxes));
 		const direction = { x: 0, z: 0 };
-		expect(surface.roadDirection!(0, 0.5, 1, direction)).toBe(false);
+		expect(surface.roadDirection!({ x: 0, y: 1, z: 0.5 }, 1, direction)).toBe(false);
 
 		environment.placeBarrier(new THREE.Vector3(20, 0, 0), new THREE.Quaternion());
 		environment.setPlace({ trackId: "prova", roadSeed: 1, landscape: "campo" });
 		expect(scene.getObjectByName("road")).toBeDefined();
-		expect(surface.roadDirection!(0, 0.5, 1, direction)).toBe(true);
+		expect(surface.roadDirection!({ x: 0, y: 1, z: 0.5 }, 1, direction)).toBe(true);
 		expect(direction.x).toBeCloseTo(1, 3);
 		// as caixas foram liberadas; o material da madrugada, compartilhado, não
 		expect([...disposed].filter((resource) => resource instanceof THREE.Material)).toHaveLength(boxes.length);

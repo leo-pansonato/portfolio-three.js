@@ -77,13 +77,13 @@ export default class RoadLandscape {
 	private applySoils(): void {
 		const { assets } = this.scenery;
 		const soilOf = (id: BiomeId): Soil => ({ ...BIOMES[id].soil, set: assets.get(id)?.soil ?? null });
-		this.ground.setSoils([soilOf(this.from), soilOf(this.to)], assets.verge);
+		this.ground.setSoils([soilOf(this.from), soilOf(this.to)], assets.verge, assets.concrete);
 	}
 
 	/** Os arquivos baixados ficam: são do `BiomeAssets` */
 	dispose(): void {
 		this.disposed = true;
-		this.ground.setSoils(null, null);
+		this.ground.setSoils(null, null, null);
 		this.vegetation.dispose();
 	}
 }

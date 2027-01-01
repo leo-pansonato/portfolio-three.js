@@ -1,10 +1,14 @@
 import * as THREE from "three";
+import { LANE_WIDTH, PAVED_EDGE } from "../data/world/roads";
 import { RoadMeshData } from "../world/road/roadMesh";
+import { StructureMeshData } from "../world/structures/structureMesh";
 import { TerrainMeshData } from "../world/terrain/terrainMesh";
 import GroundTextures, { AsphaltSet } from "./GroundTextures";
 import { HAZE_GLSL, horizon } from "./haze";
 import { DrawOrder } from "./layers";
 import { withRoughReflection } from "./roughReflection";
+import { createStructureMaterial } from "./structureMaterial";
+import { LAMP_GLSL, ROAD_LAMP_GLSL, tunnelUniforms } from "./tunnelLight";
 
 /** Medidas do piso (m) */
 export const GROUND = {
@@ -21,7 +25,7 @@ export const GROUND = {
 	tile: 2,
 	macroTile: 64,
 	/** Pista pintada ao longo de X: faixas de 3,75 m, tracejado de 4 m a cada 12 m */
-	laneWidth: 3.75,
+	laneWidth: LANE_WIDTH,
 	lanes: 3,
 };
 
@@ -72,7 +76,9 @@ const PARS = /* glsl */ `
 	#endif
 	#ifdef USE_ROAD_GRID
 		varying vec2 vRoad; // posição ao longo da via e distância ao eixo (m)
-		varying vec3 vZone; // areia, zebra, desgaste
+		varying vec4 vZone; // areia, zebra, desgaste e falta de luz do dia
+		${LAMP_GLSL}
+		${ROAD_LAMP_GLSL}
 		uniform float roadLanes;
 		uniform vec3 vergeTint;
 		uniform vec3 nextVergeTint;
@@ -134,7 +140,7 @@ const PARS = /* glsl */ `
 		// pista recapeada, mais escura que o pátio em volta
 		float laneOffset = lane.y / ${float(GROUND.laneWidth)} + 0.5 * LANES;
 		float roadHalf = 0.5 * LANES * ${float(GROUND.laneWidth)};
-		float edge = abs(lane.y) - roadHalf - 1.1 + 0.05 * (macro.a - 0.5);
+		float edge = abs(lane.y) - roadHalf - ${float(PAVED_EDGE)} + 0.05 * (macro.a - 0.5);
 		float road = 1.0 - smoothstep(-0.02, 0.02 + pixel.y, edge);
 		float sand = 0.0;
 		#ifdef USE_ROAD_GRID
@@ -286,9 +292,11 @@ export default class Ground {
 
 	private readonly roadMaterial: THREE.MeshStandardMaterial;
 	private readonly terrainMaterial: THREE.MeshStandardMaterial;
+	private readonly structureMaterial: THREE.MeshStandardMaterial;
 	private textures: GroundTextures | null = null;
 	/** Cascalho do acostamento das vias; sem ele, a foto do pátio */
 	private verge: AsphaltSet | null = null;
+	private concrete: AsphaltSet | null = null;
 	private soils: readonly [Soil, Soil] | null = null;
 	private readonly uniforms = {
 		roadColor: { value: null as THREE.Texture | null },
@@ -305,6 +313,8 @@ export default class Ground {
 		nextSoilSurface: { value: null as THREE.Texture | null },
 		nextSoilTint: { value: new THREE.Vector3(1, 1, 1) },
 		nextSoilBare: { value: new THREE.Vector3() },
+		concreteColor: { value: null as THREE.Texture | null },
+		concreteSurface: { value: null as THREE.Texture | null },
 		soilRamp: { value: new THREE.Vector2() },
 		vergeTint: { value: new THREE.Vector3(1, 1, 1) },
 		nextVergeTint: { value: new THREE.Vector3(1, 1, 1) },
@@ -318,6 +328,10 @@ export default class Ground {
 		...this.uniforms,
 		yardColor: { value: null as THREE.Texture | null },
 		yardSurface: { value: null as THREE.Texture | null },
+		tunnelLamps: tunnelUniforms.tunnelLamps,
+		tunnelRoad: tunnelUniforms.tunnelRoad,
+		tunnelCar: tunnelUniforms.tunnelCar,
+		tunnelCarSize: tunnelUniforms.tunnelCarSize,
 	};
 
 	constructor() {
@@ -337,7 +351,8 @@ export default class Ground {
 			this.patchShader(shader);
 			shader.fragmentShader = withRoughReflection(shader.fragmentShader);
 		};
-		for (const material of [this.roadMaterial, this.terrainMaterial])
+		this.structureMaterial = createStructureMaterial(this.uniforms);
+		for (const material of [this.roadMaterial, this.terrainMaterial, this.structureMaterial])
 			this.samples.add(new THREE.Mesh(this.mesh.geometry, material));
 	}
 
@@ -367,7 +382,7 @@ export default class Ground {
 		const geometry = new THREE.BufferGeometry();
 		geometry.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
 		geometry.setAttribute("roadCoord", new THREE.BufferAttribute(data.roadCoords, 2));
-		geometry.setAttribute("roadZone", new THREE.BufferAttribute(data.zones, 3));
+		geometry.setAttribute("roadZone", new THREE.BufferAttribute(data.zones, 4));
 		geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
 		geometry.computeVertexNormals();
 		const road = new THREE.Mesh(geometry, this.roadMaterial);
@@ -390,6 +405,22 @@ export default class Ground {
 		return terrain;
 	}
 
+	/** Pontes, túneis e guarda-corpos de um trecho da via; a geometria é de quem pediu, o material não */
+	createStructure(data: StructureMeshData): THREE.Mesh {
+		const geometry = new THREE.BufferGeometry();
+		geometry.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
+		geometry.setAttribute("normal", new THREE.BufferAttribute(data.normals, 3));
+		geometry.setAttribute("structureCoord", new THREE.BufferAttribute(data.coords, 2));
+		geometry.setAttribute("structureSection", new THREE.BufferAttribute(data.sections, 4));
+		geometry.setAttribute("structureTrait", new THREE.BufferAttribute(data.traits, 3));
+		geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+		const structure = new THREE.Mesh(geometry, this.structureMaterial);
+		structure.name = "structure";
+		structure.castShadow = true;
+		structure.receiveShadow = true;
+		return structure;
+	}
+
 	/** Passa a usar estas texturas; o piso vira dono delas */
 	setTextures(textures: GroundTextures): void {
 		this.textures?.dispose();
@@ -406,10 +437,13 @@ export default class Ground {
 	/**
 	 * Solos em volta do carro e acostamento das vias; as texturas são de quem chama, e `null` volta às do pátio
 	 * @param soils o da paisagem de trás e o da frente
+	 * @param verge acostamento das vias
+	 * @param concrete pontes e túneis
 	 */
-	setSoils(soils: readonly [Soil, Soil] | null, verge: AsphaltSet | null): void {
+	setSoils(soils: readonly [Soil, Soil] | null, verge: AsphaltSet | null, concrete: AsphaltSet | null): void {
 		this.soils = soils;
 		this.verge = verge;
+		this.concrete = concrete;
 		this.applySoils();
 	}
 
@@ -424,6 +458,9 @@ export default class Ground {
 		const verge = this.verge ?? yard;
 		roadUniforms.yardColor.value = verge?.color ?? null;
 		roadUniforms.yardSurface.value = verge?.surface ?? null;
+		const concrete = this.concrete ?? yard;
+		uniforms.concreteColor.value = concrete?.color ?? null;
+		uniforms.concreteSurface.value = concrete?.surface ?? null;
 		const [soil, next] = soils ?? [null, null];
 		const set = soil?.set ?? next?.set ?? yard;
 		const nextSet = next?.set ?? set;
@@ -455,7 +492,8 @@ export default class Ground {
 	}
 
 	private define(name: string, enabled: boolean): void {
-		for (const material of [this.mesh.material, this.roadMaterial, this.terrainMaterial]) {
+		const { mesh, roadMaterial, terrainMaterial, structureMaterial } = this;
+		for (const material of [mesh.material, roadMaterial, terrainMaterial, structureMaterial]) {
 			if (enabled === name in (material.defines ?? {})) continue;
 			const { [name]: _removed, ...others } = material.defines ?? {};
 			material.defines = enabled ? { ...others, [name]: "" } : others;
@@ -476,9 +514,9 @@ export default class Ground {
 				#endif
 				#ifdef USE_ROAD_GRID
 					attribute vec2 roadCoord;
-					attribute vec3 roadZone;
+					attribute vec4 roadZone;
 					varying vec2 vRoad;
-					varying vec3 vZone;
+					varying vec4 vZone;
 				#endif
 				`,
 			)
@@ -531,6 +569,19 @@ export default class Ground {
 				`,
 			)
 			.replace(
+				"#include <lights_fragment_end>",
+				/* glsl */ `
+				#include <lights_fragment_end>
+				#ifdef USE_ROAD_GRID
+					if (vZone.w > 0.0) {
+						float open;
+						float lamps = roadLamps(vec3(vRoad.x, 0.0, vRoad.y), vGroundPosition.xz, open);
+						shelterLight(reflectedLight, material.diffuseColor, vZone.w, lamps, open);
+					}
+				#endif
+				`,
+			)
+			.replace(
 				"#include <opaque_fragment>",
 				/* glsl */ `
 				#include <opaque_fragment>
@@ -545,6 +596,7 @@ export default class Ground {
 		this.mesh.material.dispose();
 		this.roadMaterial.dispose();
 		this.terrainMaterial.dispose();
+		this.structureMaterial.dispose();
 		this.textures?.dispose();
 		this.textures = null;
 	}

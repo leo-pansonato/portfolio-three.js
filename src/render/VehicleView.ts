@@ -11,6 +11,7 @@ import LightCar, { LightCarModels } from "./LightCar";
 import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
+import { placeTunnelCar } from "./tunnelLight";
 import VehicleDetails from "./VehicleDetails";
 
 /** Deslize da borracha em que a marca começa e fica plena (m/s) */
@@ -314,6 +315,7 @@ export default class VehicleView {
 		this.updateWheelMeshes();
 		this.updateScan(deltaTime);
 		if (this.details) this.details.seenFromInside = this.interior;
+		placeTunnelCar(this.renderPosition, this.renderQuaternion, this.definition.physics.size);
 		this.details?.update(this.physics.telemetry, this.wheelPoses[0].steering, deltaTime);
 		this.brakes?.update(this.physics.telemetry.wheels, deltaTime);
 		this.updateTireEffects(deltaTime);

@@ -1,8 +1,13 @@
+/** Largura de cada faixa (m) */
+export const LANE_WIDTH = 3.75;
+/** Até onde o asfalto passa da pintura da borda (m); daí em diante é acostamento */
+export const PAVED_EDGE = 1.1;
+
 /** Como uma via gerada é: largura, faixas e limites do traçado */
 export interface RoadShape {
 	/** Do eixo à borda do asfalto (m) */
 	readonly halfWidth: number;
-	/** Faixas de 3,75 m pintadas */
+	/** Faixas pintadas */
 	readonly lanes: number;
 	/** z do eixo no começo (m): a largada, em z = 3, fica na faixa da direita */
 	readonly startZ: number;

@@ -14,7 +14,7 @@ import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SETS = { asphalt_track: 2048, clean_asphalt: 1024 };
-const SOILS = { leafy_grass: 2048, sandy_gravel_02: 2048, forrest_ground_01: 2048 };
+const SOILS = { leafy_grass: 2048, sandy_gravel_02: 2048, forrest_ground_01: 2048, concrete_wall_008: 1024 };
 const downloads = process.argv[2];
 const sets = [
 	...Object.entries(SETS).map(([name, size]) => [name, size, path.join(ROOT, "assets-src/ground")]),

@@ -1,7 +1,7 @@
 import ScoreRun, { RunEnd, RunResult, ScoreDriver } from "../game/scoring/ScoreRun";
 import CruisePay from "../game/economy/CruisePay";
 import { BONUSES } from "../game/scoring/rules";
-import { LANE_WIDTH } from "../game/traffic/TrafficFlow";
+import { LANE_WIDTH } from "../data/world/roads";
 import type { PhysicsWorld } from "../physics/PhysicsWorld";
 import { locateOnRoad, speedAlong } from "../world/road/roadPlace";
 import type RoadWorld from "../world/RoadWorld";

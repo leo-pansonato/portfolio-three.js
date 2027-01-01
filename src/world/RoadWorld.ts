@@ -2,7 +2,8 @@ import { CELL_SIZE, SEGMENT_LENGTH } from "../core/coordinates";
 import { random } from "../core/random";
 import { BIOMES, LandscapeId } from "../data/biomes/biomes";
 import { copyMaterial, MutableMaterial } from "../data/surfaces";
-import { COUNTRY_ROAD, RoadShape } from "../data/world/roads";
+import { Vec3Like } from "../physics/PhysicsWorld";
+import { COUNTRY_ROAD, LANE_WIDTH, PAVED_EDGE, RoadShape } from "../data/world/roads";
 import BiomeMap, { createBiomeBlend, stage } from "./biomes/BiomeMap";
 import { Plant, PlantingGround, scatter } from "./biomes/scatter";
 import { ROAD_WEAR_SYSTEM } from "./randomSystems";
@@ -10,6 +11,8 @@ import RoadPath, { ROW_STEP } from "./road/RoadPath";
 import { buildRoadSegment, RoadStrip } from "./road/RoadStrip";
 import RoadSurface from "./road/RoadSurface";
 import { SurfaceProbe, SurfaceSample } from "./SurfaceProbe";
+import { BuiltStructures, buildStructures } from "./structures/structureMesh";
+import Structures from "./structures/Structures";
 import Relief from "./terrain/Relief";
 import Terrain, { TILE_SIZE } from "./terrain/Terrain";
 import TerrainGrid from "./terrain/TerrainGrid";
@@ -30,6 +33,8 @@ export interface RoadChunk {
 	readonly kind: "road";
 	readonly strip: RoadStrip;
 	readonly surface: RoadSurface;
+	/** Pontes, túneis e guarda-corpos dele; posições a partir da primeira linha de `strip` */
+	readonly structures: BuiltStructures;
 }
 /** Quadrado do terreno: célula fina junto da via ou quadro grosso, com os buracos onde há células */
 export interface TerrainChunk {
@@ -74,6 +79,7 @@ export default class RoadWorld implements SurfaceProbe {
 	readonly origin = { x: 0, z: 0 };
 	readonly path: RoadPath;
 	readonly biomes: BiomeMap;
+	readonly structures: Structures;
 	private readonly terrain: Terrain;
 	private readonly chunks = {
 		road: new Map<number, RoadChunk>(),
@@ -84,6 +90,7 @@ export default class RoadWorld implements SurfaceProbe {
 	private wanted: Wanted[] = [];
 	private readonly focus = { x: NaN, z: NaN };
 	private readonly slope = { x: 0, z: 0 };
+	private readonly global = { x: 0, y: 0, z: 0 };
 	private readonly blend = createBiomeBlend();
 
 	constructor(
@@ -95,7 +102,8 @@ export default class RoadWorld implements SurfaceProbe {
 		this.biomes = new BiomeMap(seed, landscape);
 		const relief = new Relief(seed, this.biomes);
 		this.path = new RoadPath(seed, relief, shape);
-		this.terrain = new Terrain(relief, this.path, shape.halfWidth);
+		this.structures = new Structures(seed, this.path, relief, shape.halfWidth);
+		this.terrain = new Terrain(this.structures, this.path, shape.halfWidth);
 	}
 
 	/** Pedaços que ainda faltam na vista */
@@ -216,10 +224,13 @@ export default class RoadWorld implements SurfaceProbe {
 		return plants.filter(({ x, z }) => !holes[cellOf(x, grid.x) * CELLS_PER_TILE + cellOf(z, grid.z)]);
 	}
 
-	roadDirection(localX: number, localZ: number, margin: number, out: { x: number; z: number }): boolean {
-		const x = localX + this.origin.x;
-		const z = localZ + this.origin.z;
-		for (const { surface } of this.chunks.road.values()) if (surface.roadDirection(x, z, margin, out)) return true;
+	roadDirection(position: Readonly<Vec3Like>, margin: number, out: { x: number; z: number }): boolean {
+		const { global, origin } = this;
+		global.x = position.x + origin.x;
+		global.y = position.y;
+		global.z = position.z + origin.z;
+		for (const { surface } of this.chunks.road.values())
+			if (surface.roadDirection(global, margin, out)) return true;
 		return false;
 	}
 
@@ -229,21 +240,29 @@ export default class RoadWorld implements SurfaceProbe {
 	}
 
 	private buildRoad(index: number): RoadChunk {
-		const { path } = this;
+		const { path, structures } = this;
+		const { halfWidth, lanes } = this.shape;
+		const paved = (lanes * LANE_WIDTH) / 2 + PAVED_EDGE;
 		// a linha 0 da via não tem anterior
 		const from = index * SEGMENT_ROWS + 1;
-		path.extendRows(from + SEGMENT_ROWS + 2);
+		// um pouco além do fim: o guarda-corpo olha adiante para não acabar na divisa
+		path.extendRows(from + SEGMENT_ROWS + 32);
 		const { axis } = path;
-		const strip = buildRoadSegment(from, SEGMENT_ROWS, ROW_STEP, this.shape.halfWidth, (row, out) => {
+		const strip = buildRoadSegment(from, SEGMENT_ROWS, ROW_STEP, halfWidth, (row, out) => {
 			out.x = axis[4 * row];
 			out.z = axis[4 * row + 1];
 			out.rightX = axis[4 * row + 2];
 			out.rightZ = axis[4 * row + 3];
 			out.height = path.height(row);
 			out.bank = path.bank(row);
+			out.shelter = structures.shelter(row);
+			// sobre uma estrutura a via acaba na mureta
+			out.apron = structures.at(row) ? 0.4 : 1.5;
 			this.weather(row, axis[4 * row], out);
 		});
-		return { kind: "road", strip, surface: new RoadSurface(strip) };
+		const [x, z] = strip.axis;
+		const built = buildStructures({ path, structures, halfWidth, paved }, from, from + SEGMENT_ROWS, { x, z });
+		return { kind: "road", strip, surface: new RoadSurface(strip), structures: built };
 	}
 
 	/** Areia e desgaste de uma linha da via: os da paisagem, em trechos de dezenas de metros */
@@ -253,7 +272,8 @@ export default class RoadWorld implements SurfaceProbe {
 			BIOMES[from].road[key] + turned * (BIOMES[to].road[key] - BIOMES[from].road[key]);
 		const sand = mix("sand", stage(t, 0.3, 0.8));
 		const worn = mix("worn", stage(t, 0.2, 0.7));
-		out.sand = sand > 0 ? sand * this.stretch(row, 24, 0) : 0;
+		// o vento não leva areia para dentro de um túnel
+		out.sand = sand > 0 ? sand * this.stretch(row, 24, 0) * (1 - this.structures.shelter(row)) : 0;
 		out.worn = worn > 0 ? worn * this.stretch(row, 40, 1) : 0;
 	}
 

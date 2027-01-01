@@ -61,7 +61,10 @@ describe("estrada sem fim no mundo físico", () => {
 			const x = path.axis[4 * row] - origin.x + 61.7 * Math.sin(i * 1.7);
 			const z = path.axis[4 * row + 1] - origin.z + 63.3 * Math.cos(i * 2.3);
 			expect(track.surface.sample(x, z, 1000, ground)).toBe(true);
-			expect(physics.castRayWithNormal({ x, y: 500, z }, { x: 0, y: -1, z: 0 }, 1000, hit)).toBe(true);
+			const y = ground.height + 0.3;
+			expect(physics.castRayWithNormal({ x, y, z }, { x: 0, y: -1, z: 0 }, 1000, hit)).toBe(true);
+			// começou dentro de um guarda-corpo
+			if (hit.distance === 0) continue;
 			expect(ground.height - hit.point.y).toBeGreaterThan(0);
 			expect(ground.height - hit.point.y).toBeLessThan(0.16);
 			steepest = Math.max(steepest, 1 - ground.normal.y);
@@ -116,6 +119,84 @@ describe("estrada sem fim no mundo físico", () => {
 		}
 		physics.dispose();
 	});
+
+	it.each(["bmw_f82", "mercedes_g63"])(
+		"%s atravessa ponte e túnel, e a mureta o segura",
+		{ timeout: 20000 },
+		async (id) => {
+			const definition = VEHICLE_DEFINITIONS[id as keyof typeof VEHICLE_DEFINITIONS];
+			let track: RoadTrack | null = null;
+			const surface: SurfaceProbe = {
+				sample: (x, z, maxY, out) => track!.surface.sample(x, z, maxY, out),
+				roadDirection: (position, margin, out) => track!.surface.roadDirection(position, margin, out),
+			};
+			const rig = await createVehicleRig(definition, 1 / 60, 1000, surface, false);
+			({ track } = createTrack(rig.physicsWorld));
+			const { path, structures, origin } = track.surface;
+			for (const kind of ["bridge", "tunnel"] as const) {
+				const { from, to } = structures.next(kind, 0);
+				const middle = (from + to) >> 1;
+				/** Carro na faixa da direita de uma linha, a `speed` m/s, virado `turn` rad para a direita da via */
+				const launch = (row: number, speed: number, turn: number) => {
+					path.extendRows(row + 200);
+					const at = 4 * row;
+					const [rightX, rightZ] = [path.axis[at + 2], path.axis[at + 3]];
+					const target = {
+						x: path.axis[at] + 1.9 * rightX - origin.x,
+						z: path.axis[at + 1] + 1.9 * rightZ - origin.z,
+					};
+					track!.follow(target.x, target.z);
+					target.x = path.axis[at] + 1.9 * rightX - origin.x;
+					target.z = path.axis[at + 1] + 1.9 * rightZ - origin.z;
+					const direction = {
+						x: rightZ * Math.cos(turn) + rightX * Math.sin(turn),
+						z: -rightX * Math.cos(turn) + rightZ * Math.sin(turn),
+					};
+					expect(rig.physics.placeOnSurface({ ...target, y: path.height(row) }, direction)).toBe(true);
+					rig.physicsWorld.update(1 / 60);
+					rig.physics.chassisBody.setLinearVelocity({ x: direction.x * speed, y: 0, z: direction.z * speed });
+				};
+				const place = () => {
+					const p = rig.snapshot().position;
+					track!.follow(p.x, p.z);
+					const { offset, x } = steerAlong(path, origin, rig);
+					return { offset, row: path.rowAt(x), height: p.y };
+				};
+
+				launch(from - 30, 30, 0);
+				let worst = 0;
+				let reached = 0;
+				for (let step = 0; step < 1500 && reached < to + 20; step++) {
+					const { offset, row, height } = place();
+					reached = row;
+					expect(Math.abs(offset)).toBeLessThan(6);
+					worst = Math.max(worst, Math.abs(height - path.height(row)));
+					rig.input.throttle = rig.physics.forwardSpeed() < 30;
+					rig.steps(1);
+				}
+				expect(reached).toBeGreaterThanOrEqual(to + 20);
+				// nada no caminho levanta nem derruba o carro
+				expect(worst).toBeLessThan(1.4);
+
+				for (const [speed, turn] of [
+					[45, 0.35],
+					[65, 0.2],
+					[20, 1.4],
+				]) {
+					launch(middle, speed, turn);
+					let farthest = 0;
+					for (let step = 0; step < 150; step++) {
+						const { offset, row, height } = place();
+						farthest = Math.max(farthest, Math.abs(offset));
+						expect(height).toBeGreaterThan(path.height(Math.min(row, path.rows - 1)) - 1);
+						rig.steps(1);
+					}
+					expect(farthest).toBeLessThan(7.5);
+				}
+			}
+			rig.dispose();
+		},
+	);
 
 	it("troncos e pedras têm corpo só perto do carro, e nenhum na via", async () => {
 		const physics = await RapierPhysicsWorld.create(new THREE.Scene());
@@ -179,7 +260,7 @@ describe("estrada sem fim no mundo físico", () => {
 			const probe: { track: RoadTrack | null } = { track: null };
 			const surface: SurfaceProbe = {
 				sample: (x, z, maxY, out) => probe.track!.surface.sample(x, z, maxY, out),
-				roadDirection: (x, z, margin, out) => probe.track!.surface.roadDirection(x, z, margin, out),
+				roadDirection: (position, margin, out) => probe.track!.surface.roadDirection(position, margin, out),
 			};
 			const rig = await createVehicleRig(definition, 1 / 60, 1000, surface, false);
 			const track = (probe.track = createTrack(rig.physicsWorld).track);

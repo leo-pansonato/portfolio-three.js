@@ -58,7 +58,7 @@ describe.each<[string, VehicleDefinition]>([
 
 		const now = pose(rig);
 		const direction = { x: 0, z: 0 };
-		expect(road.roadDirection(now.position.x, now.position.z, 1, direction)).toBe(true);
+		expect(road.roadDirection(now.position, 1, direction)).toBe(true);
 		expect(now.forward.x * direction.x + now.forward.z * direction.z).toBeGreaterThan(0.999);
 		expect(Math.hypot(now.position.x - lastOnRoad.x, now.position.z - lastOnRoad.z)).toBeLessThan(1);
 		expect(now.speed).toBeLessThan(0.1);

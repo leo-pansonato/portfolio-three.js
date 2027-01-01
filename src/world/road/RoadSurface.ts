@@ -1,4 +1,5 @@
 import { copyMaterial, MutableMaterial, SURFACES } from "../../data/surfaces";
+import { Vec3Like } from "../../physics/PhysicsWorld";
 import { SurfaceProbe, SurfaceSample } from "../SurfaceProbe";
 import { MATERIAL_CHANNELS, RoadStrip } from "./RoadStrip";
 
@@ -6,6 +7,8 @@ import { MATERIAL_CHANNELS, RoadStrip } from "./RoadStrip";
 const CELL = 8;
 /** Folga da fração entre linhas: um ponto exatamente sobre a linha pertence às duas, nunca a nenhuma */
 const EDGE = 1e-9;
+/** Um carro está na via se o centro dele fica a menos que isto da altura dela (m) */
+const CAR_REACH = 2;
 
 /**
  * Consulta do piso de uma via. Entre linhas da grade a altura segue uma Catmull-Rom, e entre colunas uma reta:
@@ -100,13 +103,14 @@ export default class RoadSurface implements SurfaceProbe {
 		return found;
 	}
 
-	roadDirection(x: number, z: number, margin: number, out: { x: number; z: number }): boolean {
+	roadDirection({ x, y, z }: Readonly<Vec3Like>, margin: number, out: { x: number; z: number }): boolean {
 		const cell = this.cellAt(x, z);
 		if (cell < 0) return false;
 		const { axis, halfWidth, rows } = this.strip;
 		for (let i = this.cellStart[cell]; i < this.cellStart[cell + 1]; i++) {
 			const row = this.rowsInCell[i];
 			if (!this.project(row, x, z) || Math.abs(this.offset) > halfWidth - margin) continue;
+			if (!this.evaluate(row) || Math.abs(y - this.height) > CAR_REACH) continue;
 			// a frente da via é o caminho entre as duas linhas
 			const next = (row + 1) % rows;
 			const stepX = axis[next * 4] - axis[row * 4];

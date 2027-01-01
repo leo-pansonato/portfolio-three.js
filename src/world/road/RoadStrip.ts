@@ -9,8 +9,7 @@ const LENGTH_SAMPLES = 32;
 const KERB_OFFSET = 1.2;
 export const SHOULDER_OFFSET = 2.5;
 const KERB_HEIGHT = 0.05;
-/** Aba da via aberta: até onde vai além do acostamento e quanto desce (m), para se enterrar no terreno */
-const SKIRT_LENGTH = 1.5;
+/** Quanto a aba de uma via aberta desce (m), para se enterrar no terreno */
 const SKIRT_DROP = 0.3;
 /** O talude desce 1 m a cada 2,5 m e termina abaixo da planície, para as duas malhas se cruzarem */
 const EMBANKMENT_SLOPE = 2.5;
@@ -48,13 +47,13 @@ export interface RoadStrip {
 	readonly offsets: Float64Array;
 	/** Altura (m), por linha e coluna */
 	readonly heights: Float64Array;
-	/** Areia, zebra e desgaste (0–1), por linha e coluna */
+	/** Areia, zebra, desgaste e falta de luz do dia (0–1), por linha e coluna */
 	readonly zones: Float32Array;
 	/** `SurfaceMaterial` (aderência, resistência ao rolamento, aspereza, soltura), por linha e coluna */
 	readonly materials: Float64Array;
 }
 
-export const ZONE_CHANNELS = 3;
+export const ZONE_CHANNELS = 4;
 export const MATERIAL_CHANNELS = 4;
 
 /** Valor de uma B-spline cúbica uniforme fechada no vão `i`, em `t` (0–1) */
@@ -124,6 +123,10 @@ export interface RoadRow {
 	/** Areia que entra pelas bordas e asfalto gasto (0–1), além das zonas do traçado */
 	sand: number;
 	worn: number;
+	/** Falta de luz do dia, dentro de um túnel (0–1) */
+	shelter: number;
+	/** Até onde vai a aba de uma via aberta além do acostamento (m) */
+	apron: number;
 }
 
 /** Quanto a areia das bordas recua a cada coluna na direção do eixo */
@@ -198,7 +201,18 @@ function buildStrip(source: StripSource, edge: "embankment" | "skirt"): RoadStri
 	const zones = new Float32Array(rows * columns * ZONE_CHANNELS);
 	const materials = new Float64Array(rows * columns * MATERIAL_CHANNELS);
 
-	const line: RoadRow = { x: 0, z: 0, rightX: 0, rightZ: 1, height: 0, bank: 0, sand: 0, worn: 0 };
+	const line: RoadRow = {
+		x: 0,
+		z: 0,
+		rightX: 0,
+		rightZ: 1,
+		height: 0,
+		bank: 0,
+		sand: 0,
+		worn: 0,
+		shelter: 0,
+		apron: 0,
+	};
 	for (let row = 0; row < rows; row++) {
 		source.read(firstRow + row, line);
 		axis.set([line.x, line.z, line.rightX, line.rightZ], row * 4);
@@ -216,7 +230,7 @@ function buildStrip(source: StripSource, edge: "embankment" | "skirt"): RoadStri
 			const blown = 1.6 * line.sand - SAND_RETREAT * Math.max(0, half.length - 1 - ring);
 			weights.sand = Math.max(weights.sand, Math.min(1, blown));
 			weights.worn = Math.max(weights.worn, line.worn);
-			zones.set([weights.sand, weights.kerb, weights.worn], cell * ZONE_CHANNELS);
+			zones.set([weights.sand, weights.kerb, weights.worn, line.shelter], cell * ZONE_CHANNELS);
 			// a zebra ocupa só a crista dela, e o desgaste, só o asfalto
 			const kerbWeight = ring === 5 ? weights.kerb : 0;
 			const wornWeight = ring <= 4 ? weights.worn : 0;
@@ -237,7 +251,7 @@ function buildStrip(source: StripSource, edge: "embankment" | "skirt"): RoadStri
 			if (ring > half.length) {
 				const toe = edge === "skirt" ? y - SKIRT_DROP : TOE_HEIGHT;
 				const run =
-					edge === "skirt" ? SKIRT_LENGTH : Math.max(EMBANKMENT_MIN_LENGTH, EMBANKMENT_SLOPE * (y - toe));
+					edge === "skirt" ? line.apron : Math.max(EMBANKMENT_MIN_LENGTH, EMBANKMENT_SLOPE * (y - toe));
 				const down = (ring - half.length) / 2;
 				offsets[cell] = offset + side * run * down;
 				y += (toe - y) * down;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { applyLightHalo, LightHalo } from "./lightHalo";
+import { applyTunnelLight, WORLD_POSITION } from "./tunnelLight";
 import { applyVertexOcclusion } from "./vertexOcclusion";
 
 /** Textura de 1×1 que não altera nada; compartilhada por todos os materiais e nunca liberada */
@@ -22,6 +23,7 @@ function vehicleShader(halo?: LightHalo): THREE.Material["onBeforeCompile"] {
 	return (shader, renderer) => {
 		applyVertexOcclusion(shader, renderer);
 		applyLightHalo(shader, halo);
+		applyTunnelLight(shader, WORLD_POSITION);
 	};
 }
 
@@ -56,6 +58,9 @@ export function unifyShaderVariant(material: THREE.Material): void {
 	if (!material.transparent) {
 		material.onBeforeCompile = vehicleShader();
 		material.customProgramCacheKey = () => "vehicle";
+	} else {
+		material.onBeforeCompile = (shader) => applyTunnelLight(shader, WORLD_POSITION);
+		material.customProgramCacheKey = () => "vehicle-glass";
 	}
 	material.needsUpdate = true;
 }

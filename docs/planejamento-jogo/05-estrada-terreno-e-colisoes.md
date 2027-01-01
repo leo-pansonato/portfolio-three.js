@@ -48,7 +48,7 @@ Um trecho atravessa várias células e uma célula pode receber mais de uma via.
 6. **Perfil vertical.** Amostrar o relevo no eixo, suavizar, limitar inclinação e raio de crista.
 7. **Superelevação.** Inclinar a pista conforme a curvatura, com transição mínima de 40 m.
 8. **Seção.** Largura, faixas, acostamento e valeta, com alargamento em curva fechada.
-9. **Estruturas.** Aterro acima de 8 m vira ponte; corte acima de 15 m vira túnel; o começo e o fim são arredondados para passos de 16 m.
+9. **Estruturas.** Uma por vaga de 2.048 m, alternando ponte e túnel por sorteio. O traçado não muda: é o terreno em volta que ganha um vale sob a ponte ou um morro sobre o túnel, e a estrutura vai de onde o vão passa da altura mínima até onde volta a ela, em passos de 16 m. A regra anterior (aterro acima de 8 m vira ponte, corte acima de 15 m vira túnel) quase não acontecia: o perfil da via segue o relevo de propósito, para ser bom de dirigir.
 10. **Terreno.** Em cada ponto da célula, misturar a altura natural com a da via mais próxima: dentro da seção, vale a via; até 60 m depois do acostamento, talude com inclinação máxima de 1:1,5 e retorno suave ao natural.
 11. **Superfícies.** Pesos de material por ponto ([07](07-biomas-e-jornadas.md#superfícies)).
 12. **Objetos.** Candidatos numa grade com deslocamento sorteado, recusados se estiverem na faixa livre da via, sob ponte ou em inclinação forte.
@@ -122,6 +122,15 @@ Ordem de prioridade quando há mais de um piso no mesmo ponto: nó, via, terreno
 | T05.9 | **Prova:** medir tempo e tamanho de gerar um trecho e suas células em EQ-A e EQ-B | T05.4 | P | `test/` |
 
 ## Andamento
+
+**T05.6 implementada sem bifurcações, 2027-01-01**, nas duas estradas sem fim; Esc → Testes leva à próxima ponte ou ao próximo túnel. Código em `src/world/structures`, `src/render/structureMaterial.ts` e `src/render/tunnelLight.ts`.
+
+- **Colisão:** a via das estruturas, as muretas, as paredes, os pilares e os guarda-corpos são caixas de 8 m; as rodas seguem na consulta analítica. Trocar a malha da via por caixas baixou o passo da física no túnel de 1,2 para 1,0 ms (mediana).
+- **Luz:** sem lâmpadas de verdade no Three.js. O shader de cada material sabe quanto falta de luz do dia e soma seis lâmpadas próximas, calculadas pelo lugar na via. A sombra do carro sai da mesma conta.
+- **Custo em EQ-A (1080p, Média):** ponte 3,4 ms, túnel com trânsito intenso 4,6 ms; os lugares sem estrutura ficaram iguais aos de antes.
+- **Dois pisos no mesmo lugar:** sob a ponte e sobre o túnel há dois pisos. `SurfaceProbe.roadDirection` recebe a altura do carro, para a tecla R e a luz do túnel não confundirem um com o outro.
+- **Batida contra a mureta:** os dois carros, de lado a 72 km/h e em ângulo a 162 e 234 km/h, sem atravessar.
+
 
 **Implementado, 2026-12-31**, em Esc → Jogo → Estrada sem fim: T04.2, T05.1 a T05.5, T05.7 sem acabamento, T05.9 em EQ-A, T02.6, T06.1, T06.3 e T06.6 em parte. Código em `src/world` e `src/components/tracks/RoadTrack.ts`.
 

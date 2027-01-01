@@ -6,6 +6,8 @@ import PlantModel from "./PlantModel";
 
 /** Cascalho do acostamento, em todas as paisagens */
 const VERGE = "sandy_gravel_02";
+/** Pontes e túneis, em todas as paisagens */
+const CONCRETE = "concrete_wall_008";
 
 interface Loaded {
 	readonly soil: AsphaltSet;
@@ -18,6 +20,7 @@ export default class BiomeAssets {
 	private readonly models = new Map<NatureId, Promise<PlantModel>>();
 	private readonly biomes = new Map<BiomeId, Loaded>();
 	private vergeSet: AsphaltSet | null = null;
+	private concreteSet: AsphaltSet | null = null;
 	private disposed = false;
 
 	constructor(
@@ -30,6 +33,11 @@ export default class BiomeAssets {
 		return this.vergeSet;
 	}
 
+	/** Concreto; null até a primeira paisagem chegar */
+	get concrete(): AsphaltSet | null {
+		return this.concreteSet;
+	}
+
 	/** Uma paisagem inteira; null se ainda não chegou */
 	get(id: BiomeId): Loaded | null {
 		return this.biomes.get(id) ?? null;
@@ -39,13 +47,15 @@ export default class BiomeAssets {
 	async load(id: BiomeId): Promise<void> {
 		const { scatter, undergrowth, soil } = BIOMES[id];
 		const names = [...new Set([...scatter, ...undergrowth].map(({ model }) => model))];
-		const [verge, set, models] = await Promise.all([
+		const [verge, concrete, set, models] = await Promise.all([
 			this.loadSet(VERGE),
+			this.loadSet(CONCRETE),
 			this.loadSet(soil.texture),
 			Promise.all(names.map((name) => this.loadModel(name))),
 		]);
 		if (this.disposed) return;
 		this.vergeSet = verge;
+		this.concreteSet = concrete;
 		this.biomes.set(id, { soil: set, models: new Map(models.map((model, i) => [names[i], model])) });
 	}
 

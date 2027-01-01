@@ -15,7 +15,7 @@ export interface RoadMeshData {
 	readonly positions: Float32Array;
 	/** Posição ao longo do eixo e distância a ele (m) */
 	readonly roadCoords: Float32Array;
-	/** Areia, zebra e desgaste (0–1) */
+	/** Areia, zebra, desgaste e falta de luz do dia (0–1) */
 	readonly zones: Float32Array;
 	readonly indices: Uint32Array;
 }

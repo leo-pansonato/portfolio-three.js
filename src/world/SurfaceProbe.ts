@@ -26,9 +26,10 @@ export interface SurfaceProbe {
 	sample(x: number, z: number, maxY: number, out: SurfaceSample): boolean;
 
 	/**
-	 * Sentido da via em (x, z), no plano e unitário; ausente onde não há vias.
+	 * Sentido da via em que um carro está, no plano e unitário; ausente onde não há vias.
+	 * @param position centro do carro (m)
 	 * @param margin distância mínima até a borda da via (m)
-	 * @returns false se o ponto não está na via
+	 * @returns false se ele não está na via, mesmo passando por baixo de uma ponte ou por cima de um túnel
 	 */
-	roadDirection?(x: number, z: number, margin: number, out: { x: number; z: number }): boolean;
+	roadDirection?(position: Readonly<Vec3Like>, margin: number, out: { x: number; z: number }): boolean;
 }

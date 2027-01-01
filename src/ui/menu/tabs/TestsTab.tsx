@@ -40,6 +40,18 @@ export default function TestsTab({ settings, state, progress, actions }: TestsTa
 					button="Criar muro"
 					onClick={actions.placeBarrier}
 				/>
+				<Action
+					label="Próxima ponte"
+					hint="Leva o carro a 150 m dela, na estrada sem fim ou na rodovia"
+					button="Ir até a ponte"
+					onClick={() => actions.visit("bridge")}
+				/>
+				<Action
+					label="Próximo túnel"
+					hint="Leva o carro a 150 m da entrada"
+					button="Ir até o túnel"
+					onClick={() => actions.visit("tunnel")}
+				/>
 				{actions.developer && (
 					<>
 						<Action

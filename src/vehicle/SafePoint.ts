@@ -31,7 +31,7 @@ export default class SafePoint {
 		for (let i = 0; i < wheels.length; i++) if (!wheels[i].inContact) return;
 
 		const position = this.physics.chassisBody.getPosition(this.currentPosition);
-		if (!this.surface.roadDirection(position.x, position.z, EDGE_MARGIN, this.road)) return;
+		if (!this.surface.roadDirection(position, EDGE_MARGIN, this.road)) return;
 		const velocity = this.physics.chassisBody.getLinearVelocity(this.currentVelocity);
 		const sense = velocity.x * this.road.x + velocity.z * this.road.z < 0 ? -1 : 1;
 		this.position.x = position.x;

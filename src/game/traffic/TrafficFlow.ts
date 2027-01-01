@@ -1,10 +1,9 @@
 import { random } from "../../core/random";
 import { TRAFFIC_COLORS, TRAFFIC_MODELS } from "../../data/traffic/trafficCars";
+import { LANE_WIDTH } from "../../data/world/roads";
 import { TRAFFIC_SYSTEM } from "../../world/randomSystems";
 import type { RoadPlace } from "../../world/road/roadPlace";
 
-/** Largura de uma faixa (m) */
-export const LANE_WIDTH = 3.75;
 /** Velocidade de cruzeiro na faixa da direita, quanto cada faixa à esquerda soma, e a variação entre carros (m/s) */
 const SLOWEST_LANE = 85 / 3.6;
 const LANE_GAIN = 9 / 3.6;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { WheelTelemetry } from "../vehicle/VehicleTelemetry";
+import { applyTunnelLight, WORLD_POSITION } from "./tunnelLight";
 import { applyVertexOcclusion } from "./vertexOcclusion";
 
 /** Nome que tools/assets dá ao material do disco de freio */
@@ -49,6 +50,7 @@ export function createDiscMaterial(
 	const { center, radius } = geometry.boundingSphere!;
 	disc.onBeforeCompile = (shader, renderer) => {
 		applyVertexOcclusion(shader, renderer);
+		applyTunnelLight(shader, WORLD_POSITION);
 		shader.uniforms.discCenter = { value: center.clone() };
 		shader.uniforms.discRadius = { value: radius };
 		shader.vertexShader = shader.vertexShader
