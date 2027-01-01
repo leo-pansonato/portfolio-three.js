@@ -24,6 +24,8 @@ export default class GarageTrack implements Track {
 	/** Quanto cada portão já abriu (0–1) */
 	private readonly opening: (number | null)[] = garage.bays.map(() => null);
 	private disposed = false;
+	/** Lado da imagem refletida no piso sobre o da tela */
+	private reflections = 0;
 	/** Os shaders da sala estão sendo compilados */
 	private preparing = false;
 
@@ -65,14 +67,16 @@ export default class GarageTrack implements Track {
 		return body;
 	}
 
-	private async loadRoom({ renderer, textures, prepare }: Scenery): Promise<void> {
+	private async loadRoom({ renderer, textures, reflections, prepare }: Scenery): Promise<void> {
+		this.reflections = reflections;
 		try {
-			const room = await GarageRoom.load(renderer, textures.anisotropy);
+			const room = await GarageRoom.load(renderer, this.context.scene, textures.anisotropy);
 			if (this.disposed) {
 				room.dispose();
 				return;
 			}
 			this.room = room;
+			room.reflection.setScale(this.reflections);
 			room.object.visible = false;
 			this.context.scene.add(room.object);
 			this.preparing = true;
@@ -104,10 +108,24 @@ export default class GarageTrack implements Track {
 		this.gateBodies[bay] = null;
 	}
 
-	/** Sombra dos carros na pose deste quadro, um por vaga; null = nenhum */
+	/** Sombra e reflexo dos carros na pose deste quadro, um por vaga; null = nenhum */
 	castShadows(cars: readonly (ShadowCaster | null)[]): void {
-		const shadows = this.room?.shadows;
-		for (let bay = 0; bay < cars.length; bay++) shadows?.set(bay, cars[bay]);
+		if (!this.room) return;
+		const { shadows, reflection } = this.room;
+		for (let bay = 0; bay < cars.length; bay++) {
+			shadows.set(bay, cars[bay]);
+			reflection.set(bay, cars[bay]?.objects ?? null);
+		}
+	}
+
+	setScenery({ reflections }: Scenery): void {
+		this.reflections = reflections;
+		this.room?.reflection.setScale(reflections);
+	}
+
+	/** Prepara o reflexo dos carros no piso para a imagem que `camera` vai fazer */
+	drawReflection(camera: THREE.PerspectiveCamera): void {
+		if (this.room?.object.visible) this.room.reflection.render(camera);
 	}
 
 	update(deltaTime: number): void {

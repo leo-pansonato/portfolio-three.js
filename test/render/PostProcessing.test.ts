@@ -4,6 +4,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { Pass } from "three/addons/postprocessing/Pass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as gpuWarmup from "../../src/render/gpuWarmup";
+import MotionBlurPass from "../../src/render/motion/MotionBlurPass";
+import SceneMotion from "../../src/render/motion/SceneMotion";
 import PostProcessing, { PostOptions, readPostSettings } from "../../src/render/PostProcessing";
 
 describe("PostProcessing — parâmetros da URL", () => {
@@ -21,7 +24,7 @@ describe("PostProcessing — cadeia de passes", () => {
 	afterEach(() => vi.restoreAllMocks());
 
 	/** De onde cada passe lê e onde escreve, num quadro */
-	function trace(options: PostOptions) {
+	function trace(options: PostOptions, motion?: SceneMotion) {
 		const log: string[] = [];
 		const size = new THREE.Vector2(800, 400);
 		const renderer = {
@@ -40,13 +43,13 @@ describe("PostProcessing — cadeia de passes", () => {
 			});
 		}
 		const camera = new THREE.PerspectiveCamera();
-		const post = new PostProcessing(renderer as never, new THREE.Scene(), camera, options);
+		const post = new PostProcessing(renderer as never, new THREE.Scene(), camera, options, motion);
 		post.render();
 		return { log, size, post };
 	}
 
 	it("a cena fica sempre no mesmo alvo, e a correção de bordas lê a imagem pronta", () => {
-		const { log, post } = trace({ antialiasing: "fxaa", bloom: false });
+		const { log, post } = trace({ antialiasing: "fxaa", bloom: false, motionBlur: "off" });
 		const frame = [
 			"cena: PostProcessing.cena → PostProcessing.pronta",
 			"saída: PostProcessing.cena → PostProcessing.pronta",
@@ -59,11 +62,28 @@ describe("PostProcessing — cadeia de passes", () => {
 	});
 
 	it("sem correção de bordas, a saída vai direto para a tela; os alvos acompanham o tamanho dela", () => {
-		const { log, size, post } = trace({ antialiasing: "msaa4", bloom: false });
+		const { log, size, post } = trace({ antialiasing: "msaa4", bloom: false, motionBlur: "off" });
 		expect(log.at(-1)).toBe("saída: PostProcessing.cena → tela");
 		size.set(400, 200);
 		post.render();
 		expect([post.sceneTarget.width, post.sceneTarget.height]).toEqual([400, 200]);
+		post.dispose();
+	});
+
+	it("com desfoque, a saída lê a cena borrada, e a profundidade só é guardada em movimento", async () => {
+		const motion = new SceneMotion();
+		const { log, post } = trace({ antialiasing: "msaa4", bloom: false, motionBlur: "alta" }, motion);
+		expect(log.at(-1)).toBe("saída: PostProcessing.cena → tela");
+		expect(post.sceneTarget.resolveDepthBuffer).toBe(false);
+		vi.spyOn(gpuWarmup, "compileMaterials").mockResolvedValue();
+		vi.spyOn(MotionBlurPass.prototype, "render").mockImplementation(() => {});
+		await post.compileEffects();
+		post.render();
+		expect(log.at(-1)).toBe("saída: PostProcessing.cena → tela");
+		motion.active = true;
+		post.render();
+		expect(log.at(-1)).toBe("saída: MotionBlurPass.cena → tela");
+		expect(post.sceneTarget.resolveDepthBuffer).toBe(true);
 		post.dispose();
 	});
 });

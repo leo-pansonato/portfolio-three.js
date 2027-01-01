@@ -6,7 +6,9 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import BloomPass from "./BloomPass";
 import { compileMaterials, Priority } from "./gpuWarmup";
-import { ANTIALIASING, GRAPHICS_PRESETS, GraphicsDetail, GraphicsPreset } from "./graphicsOptions";
+import { ANTIALIASING, GRAPHICS_PRESETS, GraphicsDetail, GraphicsPreset, MOTION_BLUR } from "./graphicsOptions";
+import MotionBlurPass from "./motion/MotionBlurPass";
+import SceneMotion from "./motion/SceneMotion";
 
 /** Pós-processamento ligado/desligado e qualidade, lidos da URL */
 export interface PostSettings {
@@ -16,7 +18,7 @@ export interface PostSettings {
 }
 
 /** O que muda a cadeia de passes */
-export type PostOptions = Pick<GraphicsDetail, "antialiasing" | "bloom">;
+export type PostOptions = Pick<GraphicsDetail, "antialiasing" | "bloom" | "motionBlur">;
 
 /** Bloom sobre a radiância linear antes do tone mapping (mesma escala da cena, sem exposição) */
 const BLOOM = { strength: 0.08, radius: 0.3, threshold: 10 };
@@ -51,12 +53,17 @@ export default class PostProcessing {
 	private readonly size = new THREE.Vector2();
 	private readonly lastSize = new THREE.Vector2();
 	private readonly output = new OutputPass();
+	private readonly motionBlur: MotionBlurPass | null = null;
+	/** Os shaders do desfoque já compilaram */
+	private motionReady = false;
 
 	constructor(
 		private readonly renderer: THREE.WebGLRenderer,
 		scene: THREE.Scene,
-		camera: THREE.Camera,
+		camera: THREE.PerspectiveCamera,
 		readonly options: PostOptions,
+		/** O que se mexeu no quadro, atualizado por quem chama antes de `render` */
+		private readonly motion = new SceneMotion(),
 	) {
 		const { samples, screen } = ANTIALIASING[options.antialiasing];
 		renderer.getDrawingBufferSize(this.size);
@@ -68,6 +75,11 @@ export default class PostProcessing {
 			resolveDepthBuffer: false,
 		});
 		this.sceneTarget.texture.name = "PostProcessing.cena";
+		const { quality } = MOTION_BLUR[options.motionBlur];
+		if (quality) {
+			this.sceneTarget.depthTexture = new THREE.DepthTexture(this.size.x, this.size.y, THREE.UnsignedIntType);
+			this.motionBlur = new MotionBlurPass(motion, quality, this.sceneTarget, camera);
+		}
 
 		this.passes.push(new RenderPass(scene, camera));
 		if (options.bloom) {
@@ -96,14 +108,19 @@ export default class PostProcessing {
 		);
 	}
 
-	/** Compila e liga o bloom */
+	/** Compila e liga o bloom e o desfoque de movimento */
 	async compileEffects(): Promise<void> {
+		const blurring = (this.motionBlur?.materials ?? []).map(([material, target]) =>
+			compileMaterials(this.renderer, [material], target, Priority.NORMAL),
+		);
 		for (const pass of this.passes) {
 			if (pass.enabled) continue;
 			await this.compilePass(pass, Priority.NORMAL);
 			pass.enabled = true;
 			if (pass instanceof BloomPass) this.output.uniforms.haloMap.value = pass.halo;
 		}
+		await Promise.all(blurring);
+		this.motionReady = true;
 	}
 
 	private compilePass(pass: Pass, priority: Priority): Promise<void> {
@@ -136,6 +153,7 @@ export default class PostProcessing {
 		const { x, y } = this.size;
 		this.sceneTarget.setSize(x, y);
 		this.readyTarget?.setSize(x, y);
+		this.motionBlur?.setSize(x, y);
 		for (const pass of this.passes) pass.setSize(x, y);
 	}
 
@@ -145,10 +163,17 @@ export default class PostProcessing {
 		const { renderer, output, sceneTarget } = this;
 		const ready = this.readyTarget ?? sceneTarget;
 		const previous = renderer.getRenderTarget();
+		const motionBlur = this.motionReady && this.motion.active ? this.motionBlur : null;
+		// juntar as amostras da profundidade custa: só quando alguém vai lê-la
+		sceneTarget.resolveDepthBuffer = motionBlur !== null;
 		let source = sceneTarget;
 		for (const pass of this.passes) {
 			if (!pass.enabled) continue;
 			pass.render(renderer, ready, source, 0, false);
+			if (pass instanceof RenderPass && motionBlur) {
+				motionBlur.render(renderer);
+				source = motionBlur.output;
+			}
 			if (pass === output) source = ready;
 		}
 		renderer.setRenderTarget(previous);
@@ -158,6 +183,8 @@ export default class PostProcessing {
 	dispose(): void {
 		for (const pass of this.passes) pass.dispose();
 		this.passes.length = 0;
+		this.motionBlur?.dispose();
+		this.sceneTarget.depthTexture?.dispose();
 		this.sceneTarget.dispose();
 		this.readyTarget?.dispose();
 	}
