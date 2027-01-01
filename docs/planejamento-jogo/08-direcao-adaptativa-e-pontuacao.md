@@ -54,9 +54,9 @@ A aderência é a média no centro da faixa, vinda de [07](07-biomas-e-jornadas.
 
 | Classe | V_classe | μ_classe | Aceleração usada | Frenagem usada |
 | --- | --- | --- | --- | --- |
-| Rua | 200 km/h | 1,00 | 3 m/s² | 7 m/s² × aderência |
-| Esporte | 240 km/h | 1,15 | 4 m/s² | 8 m/s² × aderência |
-| Pista | 280 km/h | 1,35 | 5 m/s² | 10 m/s² × aderência |
+| D a B | 200 km/h | 1,00 | 3 m/s² | 7 m/s² × aderência |
+| A e S1 | 240 km/h | 1,15 | 4 m/s² | 8 m/s² × aderência |
+| S2 e R | 280 km/h | 1,35 | 5 m/s² | 10 m/s² × aderência |
 
 O que define a classe de um carro está em [10](10-progressao-e-economia.md#classes).
 
@@ -74,7 +74,7 @@ A cada passo, com `Δs` metros de **avanço inédito**:
 | Precisão `P` | de 1 a 1,25, só onde a curva limita a referência |
 
 - **Não depende do FPS:** usa distância e passo fixo.
-- **Começa a pontuar em u = 0,6:** 120 km/h numa reta de asfalto na classe Rua; cerca de 60 km/h numa curva de serra.
+- **Começa a pontuar em u = 0,6:** 120 km/h numa reta de asfalto na classe B; cerca de 60 km/h numa curva de serra.
 - **Teto em u = 1,2:** passar muito da referência deixa de render, para que potência pura não resolva.
 
 | u | 0,6 | 0,7 | 0,8 | 0,9 | 1,0 | 1,1 | ≥ 1,2 |

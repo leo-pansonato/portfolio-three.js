@@ -4,7 +4,13 @@ import { PART_KINDS, STOCK_PARTS, uniformParts, VehicleParts } from "../../src/d
 import { buildCar, costOf, PART_PRICES } from "../../src/game/economy/workshop";
 import type { VehicleFigures } from "../../src/game/garage/figures";
 import FiguresCache from "../../src/game/garage/FiguresCache";
-import { classOf, performanceIndex, REFERENCE_LAP } from "../../src/game/garage/performance";
+import {
+	classOf,
+	nextClass,
+	performanceIndex,
+	REFERENCE_INDEX,
+	REFERENCE_LAP,
+} from "../../src/game/garage/performance";
 import { carOf, earn, EMPTY_PROGRESS, NEW_CAR, parseProgress } from "../../src/game/progress/progress";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 
@@ -65,9 +71,17 @@ describe("oficina", () => {
 
 describe("classes", () => {
 	it("o índice sobe quando a volta cai, e os limites pertencem à classe de baixo", () => {
-		expect(performanceIndex(REFERENCE_LAP)).toBe(500);
+		expect(performanceIndex(REFERENCE_LAP)).toBe(REFERENCE_INDEX);
 		expect(performanceIndex(REFERENCE_LAP - 1)).toBeGreaterThan(performanceIndex(REFERENCE_LAP));
-		expect([420, 520, 521, 600, 601].map(classOf)).toEqual(["Rua", "Rua", "Esporte", "Esporte", "Pista"]);
+		const names = [100, 400, 401, 500, 600, 700, 701, 800, 900, 901, 998].map(classOf);
+		expect(names).toEqual(["D", "D", "C", "C", "B", "A", "S1", "S1", "S2", "R", "R"]);
+	});
+
+	it("a escala termina em 100 e 998, e diz quanto falta para a classe seguinte", () => {
+		expect([performanceIndex(20), performanceIndex(500)]).toEqual([998, 100]);
+		expect(nextClass(560)).toEqual({ name: "A", missing: 41 });
+		expect(nextClass(600)).toEqual({ name: "A", missing: 1 });
+		expect(nextClass(950)).toBeNull();
 	});
 });
 
@@ -98,14 +112,12 @@ describe.each([M4, "mercedes_g63"])("números da oficina (%s)", (id) => {
 			expect(race[name]).toBeLessThan(stock[name]);
 	});
 
-	it("de fábrica fica na classe Rua, e cada conjunto de peças sobe o índice", async () => {
+	it("cada conjunto de peças sobe uma classe", async () => {
 		const laps = [stock, ...(await Promise.all(([1, 2, 3] as const).map((level) => figures(uniformParts(level)))))];
 		const indexes = laps.map(({ lap }) => performanceIndex(lap));
-		expect(classOf(indexes[0])).toBe("Rua");
-		for (let i = 1; i < indexes.length; i++) expect(indexes[i]).toBeGreaterThan(indexes[i - 1] + 15);
-		expect(classOf(indexes[3])).not.toBe("Rua");
+		expect(indexes.map(classOf)).toEqual(id === M4 ? ["B", "A", "S1", "S2"] : ["D", "C", "B", "A"]);
 		// a física mudou: refaça REFERENCE_LAP e confira os limites das classes
-		if (id === M4) expect(indexes[0]).toBe(500);
+		if (id === M4) expect(indexes[0]).toBe(REFERENCE_INDEX);
 	});
 
 	it("a mesma montagem dá os mesmos números, sem medir de novo", async () => {

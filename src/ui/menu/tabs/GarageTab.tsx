@@ -10,7 +10,8 @@ import type ProgressStore from "../../../persistence/ProgressStore";
 import type { UnitSettings } from "../../../settings/units";
 import { ConfirmButton, SkewButton } from "../controls";
 import { focusContinue } from "../focusNavigation";
-import { ClassBadges, Figures } from "../garage/Figures";
+import { CarClass } from "../garage/ClassBadge";
+import { ClassSummary, Figures } from "../garage/Figures";
 import PartsList from "../garage/PartsList";
 import { carNote, price } from "../garage/labels";
 import { useFigures } from "../garage/useFigures";
@@ -124,6 +125,7 @@ export default function GarageTab({ vehicleId, viewedId, onView, units, progress
 						>
 							{name}
 							<small>{carNote(progress, id, vehicleId)}</small>
+							<CarClass actions={actions} vehicleId={id} parts={carOf(progress, id).installed} />
 						</SkewButton>
 					))}
 				</div>
@@ -140,7 +142,7 @@ export default function GarageTab({ vehicleId, viewedId, onView, units, progress
 			</div>
 			<aside className="menu-aside menu-tests">
 				<h3>{price(progress.credits)} créditos</h3>
-				<ClassBadges now={owned ? now : planned} next={owned ? next : undefined} />
+				<ClassSummary now={owned ? now : planned} next={owned ? next : undefined} />
 				{owned && <Figures now={now} next={next} units={units} />}
 				{offer}
 				{status === "falhou" && <p role="status">Não foi possível salvar. Tente novamente.</p>}
