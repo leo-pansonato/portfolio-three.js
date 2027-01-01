@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { RoadMeshData } from "../world/road/roadMesh";
 import { TerrainMeshData } from "../world/terrain/terrainMesh";
-import GroundTextures from "./GroundTextures";
+import GroundTextures, { AsphaltSet } from "./GroundTextures";
+import { HAZE_GLSL, horizon } from "./haze";
 
 /** Medidas do piso (m) */
 export const GROUND = {
@@ -20,12 +21,19 @@ export const GROUND = {
 	/** Pista pintada ao longo de X: faixas de 3,75 m, tracejado de 4 m a cada 12 m */
 	laneWidth: 3.75,
 	lanes: 3,
-	/** Distância em que o piso começa e termina de se fundir ao horizonte do céu */
-	horizonStart: 140,
-	horizonEnd: 700,
-	/** Brilho máximo (radiância) que o piso distante toma do céu: na direção do sol, o contraste da pista sumiria */
-	horizonGlare: 1.1,
 };
+
+/** Parte da transição entre paisagens em que um solo vira o outro: a mesma da aderência, em `RoadWorld` */
+const SOIL_TURN = [0.1, 0.6] as const;
+
+/** Solo de uma paisagem; sem a foto, usa a do pátio */
+export interface Soil {
+	readonly set: AsphaltSet | null;
+	readonly tint: readonly [number, number, number];
+	readonly bare: readonly [number, number, number];
+	/** Fator sobre a cor do acostamento */
+	readonly verge: readonly [number, number, number];
+}
 
 const float = (value: number) => value.toFixed(4);
 
@@ -45,8 +53,17 @@ const PARS = /* glsl */ `
 	uniform sampler2D yardSurface;
 	uniform sampler2D macroMap;
 	uniform float runway;
-	#ifdef USE_SKY
-		uniform sampler2D horizonMap;
+	uniform vec2 soilRamp; // transição entre paisagens = x * soilRamp.x + soilRamp.y
+	${HAZE_GLSL}
+	#ifdef USE_TERRAIN
+		uniform sampler2D soilColor;
+		uniform sampler2D soilSurface;
+		uniform vec3 soilTint;
+		uniform vec3 soilBare;
+		uniform sampler2D nextSoilColor;
+		uniform sampler2D nextSoilSurface;
+		uniform vec3 nextSoilTint;
+		uniform vec3 nextSoilBare;
 	#endif
 	#ifdef USE_RELIEF
 		varying vec3 vRelief; // normal da malha, no mundo
@@ -55,6 +72,8 @@ const PARS = /* glsl */ `
 		varying vec2 vRoad; // posição ao longo da via e distância ao eixo (m)
 		varying vec3 vZone; // areia, zebra, desgaste
 		uniform float roadLanes;
+		uniform vec3 vergeTint;
+		uniform vec3 nextVergeTint;
 		#define LANES roadLanes
 	#else
 		const float LANES = ${float(GROUND.lanes)};
@@ -130,6 +149,10 @@ const PARS = /* glsl */ `
 			asphalt(yardColor, yardSurface, s * uv, s * dx, s * dy, blend, yardAlbedo, yardRelief);
 		}
 
+		#ifdef USE_ROAD_GRID
+			yardAlbedo *= mix(vergeTint, nextVergeTint, clamp(p.x * soilRamp.x + soilRamp.y, 0.0, 1.0));
+		#endif
+
 		// a foto da pista é de asfalto novo (refletância ~1%); desbota até a faixa medida de asfalto em uso (3–5%)
 		float age = mix(wide.r, macro.r, 0.4);
 		vec3 albedo = mix(yardAlbedo * mix(0.75, 1.2, age), roadAlbedo * mix(2.4, 3.6, age), road);
@@ -202,20 +225,36 @@ const PARS = /* glsl */ `
 	}
 
 	#ifdef USE_TERRAIN
-	/** Terra seca com manchas de capim baixo; nos barrancos, terra nua. O grão vem da foto do pátio */
+	/** Solo fotografado da paisagem, que vira o da seguinte em manchas; nos barrancos, terra nua */
 	GroundSurface terrainSurface(vec2 p) {
 		vec4 macro, wide;
 		groundPatches(p, macro, wide);
 		vec2 uv = vec2(p.x, -p.y) / ${float(GROUND.tile)};
-		vec3 grain, relief;
-		asphalt(yardColor, yardSurface, uv, dFdx(uv), dFdy(uv), smoothstep(0.35, 0.65, macro.g), grain, relief);
+		vec2 dx = dFdx(uv);
+		vec2 dy = dFdy(uv);
+		float blend = smoothstep(0.35, 0.65, macro.g);
+		float turned = smoothstep(${float(SOIL_TURN[0])}, ${float(SOIL_TURN[1])}, p.x * soilRamp.x + soilRamp.y);
+		float patch_ = mix(macro.b, wide.g, 0.6);
+		float next = smoothstep(patch_ - 0.15, patch_ + 0.15, 1.3 * turned - 0.15);
+
+		vec3 color = vec3(0.0), relief = vec3(0.0), bare = mix(soilBare, nextSoilBare, next);
+		if (next < 1.0) {
+			vec3 a, b;
+			asphalt(soilColor, soilSurface, uv, dx, dy, blend, a, b);
+			color += (1.0 - next) * soilTint * a;
+			relief += (1.0 - next) * b;
+		}
+		if (next > 0.0) {
+			vec3 a, b;
+			asphalt(nextSoilColor, nextSoilSurface, uv, dx, dy, blend, a, b);
+			color += next * nextSoilTint * a;
+			relief += next * b;
+		}
 
 		vec3 up = normalize(vRelief);
-		float bare = smoothstep(0.03, 0.12, 1.0 - up.y);
-		float scrub = (1.0 - bare) * smoothstep(0.4, 0.65, 0.5 * wide.r + 0.5 * macro.g);
-		vec3 albedo = mix(vec3(0.27, 0.185, 0.115), vec3(0.21, 0.175, 0.085), scrub);
-		albedo = mix(albedo, vec3(0.23, 0.145, 0.095), bare);
-		albedo *= mix(0.72, 1.18, macro.r) * mix(0.85, 1.1, wide.b) * (0.6 + 2.0 * grain.r);
+		float steep = smoothstep(0.06, 0.16, 1.0 - up.y + 0.05 * (macro.a - 0.5));
+		vec3 albedo = mix(color, bare * (0.45 + 2.2 * luminance(color)), steep);
+		albedo *= mix(0.78, 1.15, macro.r) * mix(0.85, 1.1, wide.b);
 
 		GroundSurface surface;
 		surface.albedo = albedo;
@@ -240,18 +279,37 @@ export default class Ground {
 	private readonly roadMaterial: THREE.MeshStandardMaterial;
 	private readonly terrainMaterial: THREE.MeshStandardMaterial;
 	private textures: GroundTextures | null = null;
-	private horizon: THREE.WebGLRenderTarget | null = null;
+	/** Cascalho do acostamento das vias; sem ele, a foto do pátio */
+	private verge: AsphaltSet | null = null;
+	private soils: readonly [Soil, Soil] | null = null;
 	private readonly uniforms = {
 		roadColor: { value: null as THREE.Texture | null },
 		roadSurface: { value: null as THREE.Texture | null },
 		yardColor: { value: null as THREE.Texture | null },
 		yardSurface: { value: null as THREE.Texture | null },
 		macroMap: { value: null as THREE.Texture | null },
-		horizonMap: { value: null as THREE.Texture | null },
+		horizonMap: horizon,
+		soilColor: { value: null as THREE.Texture | null },
+		soilSurface: { value: null as THREE.Texture | null },
+		soilTint: { value: new THREE.Vector3(1, 1, 1) },
+		soilBare: { value: new THREE.Vector3() },
+		nextSoilColor: { value: null as THREE.Texture | null },
+		nextSoilSurface: { value: null as THREE.Texture | null },
+		nextSoilTint: { value: new THREE.Vector3(1, 1, 1) },
+		nextSoilBare: { value: new THREE.Vector3() },
+		soilRamp: { value: new THREE.Vector2() },
+		vergeTint: { value: new THREE.Vector3(1, 1, 1) },
+		nextVergeTint: { value: new THREE.Vector3(1, 1, 1) },
 		/** Pista pintada no plano (0 ou 1) */
 		runway: { value: 1 },
 		/** Faixas pintadas nas vias */
 		roadLanes: { value: 2 },
+	};
+	/** As vias têm acostamento próprio */
+	private readonly roadUniforms = {
+		...this.uniforms,
+		yardColor: { value: null as THREE.Texture | null },
+		yardSurface: { value: null as THREE.Texture | null },
 	};
 
 	constructor() {
@@ -264,6 +322,7 @@ export default class Ground {
 		this.mesh.rotation.x = -Math.PI / 2;
 		this.mesh.receiveShadow = true;
 		this.roadMaterial = this.createMaterial("USE_RELIEF", "USE_ROAD_GRID");
+		this.roadMaterial.onBeforeCompile = (shader) => this.patchShader(shader, this.roadUniforms);
 		this.terrainMaterial = this.createMaterial("USE_RELIEF", "USE_TERRAIN");
 		for (const material of [this.roadMaterial, this.terrainMaterial])
 			this.samples.add(new THREE.Mesh(this.mesh.geometry, material));
@@ -326,17 +385,58 @@ export default class Ground {
 		this.uniforms.yardSurface.value = textures.yard.surface;
 		this.uniforms.macroMap.value = textures.macro.texture;
 		this.define("USE_ASPHALT", true);
+		this.applySoils();
 	}
 
-	/** Compila já na forma final, antes de as texturas chegarem; `setTextures` e `setHorizon` só preenchem */
-	expectAll(): void {
+	/**
+	 * Solos em volta do carro e acostamento das vias; as texturas são de quem chama, e `null` volta às do pátio
+	 * @param soils o da paisagem de trás e o da frente
+	 */
+	setSoils(soils: readonly [Soil, Soil] | null, verge: AsphaltSet | null): void {
+		this.soils = soils;
+		this.verge = verge;
+		this.applySoils();
+	}
+
+	/** Onde um solo vira o outro: o quanto já virou é `x * slope + offset`, com x na cena (m) */
+	setSoilRamp(slope: number, offset: number): void {
+		this.uniforms.soilRamp.value.set(slope, offset);
+	}
+
+	private applySoils(): void {
+		const { uniforms, roadUniforms, textures, soils } = this;
+		const yard = textures?.yard ?? null;
+		const verge = this.verge ?? yard;
+		roadUniforms.yardColor.value = verge?.color ?? null;
+		roadUniforms.yardSurface.value = verge?.surface ?? null;
+		const [soil, next] = soils ?? [null, null];
+		const set = soil?.set ?? next?.set ?? yard;
+		const nextSet = next?.set ?? set;
+		uniforms.soilColor.value = set?.color ?? null;
+		uniforms.soilSurface.value = set?.surface ?? null;
+		uniforms.nextSoilColor.value = nextSet?.color ?? null;
+		uniforms.nextSoilSurface.value = nextSet?.surface ?? null;
+		if (!soil || !next) {
+			uniforms.vergeTint.value.setScalar(1);
+			uniforms.nextVergeTint.value.setScalar(1);
+			return;
+		}
+		uniforms.vergeTint.value.fromArray(soil.verge);
+		uniforms.nextVergeTint.value.fromArray(next.verge);
+		uniforms.soilTint.value.fromArray(soil.tint);
+		uniforms.soilBare.value.fromArray(soil.bare);
+		uniforms.nextSoilTint.value.fromArray(next.tint);
+		uniforms.nextSoilBare.value.fromArray(next.bare);
+	}
+
+	/** Compila já na forma final, antes de as texturas chegarem; `setTextures` só preenche */
+	expectTextures(): void {
 		this.define("USE_ASPHALT", true);
-		this.define("USE_SKY", true);
 	}
 
-	/** O arquivo não veio: volta ao shader sem essa parte */
-	giveUp(part: "asphalt" | "sky"): void {
-		this.define(part === "sky" ? "USE_SKY" : "USE_ASPHALT", false);
+	/** Os arquivos não vieram: volta ao shader de cor lisa */
+	giveUpTextures(): void {
+		this.define("USE_ASPHALT", false);
 	}
 
 	private define(name: string, enabled: boolean): void {
@@ -348,15 +448,8 @@ export default class Ground {
 		}
 	}
 
-	/** Passa a fundir o piso distante com este céu desfocado (equiretangular linear); o piso vira dono dele */
-	setHorizon(horizon: THREE.WebGLRenderTarget): void {
-		this.horizon = horizon;
-		this.uniforms.horizonMap.value = horizon.texture;
-		this.define("USE_SKY", true);
-	}
-
-	private patchShader(shader: THREE.WebGLProgramParametersWithUniforms): void {
-		Object.assign(shader.uniforms, this.uniforms);
+	private patchShader(shader: THREE.WebGLProgramParametersWithUniforms, uniforms = this.uniforms): void {
+		Object.assign(shader.uniforms, uniforms);
 		shader.vertexShader = shader.vertexShader
 			.replace(
 				"#include <common>",
@@ -426,16 +519,7 @@ export default class Ground {
 				"#include <opaque_fragment>",
 				/* glsl */ `
 				#include <opaque_fragment>
-				#ifdef USE_SKY
-				{
-					vec3 toGround = vGroundPosition - cameraPosition;
-					vec3 horizon = textureLod(horizonMap, equirectUv(normalize(toGround)), 0.0).rgb;
-					horizon *= min(1.0, ${float(GROUND.horizonGlare)} / max(luminance(horizon), 0.001));
-					float distance_ = length(toGround);
-					float haze = smoothstep(${float(Math.log(GROUND.horizonStart))}, ${float(Math.log(GROUND.horizonEnd))}, log(distance_));
-					gl_FragColor.rgb = mix(gl_FragColor.rgb, horizon, haze);
-				}
-				#endif
+				gl_FragColor.rgb = haze(gl_FragColor.rgb, vGroundPosition);
 				`,
 			);
 	}
@@ -448,7 +532,5 @@ export default class Ground {
 		this.terrainMaterial.dispose();
 		this.textures?.dispose();
 		this.textures = null;
-		this.horizon?.dispose();
-		this.horizon = null;
 	}
 }

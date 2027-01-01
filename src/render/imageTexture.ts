@@ -15,19 +15,7 @@ export interface ImageTextureOptions {
 export async function loadImageTexture(url: string, options: ImageTextureOptions = {}): Promise<THREE.Texture> {
 	const loader = new THREE.ImageBitmapLoader();
 	loader.setOptions({ imageOrientation: "flipY", colorSpaceConversion: "none", premultiplyAlpha: "none" });
-	let image = await loader.loadAsync(url);
-	const shrink = (options.maxSize ?? Infinity) / Math.max(image.width, image.height);
-	if (shrink < 1) {
-		const full = image;
-		image = await createImageBitmap(full, {
-			resizeWidth: Math.round(full.width * shrink),
-			resizeHeight: Math.round(full.height * shrink),
-			resizeQuality: "high",
-			colorSpaceConversion: "none",
-			premultiplyAlpha: "none",
-		});
-		full.close();
-	}
+	const image = await shrinkImage(await loader.loadAsync(url), options.maxSize ?? Infinity);
 	const texture = new THREE.Texture(image);
 	texture.flipY = false;
 	texture.wrapS = THREE.RepeatWrapping;
@@ -38,6 +26,21 @@ export async function loadImageTexture(url: string, options: ImageTextureOptions
 	texture.anisotropy = options.anisotropy ?? 1;
 	texture.needsUpdate = true;
 	return texture;
+}
+
+/** A imagem com no máximo `maxSize` px de lado; se precisar reduzir, libera a original */
+export async function shrinkImage(image: ImageBitmap, maxSize: number): Promise<ImageBitmap> {
+	const shrink = maxSize / Math.max(image.width, image.height);
+	if (shrink >= 1) return image;
+	const small = await createImageBitmap(image, {
+		resizeWidth: Math.round(image.width * shrink),
+		resizeHeight: Math.round(image.height * shrink),
+		resizeQuality: "high",
+		colorSpaceConversion: "none",
+		premultiplyAlpha: "none",
+	});
+	image.close();
+	return small;
 }
 
 /** Libera a textura na GPU e a memória própria do ImageBitmap */

@@ -1,6 +1,11 @@
 import { CELL_SIZE, SEGMENT_LENGTH } from "../core/coordinates";
-import { copyMaterial, SURFACES } from "../data/surfaces";
+import { random } from "../core/random";
+import { BIOMES, LandscapeId } from "../data/biomes/biomes";
+import { copyMaterial, MutableMaterial } from "../data/surfaces";
 import { COUNTRY_ROAD, RoadShape } from "../data/world/roads";
+import BiomeMap, { createBiomeBlend, stage } from "./biomes/BiomeMap";
+import { Plant, PlantingGround, scatter } from "./biomes/scatter";
+import { ROAD_WEAR_SYSTEM } from "./randomSystems";
 import RoadPath, { ROW_STEP } from "./road/RoadPath";
 import { buildRoadSegment, RoadStrip } from "./road/RoadStrip";
 import RoadSurface from "./road/RoadSurface";
@@ -32,6 +37,8 @@ export interface TerrainChunk {
 	readonly grid: TerrainGrid;
 	/** Só no quadro: quais das células dele (z variando primeiro) são finas */
 	readonly holes: readonly boolean[];
+	/** Árvores e pedras dele */
+	readonly plants: readonly Plant[];
 }
 export type WorldChunk = RoadChunk | TerrainChunk;
 
@@ -66,6 +73,7 @@ export default class RoadWorld implements SurfaceProbe {
 	/** Lugar do zero da simulação no mundo (m); inteiros, para a soma ser exata */
 	readonly origin = { x: 0, z: 0 };
 	readonly path: RoadPath;
+	readonly biomes: BiomeMap;
 	private readonly terrain: Terrain;
 	private readonly chunks = {
 		road: new Map<number, RoadChunk>(),
@@ -76,13 +84,16 @@ export default class RoadWorld implements SurfaceProbe {
 	private wanted: Wanted[] = [];
 	private readonly focus = { x: NaN, z: NaN };
 	private readonly slope = { x: 0, z: 0 };
+	private readonly blend = createBiomeBlend();
 
 	constructor(
-		seed: number,
+		private readonly seed: number,
 		private readonly sink: WorldSink,
 		readonly shape: RoadShape = COUNTRY_ROAD,
+		landscape: LandscapeId = "campo",
 	) {
-		const relief = new Relief(seed);
+		this.biomes = new BiomeMap(seed, landscape);
+		const relief = new Relief(seed, this.biomes);
 		this.path = new RoadPath(seed, relief, shape);
 		this.terrain = new Terrain(relief, this.path, shape.halfWidth);
 	}
@@ -112,10 +123,13 @@ export default class RoadWorld implements SurfaceProbe {
 		const { kind, i, j } = next;
 		if (kind === "road") this.add(this.chunks.road, i, this.buildRoad(i));
 		else if (kind === "cell") {
-			const chunk: TerrainChunk = { kind, grid: this.terrain.buildCell(i, j), holes: [] };
+			const grid = this.terrain.buildCell(i, j);
+			const chunk: TerrainChunk = { kind, grid, holes: [], plants: this.plant(grid, []) };
 			this.add(this.chunks.cell, keyOf(i, j), chunk);
 		} else {
-			const chunk: TerrainChunk = { kind, grid: this.terrain.buildTile(i, j), holes: this.holes(i, j) };
+			const grid = this.terrain.buildTile(i, j);
+			const holes = this.holes(i, j);
+			const chunk: TerrainChunk = { kind, grid, holes, plants: this.plant(grid, holes) };
 			this.add(this.chunks.tile, keyOf(i, j), chunk);
 		}
 		return true;
@@ -134,9 +148,7 @@ export default class RoadWorld implements SurfaceProbe {
 	sample(localX: number, localZ: number, maxY: number, out: SurfaceSample): boolean {
 		const x = localX + this.origin.x;
 		const z = localZ + this.origin.z;
-		const chunk =
-			this.chunks.cell.get(keyOf(Math.floor(x / CELL_SIZE), Math.floor(z / CELL_SIZE))) ??
-			this.chunks.tile.get(keyOf(Math.floor(x / TILE_SIZE), Math.floor(z / TILE_SIZE)));
+		const chunk = this.terrainAt(x, z);
 		let found = false;
 		if (chunk) {
 			const height = chunk.grid.height(x, z, this.slope);
@@ -147,11 +159,61 @@ export default class RoadWorld implements SurfaceProbe {
 				out.normal.x = -this.slope.x * scale;
 				out.normal.y = scale;
 				out.normal.z = -this.slope.z * scale;
-				copyMaterial(SURFACES.dirt, out);
+				this.groundMaterial(x, out);
 			}
 		}
 		for (const { surface } of this.chunks.road.values()) found = surface.sampleOver(found, x, z, maxY, out);
 		return found;
+	}
+
+	/**
+	 * Plantas baixas de um quadrado perto da câmera; posições no mundo. null se o terreno dele ainda não existe
+	 * @param amount fração delas (0–1)
+	 */
+	undergrowth(minX: number, minZ: number, size: number, amount: number): Plant[] | null {
+		const chunk = this.terrainAt(minX + size / 2, minZ + size / 2);
+		if (!chunk) return null;
+		// só nas células: nos quadros distantes ninguém as vê
+		if (chunk.kind !== "cell") return [];
+		return scatter(this.seed, this.biomes, "undergrowth", minX, minZ, size, this.planting(chunk), amount);
+	}
+
+	private terrainAt(x: number, z: number): TerrainChunk | undefined {
+		return (
+			this.chunks.cell.get(keyOf(Math.floor(x / CELL_SIZE), Math.floor(z / CELL_SIZE))) ??
+			this.chunks.tile.get(keyOf(Math.floor(x / TILE_SIZE), Math.floor(z / TILE_SIZE)))
+		);
+	}
+
+	/** Piso natural em `x`, misturado na transição entre duas paisagens */
+	private groundMaterial(x: number, out: MutableMaterial): void {
+		const { from, to, t } = this.biomes.at(x, this.blend);
+		const before = BIOMES[from].ground;
+		copyMaterial(before, out);
+		if (t === 0) return;
+		const after = BIOMES[to].ground;
+		const turned = stage(t, 0.1, 0.6);
+		out.grip += turned * (after.grip - before.grip);
+		out.rollingCoefficient += turned * (after.rollingCoefficient - before.rollingCoefficient);
+		out.roughness += turned * (after.roughness - before.roughness);
+		out.looseness += turned * (after.looseness - before.looseness);
+	}
+
+	private planting({ grid, kind }: Pick<TerrainChunk, "grid" | "kind">): PlantingGround {
+		return {
+			height: (x, z, slope) => grid.height(x, z, slope),
+			roadClearance: (x, z) => (kind === "cell" ? this.terrain.roadClearance(x, z) : Infinity),
+		};
+	}
+
+	/** Árvores e pedras de um pedaço do terreno; onde há célula fina, são dela */
+	private plant(grid: TerrainGrid, holes: readonly boolean[]): Plant[] {
+		const size = grid.quads * grid.step;
+		const kind = size === CELL_SIZE ? "cell" : "tile";
+		const plants = scatter(this.seed, this.biomes, "scatter", grid.x, grid.z, size, this.planting({ grid, kind }));
+		if (!holes.includes(true)) return plants;
+		const cellOf = (value: number, min: number) => Math.floor((value - min) / CELL_SIZE);
+		return plants.filter(({ x, z }) => !holes[cellOf(x, grid.x) * CELLS_PER_TILE + cellOf(z, grid.z)]);
 	}
 
 	roadDirection(localX: number, localZ: number, margin: number, out: { x: number; z: number }): boolean {
@@ -179,8 +241,28 @@ export default class RoadWorld implements SurfaceProbe {
 			out.rightZ = axis[4 * row + 3];
 			out.height = path.height(row);
 			out.bank = path.bank(row);
+			this.weather(row, axis[4 * row], out);
 		});
 		return { kind: "road", strip, surface: new RoadSurface(strip) };
+	}
+
+	/** Areia e desgaste de uma linha da via: os da paisagem, em trechos de dezenas de metros */
+	private weather(row: number, x: number, out: { sand: number; worn: number }): void {
+		const { from, to, t } = this.biomes.at(x, this.blend);
+		const mix = (key: "sand" | "worn", turned: number) =>
+			BIOMES[from].road[key] + turned * (BIOMES[to].road[key] - BIOMES[from].road[key]);
+		const sand = mix("sand", stage(t, 0.3, 0.8));
+		const worn = mix("worn", stage(t, 0.2, 0.7));
+		out.sand = sand > 0 ? sand * this.stretch(row, 24, 0) : 0;
+		out.worn = worn > 0 ? worn * this.stretch(row, 40, 1) : 0;
+	}
+
+	/** Ruído suave de 0 a 1 ao longo da via, com um sorteio a cada `rows` linhas */
+	private stretch(row: number, rows: number, channel: number): number {
+		const at = Math.floor(row / rows);
+		const before = random(this.seed, ROAD_WEAR_SYSTEM, at, channel, 0);
+		const after = random(this.seed, ROAD_WEAR_SYSTEM, at + 1, channel, 0);
+		return before + stage(row / rows - at, 0, 1) * (after - before);
 	}
 
 	private holes(i: number, j: number): boolean[] {

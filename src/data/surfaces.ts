@@ -15,6 +15,9 @@ export const SURFACES = {
 	wornAsphalt: { grip: 0.93, rollingCoefficient: 0.002, roughness: 0.5, looseness: 0 },
 	kerb: { grip: 0.9, rollingCoefficient: 0.002, roughness: 1, looseness: 0 },
 	dirt: { grip: 0.55, rollingCoefficient: 0.04, roughness: 0.7, looseness: 0.8 },
+	grass: { grip: 0.5, rollingCoefficient: 0.04, roughness: 0.6, looseness: 0.5 },
+	forestFloor: { grip: 0.52, rollingCoefficient: 0.045, roughness: 0.75, looseness: 0.7 },
+	looseSand: { grip: 0.45, rollingCoefficient: 0.12, roughness: 0.5, looseness: 1 },
 	compactSand: { grip: 0.6, rollingCoefficient: 0.05, roughness: 0.6, looseness: 1 },
 } as const satisfies Record<string, SurfaceMaterial>;
 

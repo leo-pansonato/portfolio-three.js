@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./menu.css";
 
 import type { VehicleBuild } from "../../data/vehicles/build";
+import type { LandscapeId } from "../../data/biomes/biomes";
 import type { TrackId } from "../../data/world/tracks";
 import type { VehicleFigures } from "../../game/garage/figures";
 import type { Progress } from "../../game/progress/progress";
@@ -18,6 +19,7 @@ export interface MenuActions {
 	resetVehicle(): void;
 	selectVehicle(id: string): void;
 	selectTrack(id: TrackId): void;
+	selectLandscape(id: LandscapeId): void;
 	/** Sorteia outra estrada sem fim e vai para ela */
 	newRoad(): void;
 	/** Ganho, compra ou venda; responde false se não deu */

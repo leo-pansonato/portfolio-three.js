@@ -1,19 +1,23 @@
 import * as THREE from "three";
+import { BIOMES, LandscapeId } from "../data/biomes/biomes";
+import { SkyId, SKIES } from "../data/biomes/skies";
 import { HIGHWAY } from "../data/world/roads";
 import { TrackId } from "../data/world/tracks";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
 import Ground from "../render/Ground";
 import GroundTextures, { TextureDetail } from "../render/GroundTextures";
-import EnvironmentFilter from "../render/EnvironmentFilter";
+import BiomeAssets from "../render/BiomeAssets";
 import NightStage from "../render/NightStage";
-import Sky, { ENVIRONMENT_WIDTH } from "../render/Sky";
+import Sky from "../render/Sky";
+import type { VegetationDetail } from "../render/Vegetation";
+import { createBiomeBlend } from "../world/biomes/BiomeMap";
 import type RoadWorld from "../world/RoadWorld";
 import { SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
 import RoadTrack from "./tracks/RoadTrack";
 import TestTrack from "./tracks/TestTrack";
-import { OriginShift, Track, TrackContext } from "./tracks/Track";
+import { OriginShift, Scenery, Track, TrackContext } from "./tracks/Track";
 import YardTrack from "./tracks/YardTrack";
 
 const TRACK_TYPES: Readonly<Record<TrackId, (context: TrackContext) => Track>> = {
@@ -23,11 +27,35 @@ const TRACK_TYPES: Readonly<Record<TrackId, (context: TrackContext) => Track>> =
 	prova: (context) => new TestTrack(context),
 };
 
-/** Pista e, na estrada sem fim, qual delas */
+/** Pista e, nas estradas sem fim, qual delas e por onde passa */
 export interface Place {
 	readonly trackId: TrackId;
 	readonly roadSeed: number;
+	readonly landscape: LandscapeId;
 }
+
+/** O que a qualidade gráfica muda no cenário */
+export interface SceneryDetail {
+	readonly textures: TextureDetail;
+	readonly vegetation: VegetationDetail;
+}
+
+/** Com o que o cenário é desenhado; sem isto (testes), só as formas */
+interface EnvironmentRenderer {
+	readonly renderer: THREE.WebGLRenderer;
+	readonly detail: SceneryDetail;
+	/** Configura os materiais de um objeto que já está na cena e compila os shaders dele */
+	readonly prepare: (object: THREE.Object3D) => Promise<void>;
+}
+
+/** Luz do sol, que muda com o céu */
+export interface Sun {
+	/** Cor linear */
+	readonly color: THREE.Color;
+	intensity: number;
+}
+
+const HOME_SKY: SkyId = "amanhecer";
 
 /** Barreira de testes: metades do comprimento, da altura e da espessura (m); entra no piso para servir em relevo */
 const BARRIER = { x: 30, y: 2, z: 0.3 };
@@ -48,10 +76,21 @@ export default class Environment extends GameComponent {
 		sample: (x, z, maxY, out) => this.track.surface.sample(x, z, maxY, out),
 		roadDirection: (x, z, margin, out) => this.track.surface.roadDirection?.(x, z, margin, out) ?? false,
 	};
-	private sky: Sky | null = new Sky();
+	/** O objeto é sempre o mesmo: quem ilumina a cena pode guardá-lo */
+	readonly sun: Sun = {
+		color: new THREE.Color(...SKIES[HOME_SKY].sun.color),
+		intensity: SKIES[HOME_SKY].sun.intensity,
+	};
+	private sky: Sky | null;
+	/** Céus em volta do carro, já pedidos */
+	private skies: readonly [SkyId, SkyId] = [HOME_SKY, HOME_SKY];
+	private skyReady: Promise<unknown> = Promise.resolve();
+	private readonly blend = createBiomeBlend();
+	private readonly sunTo = new THREE.Color();
 	private fallbackLight: THREE.HemisphereLight | null = null;
-	/** Dono do mapa de iluminação da cena */
-	private filter: EnvironmentFilter | null = null;
+	private readonly renderer: THREE.WebGLRenderer | null;
+	private detail: SceneryDetail | null;
+	private scenery: Scenery | null = null;
 	private disposed = false;
 	/** Resolve com a iluminação e o piso definitivos na cena: false se faltou arquivo e os shaders mudaram; não rejeita */
 	readonly ready: Promise<boolean>;
@@ -59,39 +98,48 @@ export default class Environment extends GameComponent {
 	constructor(
 		scene: THREE.Scene,
 		physicsWorld: PhysicsWorld,
-		private readonly renderer: THREE.WebGLRenderer | null = null,
+		private readonly drawing: EnvironmentRenderer | null = null,
 		private readonly night: NightStage | null = null,
-		private place: Place = { trackId: "patio", roadSeed: 1 },
-		private textureDetail: TextureDetail = { maxSize: Infinity, anisotropy: 8 },
+		private place: Place = { trackId: "patio", roadSeed: 1, landscape: "campo" },
 	) {
 		super();
 		this.scene = scene;
 		this.physicsWorld = physicsWorld;
 
-		this.scene.add(this.ground.mesh, this.sky!.mesh);
-		this.track = this.createTrack();
-		if (renderer) {
-			// tudo o que entra na chave dos shaders já na forma final: eles compilam enquanto os arquivos baixam
-			this.filter = new EnvironmentFilter(renderer, ENVIRONMENT_WIDTH);
-			this.scene.environment = this.filter.target.texture;
-			this.ground.expectAll();
+		this.renderer = drawing?.renderer ?? null;
+		this.detail = drawing?.detail ?? null;
+		this.sky = new Sky(this.renderer);
+		this.scene.add(this.ground.mesh, this.sky.mesh);
+		// tudo o que entra na chave dos shaders já na forma final: eles compilam enquanto os arquivos baixam
+		this.scene.environment = this.sky.environment;
+		if (this.detail) {
+			this.scenery = this.createScenery(this.detail);
+			this.ground.expectTextures();
 		}
+		this.track = this.createTrack();
 		this.ready = this.load();
 	}
 
+	private createScenery({ textures, vegetation }: SceneryDetail): Scenery {
+		const { renderer, prepare } = this.drawing!;
+		return { assets: new BiomeAssets(renderer, textures), vegetation, prepare };
+	}
+
 	private createTrack(): Track {
-		const { scene, physicsWorld, ground, night } = this;
-		const { trackId, roadSeed } = this.place;
-		return TRACK_TYPES[trackId]({ scene, physicsWorld, ground, night, roadSeed });
+		const { scene, physicsWorld, ground, night, scenery } = this;
+		const { trackId, roadSeed, landscape } = this.place;
+		return TRACK_TYPES[trackId]({ scene, physicsWorld, ground, night, roadSeed, landscape, scenery });
 	}
 
 	/** Troca a pista; quem dirige precisa voltar à largada */
 	setPlace(place: Place): void {
-		if (place.trackId === this.place.trackId && place.roadSeed === this.place.roadSeed) return;
+		const { trackId, roadSeed, landscape } = this.place;
+		if (place.trackId === trackId && place.roadSeed === roadSeed && place.landscape === landscape) return;
 		this.place = place;
 		this.track.dispose();
 		this.removeBarrier();
 		this.track = this.createTrack();
+		this.requestSkies(0);
 	}
 
 	/** Via da pista em uso, nas estradas sem fim */
@@ -99,19 +147,19 @@ export default class Environment extends GameComponent {
 		return this.track.world ?? null;
 	}
 
-	/** Resolve quando a pista em uso está montada até onde a vista alcança */
-	get trackReady(): Promise<void> {
-		return this.track.ready ?? Promise.resolve();
+	/** Resolve quando a pista em uso está montada até onde a vista alcança, com o céu dela */
+	get trackReady(): Promise<unknown> {
+		return Promise.all([this.track.ready, this.skyReady]);
 	}
 
 	/**
 	 * Antes da física de cada quadro: a pista acompanha o carro.
-	 * @returns quanto o zero do mundo andou, se andou; cena e corpos daqui já recuaram, falta o que é do carro
+	 * @returns quanto o zero do mundo andou, se andou; o cenário e todos os corpos já recuaram, falta o resto do carro
 	 */
 	follow(position: Readonly<{ x: number; z: number }>): OriginShift | null {
 		const shift = this.track.follow?.(position.x, position.z) ?? null;
+		this.showSky(position.x - (shift?.x ?? 0));
 		if (!shift) return null;
-		this.physicsWorld.shiftOrigin(shift.x, shift.z);
 		this.night?.shiftOrigin(shift.x, shift.z);
 		if (this.barrier) {
 			this.barrier.mesh.position.x -= shift.x;
@@ -125,66 +173,93 @@ export default class Environment extends GameComponent {
 		return this.ground.samples;
 	}
 
+	override update(deltaTime: number): void {
+		this.track.update?.(deltaTime);
+	}
+
 	/** Compila os shaders que preparam a iluminação */
 	async compileLighting(): Promise<void> {
-		if (this.renderer) await Promise.all([this.filter?.compile(), this.sky?.compile(this.renderer)]);
+		await this.sky?.compile();
 	}
 
 	/**
-	 * Céu e texturas do piso, aplicados juntos: cada um muda os shaders, e aplicar aos poucos os recompilaria.
-	 * Sem renderer (testes), só o fundo. Falha em um não impede o outro.
+	 * Céu e texturas do piso. Sem renderer (testes), só o fundo. Falha em um não impede o outro.
+	 * @returns false se algo não veio e os shaders mudaram
 	 */
 	private async load(): Promise<boolean> {
-		const { renderer, filter } = this;
-		const sky = this.sky!;
-		const [skyLoaded, textures] = await Promise.all([
-			this.tryLoad("o céu HDR", this.loadSky(sky)),
-			renderer &&
-				this.tryLoad(
-					"as texturas do piso",
-					GroundTextures.load("textures/ground", renderer, this.textureDetail),
-				),
-		]);
-		if (this.disposed) {
-			textures?.dispose();
-			return true;
-		}
-		if (textures) this.ground.setTextures(textures);
-		else this.ground.giveUp("asphalt");
-		if (!skyLoaded) {
-			this.useFallbackLight();
-			return false;
-		}
-		if (!renderer || !filter) return true;
-		this.ground.setHorizon(sky.createHorizon(renderer));
-		await sky.lightEnvironment(renderer, filter);
+		this.requestSkies(0);
+		const [skyLoaded, texturesLoaded] = await Promise.all([this.skyReady, this.loadGround()]);
+		if (this.disposed) return true;
+		if (!texturesLoaded) this.ground.giveUpTextures();
+		if (!skyLoaded) this.useFallbackLight();
+		else this.showSky(0);
+		return skyLoaded === true && texturesLoaded;
+	}
+
+	/** Texturas do piso na nitidez atual; as antigas ficam até as novas chegarem */
+	private async loadGround(): Promise<boolean> {
+		const { renderer, detail } = this;
+		if (!renderer || !detail) return true;
+		const loading = GroundTextures.load("textures/ground", renderer, detail.textures);
+		const textures = await this.tryLoad("as texturas do piso", loading);
+		if (this.disposed || detail !== this.detail) textures?.dispose();
+		else if (textures) this.ground.setTextures(textures);
 		return textures !== null;
 	}
 
-	/** Troca as texturas do piso pelas de outra nitidez; as antigas ficam até as novas chegarem */
-	async setTextureDetail(detail: TextureDetail): Promise<void> {
-		const { maxSize, anisotropy } = this.textureDetail;
-		if (!this.renderer || (detail.maxSize === maxSize && detail.anisotropy === anisotropy)) return;
-		this.textureDetail = detail;
+	/** Troca texturas e plantas pelas de outra qualidade */
+	async setDetail(detail: SceneryDetail): Promise<void> {
+		if (!this.detail || !this.scenery || JSON.stringify(detail) === JSON.stringify(this.detail)) return;
+		const sharper = JSON.stringify(detail.textures) !== JSON.stringify(this.detail.textures);
+		this.detail = detail;
 		await this.ready;
-		const loading = GroundTextures.load("textures/ground", this.renderer, detail);
-		const textures = await this.tryLoad("as texturas do piso", loading);
-		if (!textures) return;
-		if (this.disposed || detail !== this.textureDetail) textures.dispose();
-		else this.ground.setTextures(textures);
+		if (this.disposed || detail !== this.detail) return;
+		const before = this.scenery;
+		this.scenery = sharper ? this.createScenery(detail) : { ...before, vegetation: detail.vegetation };
+		this.track.setScenery?.(this.scenery);
+		if (!sharper) return;
+		before.assets.dispose();
+		await this.loadGround();
 	}
 
-	/** Baixa o céu e o deixa pronto para iluminar a cena */
-	private async loadSky(sky: Sky): Promise<boolean> {
-		await sky.load("textures/sky/dawn_4k");
-		// já, e não junto com o piso: o envio espera a fila de shaders, que cresce logo depois
-		if (this.renderer && !this.disposed) await Promise.all([sky.upload(this.renderer), sky.compile(this.renderer)]);
-		return true;
+	/** Céus do lugar: o da paisagem de trás e o da frente da transição mais próxima; fora das estradas, o de casa */
+	private skiesAt(x: number): readonly [SkyId, SkyId] {
+		const { world } = this.track;
+		if (!world) return [HOME_SKY, HOME_SKY];
+		const { from, to } = world.biomes.nearest(x + world.origin.x);
+		return [BIOMES[from].sky, BIOMES[to].sky];
+	}
+
+	/** Baixa os céus em volta de `x` (m, na cena), se mudaram, e libera os outros */
+	private requestSkies(x: number): void {
+		const { sky } = this;
+		const [from, to] = (this.skies = this.skiesAt(x));
+		if (!sky) return;
+		sky.keep(this.skies);
+		this.skyReady = this.tryLoad(
+			"o céu",
+			sky.load(from).then(() => true),
+		);
+		// o da frente só interessa quilômetros adiante
+		if (to !== from) void this.skyReady.then(() => this.tryLoad("o céu", sky.load(to)));
+	}
+
+	/** Céu e sol do lugar em que o carro está */
+	private showSky(x: number): void {
+		const { sky, sun, blend } = this;
+		if (!sky) return;
+		const [from, to] = this.skiesAt(x);
+		if (from !== this.skies[0] || to !== this.skies[1]) this.requestSkies(x);
+		const { world } = this.track;
+		const turned = world && from !== to ? world.biomes.at(x + world.origin.x, blend).t : 0;
+		const [before, after] = world && from !== to ? [BIOMES[blend.from].sky, BIOMES[blend.to].sky] : [from, from];
+		if (!sky.show(before, after, turned)) return;
+		sun.color.setRGB(...SKIES[before].sun.color).lerp(this.sunTo.setRGB(...SKIES[after].sun.color), turned);
+		sun.intensity = THREE.MathUtils.lerp(SKIES[before].sun.intensity, SKIES[after].sun.intensity, turned);
 	}
 
 	/** Sem céu não há luz ambiente, e as sombras ficariam pretas */
 	private useFallbackLight(): void {
-		this.ground.giveUp("sky");
 		this.sky?.dispose();
 		this.sky = null;
 		this.scene.environment = null;
@@ -241,6 +316,7 @@ export default class Environment extends GameComponent {
 		this.disposed = true;
 
 		this.track.dispose();
+		this.scenery?.assets.dispose();
 		this.removeBarrier();
 		this.ground.dispose();
 
@@ -249,7 +325,5 @@ export default class Environment extends GameComponent {
 		this.fallbackLight?.removeFromParent();
 		this.fallbackLight = null;
 		this.scene.environment = null;
-		this.filter?.dispose();
-		this.filter = null;
 	}
 }

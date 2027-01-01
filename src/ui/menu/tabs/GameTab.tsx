@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import { BIOMES, JOURNEY_NAME, LANDSCAPE_IDS } from "../../../data/biomes/biomes";
 import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
 import { TRAFFIC_LEVEL_IDS, TRAFFIC_LEVELS } from "../../../data/traffic/trafficCars";
 import { isEndless, TRACK_IDS, TRACKS } from "../../../data/world/tracks";
@@ -75,6 +76,18 @@ export default function GameTab({ settings, state, vehicleId, progress, actions,
 								value={state.game.traffic}
 								options={TRAFFIC_LEVEL_IDS.map((id) => ({ value: id, label: TRAFFIC_LEVELS[id].name }))}
 								onChange={(traffic) => settings.set("game", { traffic })}
+							/>
+						)}
+						{isEndless(state.game.trackId) && (
+							<Choice
+								label="Paisagem"
+								hint="Na viagem, uma vira a outra a cada poucos quilômetros"
+								value={state.game.landscape}
+								options={LANDSCAPE_IDS.map((id) => ({
+									value: id,
+									label: id === "jornada" ? JOURNEY_NAME : BIOMES[id].name,
+								}))}
+								onChange={actions.selectLandscape}
 							/>
 						)}
 						{isEndless(state.game.trackId) && (

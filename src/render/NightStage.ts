@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GROUND, PAINT_BAND } from "./Ground";
 import { NIGHT_LAYER } from "./layers";
+import { plantUniforms } from "./plantMaterial";
 import { Pose } from "./VehicleView";
 
 /** Altura e meia-distância entre os faróis (m) */
@@ -148,12 +149,14 @@ export default class NightStage {
 		this.group.visible = visible;
 		for (const cover of this.roadCovers) cover.visible = visible;
 		for (const box of this.boxes) box.visible = visible;
+		if (!visible) plantUniforms.plantReveal.value.z = 1e6;
 	}
 
 	/** Volta ao começo, sem onda */
 	reset(): void {
 		this.waveTime = null;
 		this.wave.waveRadius.value = 0;
+		plantUniforms.plantReveal.value.z = 0;
 		this.skyOpacity.value = 1;
 	}
 
@@ -186,6 +189,9 @@ export default class NightStage {
 		if (this.waveTime === null) return;
 		this.waveTime += deltaTime;
 		this.wave.waveRadius.value = waveRadius(this.waveTime);
+		// as plantas passariam por cima da cobertura: só crescem onde ela já foi recortada
+		const { x, z } = this.wave.waveOrigin.value;
+		plantUniforms.plantReveal.value.set(x, z, this.wave.waveRadius.value);
 		this.skyOpacity.value = 1 - THREE.MathUtils.smoothstep(this.waveTime, 0.35 * WAVE_DURATION, WAVE_DURATION);
 	}
 

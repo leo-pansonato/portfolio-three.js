@@ -14,10 +14,12 @@ import {
 	SHADOW_LEVELS,
 	TEXTURE_FILTERS,
 	TEXTURE_LEVELS,
+	VEGETATION_LEVELS,
 } from "../render/graphicsOptions";
 import { TELEMETRY_PAGES, TelemetryPageId } from "../ui/telemetry/pages";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import { TRANSMISSION_MODES } from "../vehicle/GearSelector";
+import { LANDSCAPE_IDS, LandscapeId } from "../data/biomes/biomes";
 import { METRIC_UNITS, UnitSettings, UNITS } from "./units";
 import { createVehicleSettings, VehicleSettings } from "../vehicle/VehicleSettings";
 
@@ -34,6 +36,8 @@ export interface GameSettings {
 		readonly trackId: TrackId;
 		/** Qual das estradas sem fim: o mesmo número dá sempre a mesma estrada */
 		readonly roadSeed: number;
+		/** Por onde as estradas sem fim passam */
+		readonly landscape: LandscapeId;
 		/** Carros na rodovia */
 		readonly traffic: TrafficLevel;
 		/** Corrida de pontos nas estradas sem fim */
@@ -104,7 +108,14 @@ export const STEERING_RANGES = { speed: [0.5, 2], stickCurve: [1, 3], deadzone: 
 export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
 
 export const DEFAULT_SETTINGS: GameSettings = {
-	game: { vehicleId: "bmw_f82", trackId: "patio", roadSeed: 1, traffic: "normal", scoring: "livre" },
+	game: {
+		vehicleId: "bmw_f82",
+		trackId: "patio",
+		roadSeed: 1,
+		landscape: "jornada",
+		traffic: "normal",
+		scoring: "livre",
+	},
 	units: METRIC_UNITS,
 	hud: { mode: "auto" },
 	telemetry: { open: false, page: "geral" },
@@ -156,6 +167,7 @@ export function parseSettings(value: unknown): GameSettings {
 			vehicleId: oneOf(game.vehicleId, Object.keys(VEHICLE_DEFINITIONS), base.game.vehicleId),
 			trackId: oneOf(game.trackId, TRACK_IDS, base.game.trackId),
 			roadSeed: Math.floor(ranged(game.roadSeed, 1, MAX_ROAD_SEED, base.game.roadSeed)),
+			landscape: oneOf(game.landscape, LANDSCAPE_IDS, base.game.landscape),
 			traffic: oneOf(game.traffic, TRAFFIC_LEVEL_IDS, base.game.traffic),
 			scoring: oneOf(game.scoring, ["off", ...RUN_MODE_IDS], base.game.scoring),
 		},
@@ -236,6 +248,7 @@ function parseQuality(raw: Raw): Pick<GameSettings["graphics"], "quality" | "det
 		detail: {
 			textures: level(detail.textures, TEXTURE_LEVELS, base.textures),
 			filter: level(detail.filter, TEXTURE_FILTERS, base.filter),
+			vegetation: level(detail.vegetation, VEGETATION_LEVELS, base.vegetation),
 			shadows: level(detail.shadows, SHADOW_LEVELS, base.shadows),
 			shadowDistance: level(detail.shadowDistance, SHADOW_DISTANCES, base.shadowDistance),
 			antialiasing: level(detail.antialiasing, ANTIALIASING, base.antialiasing),
