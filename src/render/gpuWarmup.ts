@@ -3,6 +3,8 @@ import { NIGHT_LAYER } from "./layers";
 
 /** Tempo máximo de envio de texturas à GPU por fatia (ms) */
 const UPLOAD_BUDGET = 4;
+/** Uma imagem maior que isto (px) vai em faixas: uma de 2048 × 2048 de uma vez parava o quadro por até 25 ms */
+const STRIP_PIXELS = 2048 * 256;
 
 /**
  * Shaders compilando ao mesmo tempo. Medido na RTX 3050, sem cache: com 1 o carro fica pronto 2,5 s depois; com 6,
@@ -147,13 +149,53 @@ export function uploadTextures(renderer: THREE.WebGLRenderer, textures: Iterable
 		async () => {
 			let start = performance.now();
 			for (const texture of textures) {
-				renderer.initTexture(texture);
-				if (performance.now() - start < UPLOAD_BUDGET) continue;
-				await yieldToFrame();
-				start = performance.now();
+				for (const _step of uploadSteps(renderer, texture)) {
+					if (performance.now() - start < UPLOAD_BUDGET) continue;
+					await yieldToFrame();
+					start = performance.now();
+				}
 			}
 		},
 		Priority.NORMAL,
 		true,
 	);
+}
+
+/** Envia uma textura, com uma pausa possível depois de cada parte; só no fim ela está completa */
+function* uploadSteps(renderer: THREE.WebGLRenderer, texture: THREE.Texture): Generator<void> {
+	const { properties, state } = renderer;
+	const { image, source } = texture;
+	const isPlain = texture.format === THREE.RGBAFormat && texture.type === THREE.UnsignedByteType;
+	const isBitmap = typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap;
+	// a mesma imagem pode já ter ido por outra textura
+	if (!isPlain || !isBitmap || image.width * image.height <= STRIP_PIXELS || properties.has(source)) {
+		renderer.initTexture(texture);
+		yield;
+		return;
+	}
+	// sem os dados, o Three.js só reserva a memória
+	source.dataReady = false;
+	renderer.initTexture(texture);
+	source.dataReady = true;
+	// `copyTextureToTexture` faria o mesmo, mas consulta o estado da placa de vídeo e espera por ela a cada faixa
+	const gl = renderer.getContext() as WebGL2RenderingContext;
+	const { width, height } = image;
+	const rows = Math.max(1, Math.floor(STRIP_PIXELS / width));
+	for (let y = 0; y < height; y += rows) {
+		// descartada durante a pausa
+		if (!properties.has(texture)) return;
+		const { __webglTexture } = properties.get(texture) as { __webglTexture: WebGLTexture };
+		state.bindTexture(gl.TEXTURE_2D, __webglTexture);
+		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, texture.flipY);
+		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, texture.premultiplyAlpha);
+		gl.pixelStorei(gl.UNPACK_ROW_LENGTH, width);
+		gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+		const count = Math.min(rows, height - y);
+		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, count, gl.RGBA, gl.UNSIGNED_BYTE, image);
+		gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+		gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+		if (y + rows >= height && texture.generateMipmaps) gl.generateMipmap(gl.TEXTURE_2D);
+		state.unbindTexture();
+		yield;
+	}
 }
