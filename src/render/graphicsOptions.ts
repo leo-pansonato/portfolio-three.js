@@ -27,12 +27,12 @@ export const SHADOW_DISTANCES = {
 	longa: { name: "Longa", meters: 400 },
 } as const;
 
-/** Distâncias (m) em volta do carro; `amount` = fração das plantas baixas */
+/** Distâncias (m) em volta do carro; `amount` = fração das plantas baixas; `tufts` = tufos por moita */
 export const VEGETATION_LEVELS = {
-	baixa: { name: "Baixa", near: 40, far: 350, undergrowth: 32, amount: 0.45 },
-	media: { name: "Média", near: 55, far: 550, undergrowth: 50, amount: 0.7 },
-	alta: { name: "Alta", near: 75, far: 750, undergrowth: 70, amount: 1 },
-	ultra: { name: "Ultra", near: 110, far: 800, undergrowth: 95, amount: 1 },
+	baixa: { name: "Baixa", near: 40, far: 350, undergrowth: 32, amount: 0.45, tufts: 1 },
+	media: { name: "Média", near: 55, far: 550, undergrowth: 50, amount: 0.7, tufts: 3 },
+	alta: { name: "Alta", near: 75, far: 750, undergrowth: 70, amount: 1, tufts: 4 },
+	ultra: { name: "Ultra", near: 110, far: 800, undergrowth: 95, amount: 1, tufts: 4 },
 } as const;
 
 /** `samples`: MSAA no alvo da cena; `screen`: correção na imagem pronta */

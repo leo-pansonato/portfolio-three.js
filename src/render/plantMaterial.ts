@@ -42,6 +42,7 @@ const VERTEX_PARS = /* glsl */ `
 	uniform float plantTime;
 	uniform float plantSway;
 	uniform float plantShade; // altura da base escurecida (m)
+	uniform float plantGrounded;
 	varying vec3 vPlantWorld;
 	varying vec3 vPlantFade; // surgimento, sumiço e tom
 `;
@@ -55,7 +56,7 @@ const VERTEX = /* glsl */ `
 	vPlantFade.z = 0.82 + 0.3 * fract(dot(floor(plantPlace * 4.0), vec2(0.1373, 0.0719)));
 	#if defined(PLANT_LEAVES) && !defined(PLANT_FAR)
 	// perto do chão, umas folhas tapam a luz das outras
-	vPlantFade.z *= mix(0.45, 1.0, smoothstep(0.0, plantShade, position.y));
+	vPlantFade.z *= mix(mix(0.45, 0.75, plantGrounded), 1.0, smoothstep(0.0, plantShade, position.y));
 	{
 		vec2 phase = 6.2831853 * vec2(dot(plantPlace, vec2(9.0, 5.0)), dot(plantPlace, vec2(-31.0, 47.0))) / 512.0;
 		float gust = 0.6 + 0.4 * sin(phase.x - 0.7 * plantTime);
@@ -82,12 +83,37 @@ const KEEP_COVERAGE = /* glsl */ `
 	diffuseColor.a *= 1.0 + 0.15 * clamp(level, 0.0, 6.0);
 `;
 
+/**
+ * A folha é fina: a luz que bate nas costas dela sai deste lado, filtrada em verde-amarelo, e mais forte para quem olha
+ * na direção do sol (Jimenez e Barré-Brisebois, 2011). Usa a luz já com a sombra.
+ */
+const TRANSLUCENT = /* glsl */ `
+	void RE_Direct_Leaf(
+		const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal,
+		const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material,
+		inout ReflectedLight reflectedLight
+	) {
+		RE_Direct_Physical(
+			directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight
+		);
+		float behind = saturate(-dot(geometryNormal, directLight.direction));
+		float toward = saturate(-dot(geometryViewDir, directLight.direction));
+		float through = 0.45 * behind + 0.9 * toward * toward * toward;
+		vec3 filtered = BRDF_Lambert(material.diffuseColor) * vec3(1.25, 1.15, 0.35);
+		reflectedLight.directDiffuse += through * directLight.color * filtered;
+	}
+	#undef RE_Direct
+	#define RE_Direct RE_Direct_Leaf
+`;
+
 /** Como uma espécie é desenhada, no tamanho do modelo */
 export interface PlantLook {
 	/** Quanto o vento a desloca a 1 m do chão (m) */
 	readonly sway: number;
 	/** Altura até onde a base dela é mais escura (m) */
 	readonly shade: number;
+	/** Quanto ela é iluminada como o chão em volta, e não como folhas soltas (0–1) */
+	readonly grounded: number;
 	/** Fator sobre a cor da foto */
 	readonly tint: readonly [number, number, number];
 }
@@ -114,6 +140,7 @@ export function createPlantMaterial(part: PlantPart, fade: THREE.Vector4, look: 
 			plantFade: { value: fade },
 			plantSway: { value: look.sway },
 			plantShade: { value: look.shade },
+			plantGrounded: { value: look.grounded },
 			plantFrames: { value: frameVector(part) },
 		});
 		shader.vertexShader = shader.vertexShader
@@ -129,6 +156,8 @@ export function createPlantMaterial(part: PlantPart, fade: THREE.Vector4, look: 
 					// curva como a da copa: o sol acende um lado e o alto
 					objectNormal = normalize(0.55 * plantToward + sign(position.x) * plantSide + vec3(0.0, 1.0 - 1.4 * uv.y, 0.0));
 					vMapUv = plantFrameUv(plantToward, uv);
+				#else
+					objectNormal = mix(objectNormal, vec3(0.0, 1.0, 0.0), plantGrounded);
 				#endif
 				`,
 			)
@@ -165,6 +194,24 @@ export function createPlantMaterial(part: PlantPart, fade: THREE.Vector4, look: 
 			.replace(
 				"#include <normal_fragment_begin>",
 				THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0"),
+			)
+			.replace(
+				"#include <lights_physical_pars_fragment>",
+				`#include <lights_physical_pars_fragment>\n${TRANSLUCENT}`,
+			)
+			// de longe, a foto faz sombra nela mesma: a copa contra o sol ficaria preta
+			.replace(
+				"#include <lights_fragment_begin>",
+				/* glsl */ `
+				#include <lights_fragment_begin>
+				#if defined(PLANT_FAR) && NUM_DIR_LIGHTS > 0
+				{
+					float toward = saturate(-dot(geometryViewDir, directionalLights[0].direction));
+					reflectedLight.directDiffuse += (0.1 + 0.5 * toward * toward) * directionalLights[0].color
+						* BRDF_Lambert(material.diffuseColor) * vec3(1.25, 1.15, 0.35);
+				}
+				#endif
+				`,
 			)
 			// um quadro de raspão refletiria o céu inteiro; folhas miúdas, não
 			.replace(

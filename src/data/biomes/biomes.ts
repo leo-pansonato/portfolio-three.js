@@ -92,7 +92,12 @@ export const BIOMES = {
 			{ ...LOW, model: "grass", spacing: 0.6, density: 0.9, clumping: 0.35, scale: [1.8, 3.6], clearance: -0.9 },
 			{ ...LOW, model: "shrub", spacing: 5, density: 0.3, clumping: 0.9, scale: [0.7, 1.4] },
 		],
-		soil: { texture: "leafy_grass", tint: [0.4, 0.72, 0.28], bare: [0.17, 0.125, 0.075], verge: [0.6, 0.73, 0.74] },
+		soil: {
+			texture: "leafy_grass",
+			tint: [0.34, 0.64, 0.22],
+			bare: [0.17, 0.125, 0.075],
+			verge: [0.6, 0.73, 0.74],
+		},
 		sky: "nuvens",
 	},
 	deserto: {
