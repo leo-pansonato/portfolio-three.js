@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
 import { CameraConfig, CameraMode, getVehicleDefinition, VehicleDefinition } from "../data/vehicles";
-import { STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
+import { sameParts, STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
 import { buildVehicle } from "../game/garage/buildVehicle";
 import { InputFrame } from "../input/InputFrame";
 import LightCar from "../render/LightCar";
@@ -152,10 +152,14 @@ export default class Player extends Entity {
 		return this.loadVehicle();
 	}
 
-	/** Remonta o carro no lugar em que está, parado, se as peças escolhidas não são as instaladas */
-	refit(): void {
-		if (this.partsOf(this.currentVehicleId) === this.installedParts) return;
+	/**
+	 * Remonta o carro no lugar em que está, parado, se as peças escolhidas não são as instaladas
+	 * @returns true se remontou
+	 */
+	refit(): boolean {
+		if (sameParts(this.partsOf(this.currentVehicleId), this.installedParts)) return false;
 		void this.changeVehicle(this.currentVehicleId);
+		return true;
 	}
 
 	/** Volta parado ao último ponto seguro da via; onde não há via, endireita o carro no lugar */

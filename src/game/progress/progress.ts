@@ -1,4 +1,5 @@
 import { deepFreeze } from "../../core/deepFreeze";
+import { isPartLevel, PART_KINDS, PartKind, PartLevel, STOCK_PARTS, VehicleParts } from "../../data/vehicles/parts";
 import { creditsFor, RUN_MODE_IDS, RunMode } from "../scoring/rules";
 
 /** Quantas corridas de cada modo ficam na lista das melhores */
@@ -23,13 +24,24 @@ export interface RunRecord {
 export interface CarProgress {
 	/** Distância percorrida (m) */
 	readonly distance: number;
+	/** Níveis comprados de cada peça, em ordem; a de fábrica não conta */
+	readonly owned: Readonly<Partial<Record<PartKind, readonly PartLevel[]>>>;
+	/** Peças no carro: de fábrica ou compradas */
+	readonly installed: VehicleParts;
 }
+
+/** Carro como sai da fábrica */
+export const NEW_CAR: CarProgress = deepFreeze({ distance: 0, owned: {}, installed: STOCK_PARTS });
 
 export const EMPTY_PROGRESS: Progress = deepFreeze({
 	credits: 0,
 	cars: {},
 	runs: { livre: [], sprint: [], competitiva: [] },
 });
+
+export function carOf(progress: Progress, vehicleId: string): CarProgress {
+	return progress.cars[vehicleId] ?? NEW_CAR;
+}
 
 export function earn(progress: Progress, credits: number): Progress {
 	return { ...progress, credits: progress.credits + credits };
@@ -43,8 +55,8 @@ export function finishRun(progress: Progress, mode: RunMode, run: RunRecord): Pr
 
 /** @param meters distância a somar ao carro (m) */
 export function addDistance(progress: Progress, vehicleId: string, meters: number): Progress {
-	const distance = (progress.cars[vehicleId]?.distance ?? 0) + meters;
-	return { ...progress, cars: { ...progress.cars, [vehicleId]: { ...progress.cars[vehicleId], distance } } };
+	const car = carOf(progress, vehicleId);
+	return { ...progress, cars: { ...progress.cars, [vehicleId]: { ...car, distance: car.distance + meters } } };
 }
 
 /** Lê um dado guardado; null se algum valor não puder ser verdadeiro, em vez de zerar o que o jogador tinha */
@@ -53,10 +65,10 @@ export function parseProgress(value: unknown): Progress | null {
 	const { credits } = value;
 	if (!Number.isSafeInteger(credits) || (credits as number) < 0) return null;
 	const cars: Record<string, CarProgress> = {};
-	for (const [id, car] of Object.entries(value.cars)) {
-		if (!isObject(car) || typeof car.distance !== "number" || !(car.distance >= 0)) return null;
-		if (!Number.isFinite(car.distance)) return null;
-		cars[id] = { distance: car.distance };
+	for (const [id, stored] of Object.entries(value.cars)) {
+		const car = parseCar(stored);
+		if (!car) return null;
+		cars[id] = car;
 	}
 	const runs: Record<RunMode, readonly RunRecord[]> = { ...EMPTY_PROGRESS.runs };
 	for (const mode of RUN_MODE_IDS) {
@@ -65,6 +77,23 @@ export function parseProgress(value: unknown): Progress | null {
 		runs[mode] = best.map(({ points, vehicleId }) => ({ points, vehicleId }));
 	}
 	return { credits: credits as number, cars, runs };
+}
+
+function parseCar(value: unknown): CarProgress | null {
+	if (!isObject(value) || !isObject(value.owned) || !isObject(value.installed)) return null;
+	const { distance } = value;
+	if (typeof distance !== "number" || !Number.isFinite(distance) || distance < 0) return null;
+	const owned: Partial<Record<PartKind, readonly PartLevel[]>> = {};
+	const installed: Partial<Record<PartKind, PartLevel>> = {};
+	for (const kind of PART_KINDS) {
+		const levels = value.owned[kind] ?? [];
+		const level = value.installed[kind];
+		if (!Array.isArray(levels) || !levels.every(isPartLevel) || !isPartLevel(level)) return null;
+		if (level !== 0 && !levels.includes(level)) return null;
+		if (levels.length > 0) owned[kind] = levels;
+		installed[kind] = level;
+	}
+	return { distance, owned, installed: installed as VehicleParts };
 }
 
 function isRun(value: unknown): value is RunRecord {

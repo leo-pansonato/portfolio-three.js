@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { STOCK_PARTS } from "../../src/data/vehicles/parts";
 import SettingsStore from "../../src/settings/SettingsStore";
 import { DEFAULT_SETTINGS } from "../../src/settings/settings";
 
@@ -70,19 +69,15 @@ describe("SettingsStore", () => {
 		expect(new SettingsStore(saved({ audio: { master: 0 } }, 99)).getState()).toEqual(DEFAULT_SETTINGS);
 	});
 
-	it("guarda a página da telemetria e as peças em teste, e recusa as que não existem", () => {
+	it("guarda a página da telemetria e recusa a que não existe", () => {
 		const storage = memory();
 		const store = new SettingsStore(storage);
 		store.set("telemetry", { open: true, page: "freios" });
-		store.setTestParts("bmw_f82", { tires: 3 });
 		const next = new SettingsStore(storage).getState();
 		expect(next.telemetry).toEqual({ open: true, page: "freios" });
-		expect(next.tests.parts.bmw_f82).toEqual({ ...STOCK_PARTS, tires: 3 });
-		expect(next.tests.parts.mercedes_g63).toEqual(STOCK_PARTS);
-		const odd = saved({ telemetry: { page: "clima" }, tests: { parts: { bmw_f82: { tires: 9, brakes: 2 } } } });
+		const odd = saved({ telemetry: { page: "clima" } });
 		const state = new SettingsStore(odd).getState();
 		expect(state.telemetry).toEqual(DEFAULT_SETTINGS.telemetry);
-		expect(state.tests.parts.bmw_f82).toEqual({ ...STOCK_PARTS, brakes: 2 });
 	});
 
 	it("com o armazenamento bloqueado, funciona até a página fechar", () => {

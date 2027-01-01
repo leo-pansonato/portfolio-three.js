@@ -1,4 +1,3 @@
-import { VehicleParts } from "../data/vehicles/parts";
 import { VehicleSettings } from "../vehicle/VehicleSettings";
 import { DEFAULT_SETTINGS, GameSettings, parseSettings } from "./settings";
 
@@ -53,12 +52,6 @@ export default class SettingsStore {
 		const names = Object.keys(change) as (keyof VehicleSettings)[];
 		if (names.every((name) => change[name] === current[name])) return;
 		this.set("vehicles", { [vehicleId]: { ...current, ...change } });
-	}
-
-	/** Muda peças da aba Testes num carro */
-	setTestParts(vehicleId: string, change: Partial<VehicleParts>): void {
-		const { parts } = this.state.tests;
-		this.set("tests", { parts: { ...parts, [vehicleId]: { ...parts[vehicleId], ...change } } });
 	}
 
 	/** Volta seções inteiras ao padrão */

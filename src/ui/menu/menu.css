@@ -164,7 +164,7 @@
 }
 
 .menu .menu-tab {
-	padding: calc(var(--u) * 13) calc(var(--u) * 24);
+	padding: calc(var(--u) * 13) calc(var(--u) * 20);
 	font-size: calc(var(--u) * 20);
 	text-transform: uppercase;
 	color: var(--menu-soft);
@@ -268,6 +268,15 @@
 	display: block;
 	margin-top: calc(var(--u) * 2);
 	font-size: calc(var(--u) * 15);
+	color: var(--menu-soft);
+}
+
+/* Preço ou situação da peça, ao lado do seletor */
+.menu-row__note {
+	font-size: calc(var(--u) * 16);
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 	color: var(--menu-soft);
 }
 
@@ -580,6 +589,43 @@
 
 .menu-tests .menu-row {
 	margin-top: calc(var(--u) * 10);
+}
+
+/* Comparação da oficina: como está e como fica */
+.menu-aside .menu-figures > div {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	font-variant-numeric: tabular-nums;
+}
+
+.menu-aside .menu-figures > div:has(dd + dd) {
+	grid-template-columns: 1fr auto calc(var(--u) * 84);
+}
+
+.menu-figures dd:not(:last-child) {
+	font-weight: 500;
+	color: var(--menu-soft);
+}
+
+.menu-figures [data-trend="better"] {
+	color: #9bdc9f;
+}
+
+.menu-figures [data-trend="worse"] {
+	color: #f0937f;
+}
+
+.menu .menu-tests .menu-buy {
+	color: var(--menu-on-accent);
+}
+
+.menu-buy::before {
+	border-color: transparent;
+	background: linear-gradient(180deg, var(--menu-accent-light), var(--menu-accent));
+}
+
+.menu-buy:hover::before {
+	background: var(--menu-accent-light);
 }
 
 /* Rodapé */

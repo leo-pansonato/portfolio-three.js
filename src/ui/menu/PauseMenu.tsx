@@ -15,6 +15,7 @@ import GameTab from "./tabs/GameTab";
 import InterfaceTab from "./tabs/InterfaceTab";
 import TestsTab from "./tabs/TestsTab";
 import VideoSoundTab from "./tabs/VideoSoundTab";
+import WorkshopTab from "./tabs/WorkshopTab";
 
 interface PauseMenuProps {
 	store: MenuStore;
@@ -63,20 +64,21 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 					{tab === "Jogo" && (
 						<GameTab {...tabProps} vehicleId={vehicleId} progress={progress} actions={actions} />
 					)}
+					{tab === "Oficina" && (
+						<WorkshopTab
+							vehicleId={vehicleId}
+							vehicle={vehicle}
+							units={state.units}
+							progress={progress}
+							actions={actions}
+						/>
+					)}
 					{tab === "Direção" && <DrivingTab {...tabProps} vehicleId={vehicleId} vehicle={vehicle} />}
 					{tab === "Câmera" && <CameraTab {...tabProps} />}
 					{tab === "Interface" && <InterfaceTab {...tabProps} vehicle={vehicle} />}
 					{tab === "Vídeo e som" && <VideoSoundTab {...tabProps} />}
 					{tab === "Controles" && <ControlsTab {...tabProps} />}
-					{tab === "Testes" && (
-						<TestsTab
-							{...tabProps}
-							vehicleId={vehicleId}
-							vehicle={vehicle}
-							progress={progress}
-							actions={actions}
-						/>
-					)}
+					{tab === "Testes" && <TestsTab {...tabProps} progress={progress} actions={actions} />}
 				</section>
 				<footer className="menu-footer">
 					<strong>{vehicle.name}</strong>

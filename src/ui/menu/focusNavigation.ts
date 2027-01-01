@@ -63,6 +63,11 @@ export function moveFocus(root: HTMLElement, direction: Direction): HTMLElement 
 	return next;
 }
 
+/** Para quem está prestes a sumir da tela: sem isto, o teclado e o controle recomeçariam da primeira aba */
+export function focusContinue(): void {
+	document.querySelector<HTMLElement>(".menu-continue")?.focus();
+}
+
 /** Ajusta o controle focado para os lados; false se ele não é ajustável */
 export function adjust(element: Element | null, step: -1 | 1): boolean {
 	if (element instanceof HTMLInputElement && element.type === "range") {

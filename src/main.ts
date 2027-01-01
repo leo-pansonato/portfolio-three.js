@@ -5,6 +5,7 @@ import "./styles/main.css";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
 import Environment, { Place } from "./components/Environment";
+import { getVehicleDefinition } from "./data/vehicles";
 import { MAX_ROAD_SEED } from "./data/world/tracks";
 import GameComponent from "./components/GameComponent";
 import Player from "./components/Player";
@@ -37,7 +38,9 @@ import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
 import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProcessing";
-import { earn, finishRun } from "./game/progress/progress";
+import { buildCar } from "./game/economy/workshop";
+import FiguresCache from "./game/garage/FiguresCache";
+import { carOf, earn, finishRun } from "./game/progress/progress";
 import type { RunResult } from "./game/scoring/ScoreRun";
 import { summarize } from "./ui/score/scoreView";
 import { claimWriter } from "./persistence/claimWriter";
@@ -65,6 +68,9 @@ const QUALITY: Record<PostQuality, { pixelRatio: number; shadowMapSize: number }
 	media: { pixelRatio: 2, shadowMapSize: 2048 },
 	alta: { pixelRatio: 2, shadowMapSize: 2048 },
 };
+
+/** O carro espera o progresso salvo no máximo isto (ms) */
+const PROGRESS_WAIT = 400;
 
 /** Centro do muro de testes a partir do carro (m) */
 const BARRIER_OFFSET = { ahead: 25, right: 3.5 };
@@ -113,6 +119,10 @@ class Game {
 	/** Qualidade em uso; a da URL vale até o jogador escolher outra */
 	private quality: PostQuality = this.settings.getState().graphics.quality;
 	private readonly progressStore = new ProgressStore(new IndexedDbStorage(), claimWriter);
+	private readonly figures = new FiguresCache(
+		() => RapierPhysicsWorld.create(null),
+		() => new Promise((resolve) => setTimeout(resolve)),
+	);
 	private worldReady: Promise<void> = Promise.resolve();
 	/** Ferramentas de desenvolvimento no menu (`?dev`) */
 	private readonly developer = this.url.has("dev");
@@ -155,7 +165,12 @@ class Game {
 		this.scene = new THREE.Scene();
 
 		// instanciando o gerenciador de física
-		this.physicsManager = await RapierPhysicsWorld.create(this.scene);
+		const [physicsManager] = await Promise.all([
+			RapierPhysicsWorld.create(this.scene),
+			// o primeiro carro já nasce com as peças dele; um armazenamento lento não segura a abertura
+			Promise.race([this.progressStore.settled(), new Promise((resolve) => setTimeout(resolve, PROGRESS_WAIT))]),
+		]);
+		this.physicsManager = physicsManager;
 
 		// instanciando a camera
 		this.camera = new THREE.PerspectiveCamera(
@@ -242,7 +257,7 @@ class Game {
 			preparation,
 			lightCar,
 			this.settings.getState().game.vehicleId,
-			(id) => this.settings.getState().tests.parts[id],
+			(id) => carOf(this.progressStore.getState().progress, id).installed,
 		);
 		this.trafficLayer = new TrafficLayer(
 			this.scene,
@@ -263,7 +278,14 @@ class Game {
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
 		this.ui.mountRaceHud();
-		this.progressStore.subscribe(() => this.ui.setBestRuns(this.progressStore.getState().progress.runs));
+		const showBestRuns = () => this.ui.setBestRuns(this.progressStore.getState().progress.runs);
+		// o progresso já pode ter chegado, e então o aviso não vem
+		showBestRuns();
+		this.progressStore.subscribe(() => {
+			showBestRuns();
+			// o progresso chegou depois do carro; com o menu aberto, as peças entram na volta
+			if (!this.paused) this.refitVehicle();
+		});
 		this.mountMenu();
 		this.applySettings(this.settings.getState());
 		this.settings.subscribe((now, before) => this.applySettings(now, before));
@@ -428,6 +450,11 @@ class Game {
 					this.setPaused(false);
 					void this.goTo({ roadSeed: 1 + Math.floor(Math.random() * MAX_ROAD_SEED) });
 				},
+				buildCar: (vehicleId, parts) =>
+					this.progressStore.commit(`compra:${Date.now()}`, (progress) =>
+						buildCar(progress, vehicleId, parts),
+					),
+				measure: (vehicleId, parts) => this.figures.get(vehicleId, getVehicleDefinition(vehicleId)!, parts),
 				heatBrakes: () => {
 					this.setPaused(false);
 					// um pouco além de onde o metal raspa: até chegar à freada, o disco esfria
@@ -472,8 +499,13 @@ class Game {
 		this.audio.setPaused(paused);
 		this.ui.setPaused(paused);
 		if (paused) this.progressStore.save();
-		else this.player.refit();
+		else this.refitVehicle();
 		if (!paused && this.relockPointer) this.inputManager.lockPointer();
+	}
+
+	/** Põe no carro as peças compradas; quem estava correndo recomeça com o carro novo */
+	private refitVehicle(): void {
+		if (this.player.refit()) this.scoreKeeper.finish("saida");
 	}
 
 	/** O veículo apareceu por inteiro: parado, o conta-giros faz a varredura da partida */

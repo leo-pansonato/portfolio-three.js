@@ -39,7 +39,7 @@ function rapierBody(body: PhysicsBody): RapierBody {
  * Inicialização assíncrona: use RapierPhysicsWorld.create(scene).
  */
 export default class RapierPhysicsWorld implements PhysicsWorld {
-	private scene: THREE.Scene;
+	private scene: THREE.Scene | null;
 	private world!: RAPIER.World;
 	private debugRenderer: PhysicsDebugRenderer | null = null;
 
@@ -83,23 +83,23 @@ export default class RapierPhysicsWorld implements PhysicsWorld {
 	public static readonly COLLISION_GROUP_OBSTACLE = 0x0004;
 	public static readonly COLLISION_GROUP_ALL = 0xffff;
 
-	private constructor(scene: THREE.Scene, fixedTimeStep: number) {
+	private constructor(scene: THREE.Scene | null, fixedTimeStep: number) {
 		this.scene = scene;
 		this.fixedTimeStep = fixedTimeStep;
 	}
 
 	/**
 	 * Inicializa o WASM da Rapier e cria o mundo
-	 * @param scene cena do debug renderer (modo dev)
+	 * @param scene cena do debug renderer (modo dev); null num mundo que não aparece na tela
 	 * @param fixedTimeStep passo fixo da simulação (s)
 	 */
-	public static async create(scene: THREE.Scene, fixedTimeStep: number = 1 / 60): Promise<RapierPhysicsWorld> {
+	public static async create(scene: THREE.Scene | null, fixedTimeStep: number = 1 / 60): Promise<RapierPhysicsWorld> {
 		await RAPIER.init();
 
 		const physicsWorld = new RapierPhysicsWorld(scene, fixedTimeStep);
 		physicsWorld.initWorld();
 
-		devMode.subscribe("physics-manager", (enabled) => physicsWorld.onChangeDevMode(enabled));
+		if (scene) devMode.subscribe("physics-manager", (enabled) => physicsWorld.onChangeDevMode(enabled));
 
 		return physicsWorld;
 	}

@@ -64,6 +64,7 @@ export default class ProgressStore {
 
 	/**
 	 * Ganho ou compra: guarda a mudança junto com o identificador, e repetir o mesmo não muda nada.
+	 * Uma mudança que devolve o mesmo progresso foi recusada, e não grava.
 	 * @param transactionId único por ganho ou compra
 	 * @returns true se a mudança entrou agora
 	 */
@@ -136,6 +137,7 @@ export default class ProgressStore {
 	private async write(change: (progress: Progress) => Progress, transactionId?: string): Promise<boolean> {
 		this.collectDistance();
 		const progress = change(this.state.progress);
+		if (transactionId !== undefined && progress === this.state.progress) return false;
 		const { status } = this.state;
 		const onDisk = this.storage === this.disk;
 		try {
