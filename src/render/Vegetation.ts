@@ -4,6 +4,7 @@ import type { Plant } from "../world/biomes/scatter";
 import { DrawOrder } from "./layers";
 import type PlantModel from "./PlantModel";
 import type { PlantPart, PlantVariant } from "./PlantModel";
+import { createClump } from "./plantClump";
 import { createFarShadowMaterial, createPlantMaterial, PlantLook } from "./plantMaterial";
 
 /** O que a qualidade gráfica muda nas plantas */
@@ -15,6 +16,8 @@ export interface VegetationDetail {
 	/** Até onde há plantas baixas (m) e quantas delas (0–1) */
 	readonly undergrowth: number;
 	readonly amount: number;
+	/** Tufos de capim por moita */
+	readonly tufts: number;
 }
 
 /** Números guardados por planta: x, y, z (m, no mundo), cosseno e seno do giro vezes a escala, a escala e a espécie */
@@ -25,6 +28,9 @@ const MARGIN = STEP + 10;
 /** Fração da distância em que um nível se funde ao seguinte; as plantas baixas somem mais devagar */
 const BLEND = 0.18;
 const LOW_BLEND = 0.4;
+/** Até onde o capim é desenhado em moitas (fração do alcance das plantas baixas), e a largura do tufo de longe */
+const CLUMP_REACH = 0.36;
+const WIDE = 1.7;
 /** Onde o nível do meio começa e onde as pedras somem (múltiplos da distância `near`) */
 const MIDDLE = 0.4;
 const ROCK_REACH = 4;
@@ -33,13 +39,13 @@ const PATCH = 16;
 const SOW_BUDGET = 1;
 /** Espera mínima entre refazer a lista por causa de plantas baixas novas (s) */
 const SOW_INTERVAL = 0.12;
-const TREE: PlantLook = { sway: 0.012, shade: 0.01, tint: [0.9, 1, 0.75] };
-const LOW: PlantLook = { sway: 0.16, shade: 0.3, tint: [1, 1, 1] };
+const TREE: PlantLook = { sway: 0.012, shade: 0.01, grounded: 0, tint: [0.9, 1, 0.75] };
+const LOW: PlantLook = { sway: 0.16, shade: 0.3, grounded: 0.6, tint: [1, 1, 1] };
 /** O que cada espécie tem de diferente */
 const LOOKS: Partial<Record<NatureId, Partial<PlantLook>>> = {
 	fir: { tint: [0.72, 1.08, 0.58] },
 	tree: { tint: [0.8, 1.1, 0.55] },
-	grass: { shade: 0.12, tint: [0.56, 0.95, 0.34] },
+	grass: { shade: 0.12, grounded: 0.9, tint: [0.9, 1.45, 0.5] },
 	shrub: { shade: 0.8, tint: [0.75, 1.05, 0.55] },
 	fern: { tint: [0.8, 1.1, 0.6] },
 	rooibos: { tint: [0.85, 0.9, 0.6] },
@@ -134,6 +140,8 @@ export default class Vegetation {
 	private readonly chunks = new Map<object, { plants: readonly Plant[]; data: Float32Array | null }>();
 	private readonly patches = new Map<string, { data: Float32Array; x: number; z: number }>();
 	private readonly center = { x: NaN, z: NaN };
+	/** Geometrias próprias; as outras são dos modelos */
+	private readonly ownGeometries: THREE.BufferGeometry[] = [];
 	private stale = true;
 	private staleUndergrowth = false;
 	private sinceSown = 0;
@@ -157,7 +165,9 @@ export default class Vegetation {
 			this.species.set(name, { first: this.variants.length, count: model.variants.length });
 			for (const variant of model.variants) {
 				const look = { ...(low.has(name) ? LOW : TREE), ...LOOKS[name] };
-				const levels = low.has(name) ? this.createLow(variant, look) : this.createLevels(variant, look);
+				const levels = low.has(name)
+					? this.createLow(variant, look, name === "grass")
+					: this.createLevels(variant, look);
 				for (const { batches } of levels) for (const { mesh } of batches) added.add(mesh);
 				this.variants.push(levels);
 			}
@@ -171,9 +181,23 @@ export default class Vegetation {
 		this.stale = true;
 	}
 
-	private createLow({ near }: PlantVariant, look: PlantLook): Level[] {
-		const { undergrowth } = this.detail;
-		return [createLevel(near, 0, undergrowth, LOW_BLEND, look, false)];
+	private createLow({ near }: PlantVariant, look: PlantLook, clumped: boolean): Level[] {
+		const { undergrowth, tufts } = this.detail;
+		if (!clumped || tufts === 1) return [createLevel(near, 0, undergrowth, LOW_BLEND, look, false)];
+		// um tufo só, largo, cobre o mesmo chão visto de longe: o que pesa no capim é a quantidade de vértices
+		const reach = CLUMP_REACH * undergrowth;
+		const cards = Array.from({ length: tufts }, (_, i) => (i === 0 ? 3 : 2));
+		const wide = near.map((part) => this.own(part, createClump(part.geometry, [2], WIDE)));
+		const clumps = near.map((part) => this.own(part, createClump(part.geometry, cards)));
+		return [
+			createLevel(clumps, 0, reach, LOW_BLEND, look, false),
+			createLevel(wide, reach, undergrowth, LOW_BLEND, look, false, LOW_BLEND),
+		];
+	}
+
+	private own(part: PlantPart, geometry: THREE.BufferGeometry): PlantPart {
+		this.ownGeometries.push(geometry);
+		return { ...part, geometry };
 	}
 
 	private createLevels({ near: full, low, far: picture }: PlantVariant, look: PlantLook): Level[] {
@@ -306,6 +330,7 @@ export default class Vegetation {
 		this.group.removeFromParent();
 		for (const levels of this.variants)
 			for (const { batches } of levels) for (const batch of batches) batch.dispose();
+		for (const geometry of this.ownGeometries) geometry.dispose();
 		this.chunks.clear();
 		this.patches.clear();
 	}
@@ -319,8 +344,10 @@ function createLevel(
 	blend: number,
 	look: PlantLook,
 	shadow: boolean,
+	/** O do nível anterior */
+	blendIn = BLEND,
 ): Level {
-	const start = from * (1 - BLEND);
+	const start = from * (1 - blendIn);
 	const fade = new THREE.Vector4(from > 0 ? start : -2, from > 0 ? from : -1, to * (1 - blend), to);
 	return { batches: parts.map((part) => new Batch(part, fade, look, shadow)), from: start, to };
 }

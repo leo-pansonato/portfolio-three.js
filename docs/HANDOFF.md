@@ -8,6 +8,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 
 - **Desfoque de movimento** (Esc → Vídeo → Desfoque de movimento; ARCHITECTURE §3.5): rastro na pista, na paisagem e nas rodas; o carro continua nítido. Custo a 145 km/h (item `correndo` do `tools/perf/bench.mjs`): de 0,8 a 1,1 ms na Ultra e até 0,9 ms na Média; parado, zero.
 - **Reflexo dos carros no piso da garagem** (Esc → Vídeo → Reflexos no piso; ARCHITECTURE §3.5, Garagem): de 0,1 a 0,2 ms com o carro parado; até 0,5 ms na Ultra e 0,4 ms na Média com a câmera em movimento.
+- **Vegetação viva** (Esc → Vídeo → Vegetação; ARCHITECTURE §3.5, Paisagens): a luz atravessa as folhas, e o campo tem capim fechado na cor do chão. Na Baixa, o capim continua em tufos soltos.
 
 ## Bloco de 2026-12-30 (2): ABS, tração, estabilidade e novo conta-giros
 
