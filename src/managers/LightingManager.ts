@@ -20,6 +20,19 @@ interface CSMConfig extends CSMParameters {
 const FAR_CASCADES = 2;
 const JUMP = { distance: 4, cosine: Math.cos(THREE.MathUtils.degToRad(3)) };
 
+/** Onde o shader do CSM escolhe a cascata de um ponto */
+const IN_CASCADE = "if( linearDepth >= csmx";
+
+/** Com o sol apagado (garagem), o shader não calcula nada dele. Chamar depois de criar o CSM, que troca o trecho */
+function skipDarkSun(): void {
+	const chunk = THREE.ShaderChunk.lights_fragment_begin;
+	if (!chunk.includes(IN_CASCADE)) throw new Error("O CSM do Three.js mudou: reveja src/managers/LightingManager.ts");
+	THREE.ShaderChunk.lights_fragment_begin = chunk.replace(
+		IN_CASCADE,
+		"if( directLight.color.r > 0.0 && linearDepth >= csmx",
+	);
+}
+
 /**
  * Gerenciador de iluminação com CSM
  */
@@ -97,6 +110,7 @@ export default class LightingManager extends GameComponent {
 			lightMargin,
 			camera: this.camera,
 		});
+		skipDarkSun();
 		this.csm.fade = true;
 
 		this.csm.lights.forEach((light) => {

@@ -7,6 +7,7 @@ import BrakeGlow from "../BrakeGlow";
 import { alignBody, alignWheel } from "../vehicleAlignment";
 import VehicleDetails from "../VehicleDetails";
 import type { Pose } from "../VehicleView";
+import type { ShadowCaster } from "./CarShadows";
 
 /** Altura do centro do chassi com o carro parado sobre as quatro molas (m) */
 export function restHeight({ physics, suspension }: VehicleDefinition): number {
@@ -22,6 +23,8 @@ interface ParkedCar {
 	readonly pose: Pose;
 	/** null até o modelo ficar pronto */
 	model: LoadedVehicle | null;
+	/** Carroceria e rodas; outra lista quando mudam de lugar entre si */
+	objects: readonly THREE.Object3D[];
 	body: PhysicsBody | null;
 	/** Aparece: o do jogador, ligado, pode estar na mesma vaga */
 	shown: boolean;
@@ -65,7 +68,7 @@ export default class ParkedCars {
 
 	private async park(bay: number, id: string, definition: VehicleDefinition): Promise<void> {
 		const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
-		const car: ParkedCar = { id, definition, pose, model: null, body: null, shown: false };
+		const car: ParkedCar = { id, definition, pose, model: null, objects: [], body: null, shown: false };
 		this.cars[bay] = car;
 		this.place(car, bay);
 		await this.turn;
@@ -86,10 +89,12 @@ export default class ParkedCars {
 		this.scene.add(...objects);
 	}
 
-	private place({ definition, pose, model, body }: ParkedCar, bay: number): void {
+	private place(car: ParkedCar, bay: number): void {
+		const { definition, pose, model, body } = car;
 		pose.position.set(0, restHeight(definition), this.bays[bay]);
 		body?.setPosition(pose.position);
 		if (!model) return;
+		car.objects = [model.body, ...model.wheels];
 		alignBody(model.body, pose.position, pose.quaternion, definition.body);
 		model.wheels.forEach((wheel, i) => {
 			const adjustments = definition.wheels.adjustments[i];
@@ -99,8 +104,8 @@ export default class ParkedCars {
 		});
 	}
 
-	/** Pose e medidas do carro que aparece na vaga; null se não há */
-	at(bay: number): Readonly<{ pose: Pose; definition: VehicleDefinition }> | null {
+	/** O carro que aparece na vaga; null se não há */
+	at(bay: number): ShadowCaster | null {
 		const car = this.cars[bay];
 		return car?.shown && car.model ? car : null;
 	}

@@ -7,6 +7,7 @@ import { tireSlideSpeed } from "../vehicle/tireSlide";
 import VehiclePhysics from "../vehicle/VehiclePhysics";
 import BrakeGlow from "./BrakeGlow";
 import BrakeSparks from "./BrakeSparks";
+import type { ShadowCaster } from "./garage/CarShadows";
 import LightCar, { LightCarModels } from "./LightCar";
 import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import TireMarks from "./TireMarks";
@@ -123,6 +124,8 @@ export default class VehicleView {
 	private physics!: VehiclePhysics;
 	/** Discos do modelo completo; null até ele aparecer */
 	brakes: BrakeGlow | null = null;
+	/** O que faz a sombra: o modelo completo ou, sem ele, o carro de luz; null se nada aparece */
+	shadowCaster: ShadowCaster | null = null;
 	/** Carro de luz na cena: antes do modelo completo e, por cima dele, durante a varredura */
 	private light: LightCarModels | null = null;
 	/** Tempo de varredura (s); null fora dela */
@@ -171,6 +174,7 @@ export default class VehicleView {
 		this.physics = physics;
 		this.details = null;
 		this.brakes = null;
+		this.shadowCaster = null;
 		this.wheelPoses = definition.wheels.adjustments.map((wheel) => ({
 			connectionPoint: new THREE.Vector3(wheel.position.x, wheel.position.y, wheel.position.z),
 			worldPosition: new THREE.Vector3(),
@@ -228,6 +232,7 @@ export default class VehicleView {
 			this.scene.add(this.mesh, ...this.wheelMeshes);
 			this.details = details;
 			this.brakes = brakes;
+			this.shadowCaster = { objects: [this.mesh, ...this.wheelMeshes], pose: this.chassisPose };
 			if (entrance === "direta" || this.standIn) this.finishReveal();
 			else this.revealModel(entrance);
 		} catch (error) {
@@ -241,6 +246,7 @@ export default class VehicleView {
 		if (!light || requestId !== this.loadRequestId || this.details) return;
 		this.light = light;
 		this.scene.add(light.body, ...light.wheels);
+		this.shadowCaster = { objects: [light.body, ...light.wheels], pose: this.chassisPose };
 	}
 
 	/** O modelo completo está na cena e a varredura acabou */

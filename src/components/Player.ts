@@ -4,6 +4,7 @@ import { CameraConfig, CameraMode, getVehicleDefinition, VehicleDefinition } fro
 import { sameBuild, STOCK_BUILD, VehicleBuild } from "../data/vehicles/build";
 import { buildVehicle } from "../game/garage/buildVehicle";
 import { InputFrame } from "../input/InputFrame";
+import type { ShadowCaster } from "../render/garage/CarShadows";
 import LightCar from "../render/LightCar";
 import type VehicleManager from "../managers/VehicleManager";
 import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
@@ -279,6 +280,11 @@ export default class Player extends Entity {
 	/** A câmera está na cabine: só muda o visual */
 	set interior(interior: boolean) {
 		this.view.interior = interior;
+	}
+
+	/** O que faz a sombra do carro no quadro; null se nada dele aparece */
+	get shadowCaster(): ShadowCaster | null {
+		return this.view.shadowCaster;
 	}
 
 	/** Pose do chassi no quadro (+X à frente) */

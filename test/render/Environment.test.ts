@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Environment from "../../src/components/Environment";
 import { SKIES } from "../../src/data/biomes/skies";
+import type Ground from "../../src/render/Ground";
+import GroundTextures, { TextureDetail } from "../../src/render/GroundTextures";
 import NightStage from "../../src/render/NightStage";
 import { airLight } from "../../src/render/sunDirection";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
@@ -102,6 +104,66 @@ describe("Environment", () => {
 		expect(airLight.sun.toArray()).toEqual([0, 0, 0]);
 		environment.dispose();
 		physics.dispose();
+	});
+
+	it("na garagem, o piso de fora só é baixado ao sair ou ao ir para outro lugar, uma vez", async () => {
+		const physics = await RapierPhysicsWorld.create(new THREE.Scene());
+		const garage = { trackId: "garagem", roadSeed: 1, landscape: "campo" } as const;
+		const environment = new Environment(new THREE.Scene(), physics, null, null, garage);
+		const load = vi.spyOn(environment as unknown as { loadGround(): Promise<boolean> }, "loadGround");
+		await environment.ready;
+		await wait(10);
+		expect(load).not.toHaveBeenCalled();
+		const leaving = environment.prepareOutside();
+		environment.setPlace({ ...garage, trackId: "patio" });
+		expect(environment.prepareOutside()).toBe(leaving);
+		await environment.trackReady;
+		expect(load).toHaveBeenCalledTimes(1);
+		environment.dispose();
+		physics.dispose();
+	});
+
+	describe("texturas do piso", () => {
+		const LOW = { maxSize: 512, anisotropy: 1 };
+		const HIGH = { maxSize: 2048, anisotropy: 16 };
+
+		/** Ambiente na garagem, com as texturas do piso vindo de `files` */
+		async function createGround(files: (detail: TextureDetail) => Promise<GroundTextures>) {
+			const physics = await RapierPhysicsWorld.create(new THREE.Scene());
+			const place = { trackId: "garagem", roadSeed: 1, landscape: "campo" } as const;
+			const environment = new Environment(new THREE.Scene(), physics, null, null, place);
+			await environment.ready;
+			const prepare = vi.fn(async () => {});
+			Object.assign(environment, { renderer: {}, detail: { textures: LOW }, drawing: { prepare } });
+			const load = vi
+				.spyOn(GroundTextures, "load")
+				.mockImplementation((_path, _renderer, detail) => files(detail));
+			const { ground } = environment as unknown as { ground: Ground };
+			const applied = vi.spyOn(ground, "setTextures").mockImplementation(() => {});
+			return { environment, load, applied, prepare };
+		}
+
+		it("se a qualidade muda durante o download, baixa de novo antes de dar o piso por pronto", async () => {
+			const dispose = vi.fn();
+			const textures = (detail: TextureDetail) => ({ detail, dispose }) as unknown as GroundTextures;
+			const { environment, applied } = await createGround(async (detail) => {
+				await wait(5);
+				return textures(detail);
+			});
+			const ready = environment.prepareOutside();
+			Object.assign(environment, { detail: { textures: HIGH } });
+			expect(await ready).toBe(true);
+			expect(dispose).toHaveBeenCalledTimes(1);
+			expect(applied.mock.calls).toEqual([[textures(HIGH)]]);
+		});
+
+		it("se não vêm, os shaders de cor lisa são compilados antes de o piso ser dado por pronto", async () => {
+			vi.spyOn(console, "error").mockImplementation(() => {});
+			vi.spyOn(console, "warn").mockImplementation(() => {});
+			const { environment, prepare } = await createGround(() => Promise.reject(new Error("sem rede")));
+			expect(await environment.prepareOutside()).toBe(false);
+			expect(prepare).toHaveBeenCalledWith(environment.groundSamples);
+		});
 	});
 
 	it("céu que chega depois do dispose é liberado e não entra na cena", async () => {

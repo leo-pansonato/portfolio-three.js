@@ -20,9 +20,15 @@ import sharp from "sharp";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const [source, hdrFolder] = process.argv.slice(2);
 if (!source || !hdrFolder) throw new Error("Uso: node build_garage.mjs <pasta dos itens> <pasta para o .hdr>");
-const { room, bays, gate, maxLight, lampRadiance, daylightRadiance } = JSON.parse(
-	readFileSync(path.join(ROOT, "src/data/world/garage.json"), "utf8"),
-);
+const {
+	room,
+	bays,
+	gate,
+	lamps: tubes,
+	maxLight,
+	lampRadiance,
+	daylightRadiance,
+} = JSON.parse(readFileSync(path.join(ROOT, "src/data/world/garage.json"), "utf8"));
 const [BACK, FRONT] = room.x;
 const [LEFT, RIGHT] = room.z;
 const TOP = room.height;
@@ -154,10 +160,10 @@ for (const z of bays) quad("room", "paint", [-3.3, 0.004, z + 2.95], [0.1, 0, 0]
 for (let x = BACK + 2.2; x < FRONT - 1; x += 3.3) solidBox("ceiling", [x, TOP - 0.3, LEFT], [x + 0.18, TOP, RIGHT]);
 const lamps = [];
 for (const z of bays)
-	for (const side of [-1.45, 1.45]) {
+	for (const side of [-tubes.aside, tubes.aside]) {
 		const [low, high] = [
-			[-5.2, TOP - 0.52, z + side - 0.07],
-			[4.6, TOP - 0.46, z + side + 0.07],
+			[tubes.x[0], tubes.y, z + side - tubes.width / 2],
+			[tubes.x[1], tubes.y + tubes.thickness, z + side + tubes.width / 2],
 		];
 		box("lamps", "lamp", low, high);
 		lamps.push([low, high]);

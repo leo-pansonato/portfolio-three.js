@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import garage from "../../data/world/garage.json";
-import { PhysicsBody, Vec3Like } from "../../physics/PhysicsWorld";
+import { PhysicsBody } from "../../physics/PhysicsWorld";
+import type { ShadowCaster } from "../../render/garage/CarShadows";
 import GarageRoom from "../../render/garage/GarageRoom";
 import { GROUND } from "../../render/Ground";
-import type { Pose } from "../../render/VehicleView";
 import FlatSurface from "../../world/FlatSurface";
 import { createPlaneBody, Scenery, Track, TrackContext } from "./Track";
 
@@ -90,6 +90,11 @@ export default class GarageTrack implements Track {
 		}
 	}
 
+	/** A sala está na cena; sem renderer (testes), não há o que esperar */
+	get isBuilt(): boolean {
+		return this.room !== null || !this.context.scenery;
+	}
+
 	/** Abre o portão de uma vaga; quem bate nele fechado para */
 	openGate(bay: number): void {
 		if (this.opening[bay] !== null) return;
@@ -99,9 +104,10 @@ export default class GarageTrack implements Track {
 		this.gateBodies[bay] = null;
 	}
 
-	/** Um carro escurece o piso e as paredes em volta; ver `GarageRoom.shadeCar` */
-	shadeCar(index: number, pose: Pose | null, size: Readonly<Vec3Like> | null): void {
-		this.room?.shadeCar(index, pose, size);
+	/** Sombra dos carros na pose deste quadro, um por vaga; null = nenhum */
+	castShadows(cars: readonly (ShadowCaster | null)[]): void {
+		const shadows = this.room?.shadows;
+		for (let bay = 0; bay < cars.length; bay++) shadows?.set(bay, cars[bay]);
 	}
 
 	update(deltaTime: number): void {

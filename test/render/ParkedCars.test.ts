@@ -46,6 +46,10 @@ describe("ParkedCars", () => {
 		await flush();
 		expect(scene.children).toHaveLength(5);
 		expect(parked.isLoaded(0)).toBe(true);
+		// a sombra só é remontada quando a lista de objetos muda
+		const { objects } = parked.at(0)!;
+		expect(objects).toHaveLength(5);
+		expect(parked.at(0)!.objects).toBe(objects);
 		parked.dispose();
 		expect(scene.children).toHaveLength(0);
 		expect(physics.countObjects()).toEqual(before);
