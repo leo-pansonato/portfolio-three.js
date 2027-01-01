@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { SurfaceSample } from "../world/SurfaceProbe";
 import { shiftPoints } from "./shiftPoints";
+import { sunDirection } from "./sunDirection";
 
 const MAX_PUFFS = 256;
 /** Duração de uma baforada (s), entre mínimo e máximo, e a fração dela que a poeira dura */
@@ -12,8 +13,6 @@ const EMIT_HEIGHT = 0.12;
 const WIND = new THREE.Vector3(0.7, 0, 0.45);
 const NOISE_SIZE = 256;
 
-/** Direção do sol e luz recebida pela fumaça, coerentes com o LightingManager e o céu do amanhecer */
-const SUN_DIRECTION = new THREE.Vector3(1, 1, 1).normalize();
 const SUN_LIGHT = new THREE.Color(1.15, 0.76, 0.6);
 const SKY_LIGHT = new THREE.Color(0.42, 0.35, 0.47);
 /** Cor da poeira sob a mesma luz: a da areia do piso */
@@ -87,7 +86,7 @@ export default class TireSmoke {
 			uniforms: {
 				time: { value: 0 },
 				noiseMap: { value: this.noise },
-				sunDirection: { value: SUN_DIRECTION },
+				sunDirection: { value: sunDirection },
 				wind: { value: WIND },
 				sunLight: { value: SUN_LIGHT },
 				skyLight: { value: SKY_LIGHT },

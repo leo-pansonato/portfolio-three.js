@@ -33,6 +33,8 @@ export default class Terrain {
 	private readonly shoulder: number;
 	/** Resultado de `shape`: o ponto está por baixo da pista */
 	private underRoad = false;
+	/** Resultado de `locate`: linha da via mais próxima, quantas linhas à frente dela e o lado e a distância do eixo (m) */
+	private readonly place = { row: 0, along: 0, offset: 0, beyond: 0 };
 
 	constructor(
 		private readonly relief: Relief,
@@ -136,9 +138,14 @@ export default class Terrain {
 		return ((x - axis[at]) * axis[at + 3] - (z - axis[at + 1]) * axis[at + 2]) / ROW_STEP;
 	}
 
-	/** Altura do terreno em (x, z) moldado às linhas `from` a `to` da via */
-	private shape(x: number, z: number, from: number, to: number): number {
-		const natural = this.relief.height(x, z);
+	/** Distância de (x, z) ao fim do acostamento (m; negativa sobre a via); Infinity fora do alcance da estrada */
+	roadClearance(x: number, z: number): number {
+		const [from, to] = this.rowsNear(x, x);
+		return this.locate(x, z, from, to) ? this.place.beyond - this.shoulder : Infinity;
+	}
+
+	/** Procura a via perto de (x, z), entre as linhas `from` e `to`, e guarda em `place`; false se está fora do alcance */
+	private locate(x: number, z: number, from: number, to: number): boolean {
 		const { axis } = this.path;
 		let best = Infinity;
 		let nearest = from;
@@ -151,7 +158,7 @@ export default class Terrain {
 				nearest = row;
 			}
 		}
-		if (best > SEARCH_REACH * SEARCH_REACH) return natural;
+		if (best > SEARCH_REACH * SEARCH_REACH) return false;
 
 		// anda pela tangente até o pé da perpendicular; entre duas linhas quase à mesma distância, tanto faz
 		let row = nearest;
@@ -165,9 +172,21 @@ export default class Terrain {
 		const dz = z - axis[at + 1];
 		const offset = dx * axis[at + 2] + dz * axis[at + 3];
 		const beyond = Math.abs(along) > 1 ? Math.sqrt(dx * dx + dz * dz) : Math.abs(offset);
-		if (beyond > REACH) return natural;
+		if (beyond > REACH) return false;
+		const { place } = this;
+		place.row = row;
+		place.along = along;
+		place.offset = offset;
+		place.beyond = beyond;
+		return true;
+	}
 
+	/** Altura do terreno em (x, z) moldado às linhas `from` a `to` da via */
+	private shape(x: number, z: number, from: number, to: number): number {
+		const natural = this.relief.height(x, z);
+		if (!this.locate(x, z, from, to)) return natural;
 		const { shoulder, path } = this;
+		const { row, along, offset, beyond } = this.place;
 		const edge = shoulder + VERGE;
 		const across = Math.max(-edge, Math.min(edge, offset));
 		const road = path.height(Math.max(0, row + Math.max(-1, Math.min(1, along)))) - path.bank(row) * across;

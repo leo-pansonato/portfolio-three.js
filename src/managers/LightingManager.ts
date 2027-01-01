@@ -1,13 +1,12 @@
 import * as THREE from "three";
 import { CSM, CSMParameters } from "three/addons/csm/CSM.js";
 import { CSMHelper } from "three/addons/csm/CSMHelper.js";
+import type { Sun } from "../components/Environment";
 import GameComponent from "../components/GameComponent";
 import { disposeObjects } from "../render/disposeObjects";
 import { devMode } from "./DevModeManager";
 
 interface CSMConfig extends CSMParameters {
-	lightColor: THREE.Color;
-	lightIntensity: number;
 	shadowRadius: number;
 	/** Deslocamento ao longo da normal, em texels da cascata (cresce com a largura de cada uma). */
 	shadowNormalBiasTexels: number;
@@ -29,8 +28,7 @@ export default class LightingManager extends GameComponent {
 	private frustumAspect = 0;
 
 	/**
-	 * Escala SI (ADR-0002). Direção e cor seguem o brilho do amanhecer no `dawn_4k.hdr`
-	 * (azimute ~45°); a elevação de 35° é artística.
+	 * Escala SI (ADR-0002). A luz do sol (cor, intensidade e direção) vem do céu em uso.
 	 */
 	private readonly config: CSMConfig = {
 		cascades: 4,
@@ -38,9 +36,6 @@ export default class LightingManager extends GameComponent {
 		maxFar: 200,
 		mode: "custom",
 		shadowMapSize: 2048,
-		lightDirection: new THREE.Vector3(1, 1, 1).normalize(),
-		lightColor: new THREE.Color(0xf6ad8f),
-		lightIntensity: 5,
 		shadowBias: -0.00005,
 		shadowNormalBiasTexels: 1.5,
 		shadowRadius: 2,
@@ -49,7 +44,12 @@ export default class LightingManager extends GameComponent {
 		lightFar: 600,
 	};
 
-	constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+	/** @param sun consultado a cada quadro */
+	constructor(
+		scene: THREE.Scene,
+		camera: THREE.PerspectiveCamera,
+		private readonly sun: Readonly<Sun>,
+	) {
 		super();
 		this.scene = scene;
 		this.camera = camera;
@@ -64,20 +64,8 @@ export default class LightingManager extends GameComponent {
 	 * Configura o CSM do Three.js
 	 */
 	private setupCSM(): void {
-		const {
-			cascades,
-			maxFar,
-			shadowMapSize,
-			lightDirection,
-			lightColor,
-			lightIntensity,
-			shadowBias,
-			shadowRadius,
-			mode,
-			lightNear,
-			lightFar,
-			lightMargin,
-		} = this.config;
+		const { cascades, maxFar, shadowMapSize, shadowBias, shadowRadius, mode, lightNear, lightFar, lightMargin } =
+			this.config;
 
 		this.csm = new CSM({
 			maxFar,
@@ -88,8 +76,8 @@ export default class LightingManager extends GameComponent {
 			},
 			parent: this.scene,
 			shadowMapSize,
-			lightDirection: lightDirection?.clone().negate(),
-			lightIntensity,
+			lightDirection: this.sun.direction.clone().negate(),
+			lightIntensity: this.sun.intensity,
 			lightNear,
 			lightFar,
 			lightMargin,
@@ -98,7 +86,6 @@ export default class LightingManager extends GameComponent {
 		this.csm.fade = true;
 
 		this.csm.lights.forEach((light) => {
-			light.color.copy(lightColor);
 			light.shadow.bias = shadowBias ?? 0;
 			light.shadow.radius = shadowRadius;
 		});
@@ -138,6 +125,11 @@ export default class LightingManager extends GameComponent {
 	 */
 	update(_deltaTime: number): void {
 		if (this.csm) {
+			for (const light of this.csm.lights) {
+				light.color.copy(this.sun.color);
+				light.intensity = this.sun.intensity;
+			}
+			this.csm.lightDirection.copy(this.sun.direction).negate();
 			this.camera.updateMatrixWorld();
 			// zoom e troca de câmera: tolerância de 2% para as cascatas não oscilarem durante a transição
 			const fovChange = Math.abs(this.camera.fov / this.frustumFov - 1);

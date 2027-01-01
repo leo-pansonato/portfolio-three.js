@@ -1,3 +1,5 @@
+import { BIOMES } from "../../data/biomes/biomes";
+import BiomeMap, { createBiomeBlend, stage } from "../biomes/BiomeMap";
 import { random } from "../../core/random";
 import { RELIEF_SYSTEM } from "../randomSystems";
 
@@ -23,20 +25,29 @@ interface LatticeCell {
 	readonly gradients: Float64Array;
 }
 
-/** Altura natural do terreno, antes da estrada: ruído de gradiente em poucas escalas, só pela semente e pelo lugar */
+/** Altura natural do terreno, antes da estrada: ruído de gradiente em poucas escalas, mais forte ou mais fraco em cada paisagem */
 export default class Relief {
 	private readonly cells: LatticeCell[] = OCTAVES.map(() => ({ i: NaN, j: NaN, gradients: new Float64Array(8) }));
 
-	constructor(private readonly seed: number) {}
+	private readonly blend = createBiomeBlend();
+
+	constructor(
+		private readonly seed: number,
+		private readonly biomes = new BiomeMap(seed, "campo"),
+	) {}
 
 	/** Altura (m) num ponto do mundo (m) */
 	height(x: number, z: number): number {
 		const distance = Math.sqrt(x * x + z * z);
 		if (distance <= PLAIN[0]) return 0;
+		const { from, to, t } = this.biomes.at(x, this.blend);
+		const turned = stage(t, 0, 1);
 		let sum = 0;
 		for (let octave = 0; octave < OCTAVES.length; octave++) {
 			const { spacing, height } = OCTAVES[octave];
-			sum += height * this.noise(octave, x / spacing, z / spacing);
+			const before = BIOMES[from].relief[octave];
+			const factor = before + turned * (BIOMES[to].relief[octave] - before);
+			sum += factor * height * this.noise(octave, x / spacing, z / spacing);
 		}
 		return distance >= PLAIN[1] ? sum : sum * fade((distance - PLAIN[0]) / (PLAIN[1] - PLAIN[0]));
 	}

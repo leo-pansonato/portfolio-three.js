@@ -5,7 +5,7 @@ import "./styles/main.css";
 import { createRest } from "./app/restBetweenSlices";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
-import Environment, { Place } from "./components/Environment";
+import Environment, { Place, SceneryDetail } from "./components/Environment";
 import { getVehicleDefinition } from "./data/vehicles";
 import { MAX_ROAD_SEED } from "./data/world/tracks";
 import GameComponent from "./components/GameComponent";
@@ -38,6 +38,7 @@ import { vehicleOcclusion } from "./render/vertexOcclusion";
 import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
+import { applyColorLook } from "./render/colorLook";
 import PostProcessing, { readPostSettings } from "./render/PostProcessing";
 import {
 	GRAPHICS_PRESETS,
@@ -46,6 +47,7 @@ import {
 	SHADOW_LEVELS,
 	TEXTURE_FILTERS,
 	TEXTURE_LEVELS,
+	VEGETATION_LEVELS,
 } from "./render/graphicsOptions";
 import { canDrive, drivableCar } from "./game/economy/dealership";
 import FiguresCache from "./game/garage/FiguresCache";
@@ -61,6 +63,8 @@ import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
 import { GameSettings, HUD_MODES } from "./settings/settings";
 import { createSurfaceSample } from "./world/SurfaceProbe";
+
+applyColorLook();
 
 /** Configuração do pipeline de cor. A exposição pode ser sobrescrita com `?exposure=<n>` na URL. */
 const RENDER_CONFIG = {
@@ -78,8 +82,11 @@ const MAX_PIXEL_RATIO = 2;
 /** Folga do limite de quadros (ms): os quadros do navegador não chegam em intervalos exatos */
 const FRAME_LIMIT_SLACK = 2;
 
-function textureDetail({ textures, filter }: GraphicsDetail) {
-	return { maxSize: TEXTURE_LEVELS[textures].size, anisotropy: TEXTURE_FILTERS[filter].samples };
+function sceneryDetail({ textures, filter, vegetation }: GraphicsDetail): SceneryDetail {
+	return {
+		textures: { maxSize: TEXTURE_LEVELS[textures].size, anisotropy: TEXTURE_FILTERS[filter].samples },
+		vegetation: VEGETATION_LEVELS[vegetation],
+	};
 }
 
 /** O carro espera o progresso salvo no máximo isto (ms) */
@@ -235,12 +242,15 @@ class Game {
 		this.environment = new Environment(
 			this.scene,
 			this.physicsManager,
-			this.renderer,
+			{
+				renderer: this.renderer,
+				detail: sceneryDetail(this.graphics),
+				prepare: (object) => warmup.compile([object]),
+			},
 			night,
 			this.settings.getState().game,
-			textureDetail(this.graphics),
 		);
-		this.lightingManager = new LightingManager(this.scene, this.camera);
+		this.lightingManager = new LightingManager(this.scene, this.camera, this.environment.sun);
 		if (postSettings.enabled) {
 			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, this.graphics);
 		}
@@ -442,7 +452,7 @@ class Game {
 			this.postProcessing = next;
 		}
 		this.applyShadows();
-		await this.environment.setTextureDetail(textureDetail(graphics));
+		await this.environment.setDetail(sceneryDetail(graphics));
 		this.needsRedraw = true;
 	}
 
@@ -477,6 +487,10 @@ class Game {
 				selectVehicle: (id) => {
 					this.selectVehicle(id);
 					this.setPaused(false);
+				},
+				selectLandscape: (landscape) => {
+					this.setPaused(false);
+					void this.goTo({ landscape });
 				},
 				selectTrack: (trackId) => {
 					this.setPaused(false);

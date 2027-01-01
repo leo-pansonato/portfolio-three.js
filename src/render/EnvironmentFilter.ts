@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { compileMaterials, withTarget } from "./gpuWarmup";
+import { createFullscreenMaterial, drawToTarget } from "./imageTexture";
 
 /** Partes internas do PMREMGenerator que permitem compilar os shaders dele antes do uso (three 0.182) */
 interface PmremInternals {
@@ -7,49 +8,79 @@ interface PmremInternals {
 	_allocateTargets(): THREE.WebGLRenderTarget;
 	_equirectMaterial: THREE.Material;
 	_ggxMaterial: THREE.Material;
+	_pingPongRenderTarget: THREE.WebGLRenderTarget;
 }
 
+const MIX_SHADER = /* glsl */ `
+	uniform sampler2D from;
+	uniform sampler2D to;
+	uniform float amount;
+	varying vec2 vUv;
+	void main() {
+		gl_FragColor = mix(textureLod(from, vUv, 0.0), textureLod(to, vUv, 0.0), amount);
+	}
+`;
+
 /**
- * Filtra um céu equiretangular no mapa de iluminação da cena (PMREM). O alvo existe desde o começo, ainda vazio:
- * ele faz parte da chave dos shaders iluminados, que assim podem compilar enquanto o céu baixa.
+ * Filtra céus equiretangulares no mapa de iluminação da cena (PMREM) e mistura dois deles. O mapa da cena existe desde o
+ * começo, ainda vazio: ele faz parte da chave dos shaders iluminados, que assim podem compilar enquanto o céu baixa.
  */
 export default class EnvironmentFilter {
+	/** Mapa de iluminação da cena */
 	readonly target: THREE.WebGLRenderTarget;
 	private readonly generator: THREE.PMREMGenerator;
-	private compiled: Promise<void> | null = null;
+	private readonly internals: PmremInternals;
+	private readonly mixer = createFullscreenMaterial(MIX_SHADER, {
+		from: { value: null as THREE.Texture | null },
+		to: { value: null as THREE.Texture | null },
+		amount: { value: 0 },
+	});
+	private compiled: Promise<unknown> | null = null;
 
-	/** @param width largura do equiretangular que será filtrado (px) */
+	/** @param width largura dos equiretangulares que serão filtrados (px) */
 	constructor(
 		private readonly renderer: THREE.WebGLRenderer,
 		width: number,
 	) {
 		this.generator = new THREE.PMREMGenerator(renderer);
-		const internals = this.generator as unknown as PmremInternals;
-		internals._setSize(width / 4);
-		this.target = internals._allocateTargets();
+		this.internals = this.generator as unknown as PmremInternals;
+		this.internals._setSize(width / 4);
+		this.target = this.internals._allocateTargets();
 	}
 
 	/** Compila os shaders do filtro; `filter` faz isso se ninguém fez antes */
-	compile(): Promise<void> {
+	compile(): Promise<unknown> {
 		return (this.compiled ??= this.compileOnce());
 	}
 
-	private compileOnce(): Promise<void> {
-		const { renderer, target } = this;
+	private compileOnce(): Promise<unknown> {
+		const { renderer, target, internals } = this;
 		withTarget(renderer, target, () => this.generator.compileEquirectangularShader());
-		const { _equirectMaterial, _ggxMaterial } = this.generator as unknown as PmremInternals;
-		return compileMaterials(renderer, [_equirectMaterial, _ggxMaterial], target);
+		return compileMaterials(renderer, [internals._equirectMaterial, internals._ggxMaterial, this.mixer], target);
 	}
 
-	/** Preenche `target` a partir do céu; a textura de origem pode ser liberada depois */
-	async filter(equirectangular: THREE.Texture): Promise<void> {
+	/** Mapa de iluminação de um céu, que passa a ser de quem chamou; a textura de origem pode ser liberada depois */
+	async filter(equirectangular: THREE.Texture): Promise<THREE.WebGLRenderTarget> {
 		await this.compile();
-		this.generator.fromEquirectangular(equirectangular, this.target);
-		this.generator.dispose();
+		const filtered = this.internals._allocateTargets();
+		this.generator.fromEquirectangular(equirectangular, filtered);
+		// só a memória do rascunho: ele volta sozinho no próximo céu
+		this.internals._pingPongRenderTarget.dispose();
+		return filtered;
+	}
+
+	/** Preenche o mapa da cena com a mistura de dois já filtrados (0 = só `from`) */
+	blend(from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, amount: number): void {
+		const { uniforms } = this.mixer;
+		uniforms.from.value = from.texture;
+		uniforms.to.value = to.texture;
+		uniforms.amount.value = amount;
+		drawToTarget(this.renderer, this.target, this.mixer);
 	}
 
 	dispose(): void {
 		this.generator.dispose();
+		this.mixer.dispose();
 		this.target.dispose();
 	}
 }

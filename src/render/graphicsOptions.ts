@@ -27,6 +27,14 @@ export const SHADOW_DISTANCES = {
 	longa: { name: "Longa", meters: 400 },
 } as const;
 
+/** Distâncias (m) em volta do carro; `amount` = fração das plantas baixas */
+export const VEGETATION_LEVELS = {
+	baixa: { name: "Baixa", near: 40, far: 350, undergrowth: 32, amount: 0.45 },
+	media: { name: "Média", near: 55, far: 550, undergrowth: 50, amount: 0.7 },
+	alta: { name: "Alta", near: 75, far: 750, undergrowth: 70, amount: 1 },
+	ultra: { name: "Ultra", near: 110, far: 800, undergrowth: 95, amount: 1 },
+} as const;
+
 /** `samples`: MSAA no alvo da cena; `screen`: correção na imagem pronta */
 export const ANTIALIASING = {
 	off: { name: "Desligada", samples: 0, screen: null },
@@ -40,6 +48,7 @@ export const ANTIALIASING = {
 export interface GraphicsDetail {
 	readonly textures: keyof typeof TEXTURE_LEVELS;
 	readonly filter: keyof typeof TEXTURE_FILTERS;
+	readonly vegetation: keyof typeof VEGETATION_LEVELS;
 	readonly shadows: keyof typeof SHADOW_LEVELS;
 	readonly shadowDistance: keyof typeof SHADOW_DISTANCES;
 	readonly antialiasing: keyof typeof ANTIALIASING;
@@ -52,6 +61,7 @@ export const GRAPHICS_PRESETS = {
 	baixa: {
 		textures: "media",
 		filter: "x4",
+		vegetation: "baixa",
 		shadows: "baixa",
 		shadowDistance: "curta",
 		antialiasing: "fxaa",
@@ -61,6 +71,7 @@ export const GRAPHICS_PRESETS = {
 	media: {
 		textures: "alta",
 		filter: "x8",
+		vegetation: "media",
 		shadows: "media",
 		shadowDistance: "media",
 		antialiasing: "msaa4",
@@ -70,6 +81,7 @@ export const GRAPHICS_PRESETS = {
 	alta: {
 		textures: "alta",
 		filter: "x16",
+		vegetation: "alta",
 		shadows: "alta",
 		shadowDistance: "media",
 		antialiasing: "msaa4",
@@ -79,6 +91,7 @@ export const GRAPHICS_PRESETS = {
 	ultra: {
 		textures: "alta",
 		filter: "x16",
+		vegetation: "ultra",
 		shadows: "alta",
 		shadowDistance: "longa",
 		antialiasing: "msaa4smaa",

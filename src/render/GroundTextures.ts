@@ -50,10 +50,34 @@ export interface TextureDetail {
 	readonly anisotropy: number;
 }
 
-/** Cor e superfície (normal rg, rugosidade b) de um asfalto fotografado */
+/** Cor e superfície (normal rg, rugosidade b) de um piso fotografado */
 export interface AsphaltSet {
 	color: THREE.Texture;
 	surface: THREE.Texture;
+}
+
+/** Baixa um piso compilado por `tools/assets/build_ground.mjs`; liberar com `disposeAsphalt` */
+export async function loadAsphalt(
+	path: string,
+	renderer: THREE.WebGLRenderer,
+	{ maxSize, anisotropy }: TextureDetail,
+): Promise<AsphaltSet> {
+	const options = {
+		mipmaps: true,
+		wrapT: THREE.RepeatWrapping,
+		anisotropy: Math.min(anisotropy, renderer.capabilities.getMaxAnisotropy()),
+		maxSize,
+	};
+	const [color, surface] = await Promise.all([
+		loadImageTexture(`${path}_color.webp`, { ...options, srgb: true }),
+		loadImageTexture(`${path}_surface.webp`, options),
+	]);
+	return { color, surface };
+}
+
+export function disposeAsphalt({ color, surface }: AsphaltSet): void {
+	disposeImageTexture(color);
+	disposeImageTexture(surface);
 }
 
 /**
@@ -68,19 +92,9 @@ export default class GroundTextures {
 	) {}
 
 	static async load(path: string, renderer: THREE.WebGLRenderer, detail: TextureDetail): Promise<GroundTextures> {
-		const anisotropy = Math.min(detail.anisotropy, renderer.capabilities.getMaxAnisotropy());
-		const { maxSize } = detail;
-		const options = { mipmaps: true, wrapT: THREE.RepeatWrapping, anisotropy, maxSize };
-		const loadSet = async (name: string): Promise<AsphaltSet> => {
-			const [color, surface] = await Promise.all([
-				loadImageTexture(`${path}/${name}_color.webp`, { ...options, srgb: true }),
-				loadImageTexture(`${path}/${name}_surface.webp`, options),
-			]);
-			return { color, surface };
-		};
 		const [road, yard, macro] = await Promise.all([
-			loadSet("asphalt_track"),
-			loadSet("clean_asphalt"),
+			loadAsphalt(`${path}/asphalt_track`, renderer, detail),
+			loadAsphalt(`${path}/clean_asphalt`, renderer, detail),
 			GroundTextures.createMacro(renderer),
 		]);
 		await uploadTextures(renderer, [road.color, road.surface, yard.color, yard.surface]);
@@ -103,10 +117,8 @@ export default class GroundTextures {
 	}
 
 	dispose(): void {
-		for (const { color, surface } of [this.road, this.yard]) {
-			disposeImageTexture(color);
-			disposeImageTexture(surface);
-		}
+		disposeAsphalt(this.road);
+		disposeAsphalt(this.yard);
 		this.macro.dispose();
 	}
 }

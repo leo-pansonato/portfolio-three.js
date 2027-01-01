@@ -12,6 +12,7 @@ import {
 	SHADOW_LEVELS,
 	TEXTURE_FILTERS,
 	TEXTURE_LEVELS,
+	VEGETATION_LEVELS,
 } from "../../../render/graphicsOptions";
 import { BRIGHTNESS_RANGE, FRAME_LIMITS, RESOLUTION_RANGE } from "../../../settings/settings";
 import { Choice, Range, SkewButton, Toggle } from "../controls";
@@ -38,6 +39,12 @@ const DETAILS = [
 		label: "Filtro de texturas",
 		hint: "Mantém o chão nítido ao longe. Pesa pouco",
 		levels: TEXTURE_FILTERS,
+	},
+	{
+		key: "vegetation",
+		label: "Vegetação",
+		hint: "Quantidade e distância de árvores e capim nas estradas",
+		levels: VEGETATION_LEVELS,
 	},
 	{
 		key: "shadows",

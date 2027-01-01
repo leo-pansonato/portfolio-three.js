@@ -121,7 +121,13 @@ export interface RoadRow {
 	/** Altura do eixo (m) e superelevação (tangente; positiva com o lado direito mais baixo) */
 	height: number;
 	bank: number;
+	/** Areia que entra pelas bordas e asfalto gasto (0–1), além das zonas do traçado */
+	sand: number;
+	worn: number;
 }
+
+/** Quanto a areia das bordas recua a cada coluna na direção do eixo */
+const SAND_RETREAT = 0.34;
 
 /** Via fechada */
 export function buildRoadStrip(layout: RoadLayout): RoadStrip {
@@ -192,7 +198,7 @@ function buildStrip(source: StripSource, edge: "embankment" | "skirt"): RoadStri
 	const zones = new Float32Array(rows * columns * ZONE_CHANNELS);
 	const materials = new Float64Array(rows * columns * MATERIAL_CHANNELS);
 
-	const line: RoadRow = { x: 0, z: 0, rightX: 0, rightZ: 1, height: 0, bank: 0 };
+	const line: RoadRow = { x: 0, z: 0, rightX: 0, rightZ: 1, height: 0, bank: 0, sand: 0, worn: 0 };
 	for (let row = 0; row < rows; row++) {
 		source.read(firstRow + row, line);
 		axis.set([line.x, line.z, line.rightX, line.rightZ], row * 4);
@@ -206,6 +212,10 @@ function buildStrip(source: StripSource, edge: "embankment" | "skirt"): RoadStri
 			let y = height - bank * offset;
 
 			const weights = zoneWeights(source.zones, s, offset);
+			// pelas bordas do asfalto (colunas 4 em diante), e cada vez menos até o eixo
+			const blown = 1.6 * line.sand - SAND_RETREAT * Math.max(0, half.length - 1 - ring);
+			weights.sand = Math.max(weights.sand, Math.min(1, blown));
+			weights.worn = Math.max(weights.worn, line.worn);
 			zones.set([weights.sand, weights.kerb, weights.worn], cell * ZONE_CHANNELS);
 			// a zebra ocupa só a crista dela, e o desgaste, só o asfalto
 			const kerbWeight = ring === 5 ? weights.kerb : 0;

@@ -2,3 +2,8 @@
 export const RELIEF_SYSTEM = 1;
 export const ROAD_SYSTEM = 2;
 export const TRAFFIC_SYSTEM = 3;
+export const BIOME_SYSTEM = 4;
+/** Trecho coberto por areia ou gasto */
+export const ROAD_WEAR_SYSTEM = 5;
+/** Daqui até 147: uma por regra de vegetação */
+export const SCATTER_SYSTEM = 100;

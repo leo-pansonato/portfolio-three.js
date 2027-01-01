@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import RoadTrack from "../../src/components/tracks/RoadTrack";
+import { LandscapeId } from "../../src/data/biomes/biomes";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
 import { createRaycastHit, PhysicsWorld } from "../../src/physics/PhysicsWorld";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
@@ -11,11 +12,12 @@ import { createSurfaceSample, SurfaceProbe } from "../../src/world/SurfaceProbe"
 import { steerToward } from "../support/trackPilot";
 import { createVehicleRig, VehicleRig } from "../support/vehicleRig";
 
-function createTrack(physicsWorld: PhysicsWorld, roadSeed = 7) {
+function createTrack(physicsWorld: PhysicsWorld, roadSeed = 7, landscape: LandscapeId = "campo") {
 	const scene = new THREE.Scene();
 	const ground = new Ground();
 	const night = new NightStage(scene);
-	return { scene, ground, night, track: new RoadTrack({ scene, physicsWorld, ground, night, roadSeed }) };
+	const context = { scene, physicsWorld, ground, night, roadSeed, landscape, scenery: null };
+	return { scene, ground, night, track: new RoadTrack(context) };
 }
 
 /** Monta tudo o que a vista alcança a partir de um ponto da simulação */
@@ -82,7 +84,6 @@ describe("estrada sem fim no mundo físico", () => {
 
 		const shift = track.follow(780, -20)!;
 		expect(shift).toEqual({ x: 1024, z: 0 });
-		physics.shiftOrigin(shift.x, shift.z);
 		expect(body.getPosition({ x: 0, y: 0, z: 0 })).toEqual({ x: 780 - 1024, y: 50, z: -20 });
 		expect(body.getLinearVelocity({ x: 0, y: 0, z: 0 })).toEqual({ x: 60, y: 1, z: -3 });
 		const after = createSurfaceSample();
@@ -92,6 +93,62 @@ describe("estrada sem fim no mundo físico", () => {
 		physics.update(0);
 		expect(target.position.x).toBe(780 - 1024);
 		expect(track.follow(780 - 1024, -20)).toBeNull();
+		physics.dispose();
+	});
+
+	it("o que é montado no quadro em que o zero anda fica no lugar certo", async () => {
+		const physics = await RapierPhysicsWorld.create(new THREE.Scene());
+		const { track } = createTrack(physics);
+		track.follow(700, 0);
+		// falta quase toda a vista: pedaços novos nascem junto com a mudança do zero
+		track.follow(800, 0);
+		expect(track.surface.origin.x).toBe(1024);
+		fill(track, 800 - 1024, 0);
+		physics.update(1 / 60);
+		const hit = createRaycastHit();
+		const ground = createSurfaceSample();
+		for (let i = 0; i < 200; i++) {
+			const x = -224 + 600 * Math.sin(i * 1.7) * Math.cos(i * 0.9);
+			const z = 600 * Math.cos(i * 2.3) * Math.cos(i * 0.9);
+			expect(track.surface.sample(x, z, 1000, ground)).toBe(true);
+			expect(physics.castRayWithNormal({ x, y: 500, z }, { x: 0, y: -1, z: 0 }, 1000, hit)).toBe(true);
+			expect(Math.abs(ground.height - hit.point.y)).toBeLessThan(1);
+		}
+		physics.dispose();
+	});
+
+	it("troncos e pedras têm corpo só perto do carro, e nenhum na via", async () => {
+		const physics = await RapierPhysicsWorld.create(new THREE.Scene());
+		const { track } = createTrack(physics, 7, "floresta");
+		fill(track, 0, 0);
+		const near = physics.countObjects().colliders;
+		const { path } = track.surface;
+		const row = path.rowAt(600);
+		const [x, z] = [path.axis[4 * row], path.axis[4 * row + 1]];
+		for (let step = 1; step <= 20; step++) {
+			track.follow((x * step) / 20, (z * step) / 20);
+			fill(track, (x * step) / 20, (z * step) / 20);
+		}
+		physics.update(1 / 60);
+		const hit = createRaycastHit();
+		const ground = createSurfaceSample();
+		let trunks = 0;
+		for (let along = -40; along <= 40; along += 1) {
+			for (let across = -40; across <= 40; across += 0.25) {
+				track.surface.sample(x + along, z + across, 1000, ground);
+				physics.castRayWithNormal({ x: x + along, y: 500, z: z + across }, { x: 0, y: -1, z: 0 }, 1000, hit);
+				if (hit.point.y < ground.height + 0.1) continue;
+				trunks++;
+				const near = path.rowAt(x + along);
+				const offset = (z + across - path.axis[4 * near + 1]) * path.axis[4 * near + 3];
+				expect(Math.abs(offset)).toBeGreaterThan(6);
+			}
+		}
+		expect(trunks).toBeGreaterThan(20);
+		// os do começo saíram: o total não cresce com a viagem
+		expect(physics.countObjects().colliders).toBeLessThan(near + 400);
+		track.dispose();
+		expect(physics.countObjects()).toEqual({ bodies: 0, colliders: 0 });
 		physics.dispose();
 	});
 
@@ -136,10 +193,7 @@ describe("estrada sem fim no mundo físico", () => {
 			for (let step = -60; step < 6000 && x < 1700; step++) {
 				const p = rig.snapshot().position;
 				const shift = track.follow(p.x, p.z);
-				if (shift) {
-					rig.physicsWorld.shiftOrigin(shift.x, shift.z);
-					shifts++;
-				}
+				if (shift) shifts++;
 				const drive = steerAlong(path, origin, rig);
 				x = drive.x;
 				farthest = Math.max(farthest, Math.abs(drive.offset));
