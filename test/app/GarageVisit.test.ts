@@ -37,7 +37,7 @@ function setup(owned: readonly string[] = [M4, G63]) {
 		at: () => null,
 		dispose: vi.fn(),
 	};
-	const track = { openGate: vi.fn(), shadeCar: vi.fn() };
+	const track = { openGate: vi.fn(), castShadows: vi.fn() };
 	const events = {
 		cars: () => world.cars,
 		definition: (id) => VEHICLE_DEFINITIONS[id],

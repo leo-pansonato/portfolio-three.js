@@ -60,6 +60,9 @@ export interface Sun {
 	readonly direction: THREE.Vector3;
 }
 
+/** Compara opções gráficas pelo valor */
+const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 const HOME_SKY: SkyId = "amanhecer";
 /** Parte da luz do sol que fumaça e poeira devolvem */
 const SCATTERED_SUN = 0.26;
@@ -93,6 +96,10 @@ export default class Environment extends GameComponent {
 	/** Céus em volta do carro, já pedidos */
 	private skies: readonly [SkyId, SkyId] = [HOME_SKY, HOME_SKY];
 	private skyReady: Promise<unknown> = Promise.resolve();
+	/** Texturas do piso de fora; null enquanto ninguém saiu da garagem */
+	private groundReady: Promise<boolean> | null = null;
+	/** Nitidez das texturas que estão no piso */
+	private groundDetail: TextureDetail | null = null;
 	private readonly blend = createBiomeBlend();
 	private readonly sunTo = new THREE.Color();
 	private readonly airTo = new THREE.Color();
@@ -149,6 +156,19 @@ export default class Environment extends GameComponent {
 		this.removeBarrier();
 		this.track = this.createTrack();
 		this.requestSkies(0);
+		if (place.trackId !== GARAGE) void this.prepareOutside();
+	}
+
+	/** Baixa o que todos os lugares fora da garagem usam, se ainda falta; resolve com false se não veio */
+	prepareOutside(): Promise<boolean> {
+		this.groundReady ??= this.loadGround().then(async (loaded) => {
+			if (loaded || this.disposed) return loaded;
+			this.ground.giveUpTextures();
+			// os shaders mudaram: sem isto, compilariam no quadro em que o piso aparece
+			await this.drawing?.prepare(this.groundSamples);
+			return false;
+		});
+		return this.groundReady;
 	}
 
 	/** Via da pista em uso, nas estradas sem fim */
@@ -163,7 +183,7 @@ export default class Environment extends GameComponent {
 
 	/** Resolve quando a pista em uso está montada até onde a vista alcança, com o céu dela */
 	get trackReady(): Promise<unknown> {
-		return Promise.all([this.track.ready, this.skyReady]);
+		return Promise.all([this.track.ready, this.skyReady, this.garage ? null : this.groundReady]);
 	}
 
 	/**
@@ -197,14 +217,16 @@ export default class Environment extends GameComponent {
 	}
 
 	/**
-	 * Céu e texturas do piso. Sem renderer (testes), só o fundo. Falha em um não impede o outro.
+	 * Céu e, fora da garagem, texturas do piso. Sem renderer (testes), só o fundo. Falha em um não impede o outro.
 	 * @returns false se algo não veio e os shaders mudaram
 	 */
 	private async load(): Promise<boolean> {
 		this.requestSkies(0);
-		const [skyLoaded, texturesLoaded] = await Promise.all([this.skyReady, this.loadGround()]);
+		const { garage } = this;
+		const [skyLoaded, texturesLoaded] = await Promise.all([this.skyReady, garage ? true : this.prepareOutside()]);
 		if (this.disposed) return true;
-		if (!texturesLoaded) this.ground.giveUpTextures();
+		// sem a sala, o carro fica no piso de fora
+		if (garage) void garage.ready.then(() => garage.isBuilt || this.disposed || this.prepareOutside());
 		if (!skyLoaded) this.useFallbackLight();
 		else this.showSky(0);
 		return skyLoaded === true && texturesLoaded;
@@ -216,24 +238,34 @@ export default class Environment extends GameComponent {
 		if (!renderer || !detail) return true;
 		const loading = GroundTextures.load("textures/ground", renderer, detail.textures);
 		const textures = await this.tryLoad("as texturas do piso", loading);
-		if (this.disposed || detail !== this.detail) textures?.dispose();
-		else if (textures) this.ground.setTextures(textures);
-		return textures !== null;
+		if (this.disposed) {
+			textures?.dispose();
+			return true;
+		}
+		// a qualidade mudou durante o download
+		if (!isSame(detail.textures, this.detail?.textures)) {
+			textures?.dispose();
+			return this.loadGround();
+		}
+		if (!textures) return false;
+		this.ground.setTextures(textures);
+		this.groundDetail = detail.textures;
+		return true;
 	}
 
 	/** Troca texturas e plantas pelas de outra qualidade */
 	async setDetail(detail: SceneryDetail): Promise<void> {
-		if (!this.detail || !this.scenery || JSON.stringify(detail) === JSON.stringify(this.detail)) return;
-		const sharper = JSON.stringify(detail.textures) !== JSON.stringify(this.detail.textures);
+		if (!this.detail || !this.scenery || isSame(detail, this.detail)) return;
 		this.detail = detail;
-		await this.ready;
+		await Promise.all([this.ready, this.groundReady]);
 		if (this.disposed || detail !== this.detail) return;
 		const before = this.scenery;
+		const sharper = !isSame(detail.textures, before.textures);
 		this.scenery = sharper ? this.createScenery(detail) : { ...before, vegetation: detail.vegetation };
 		this.track.setScenery?.(this.scenery);
 		if (!sharper) return;
 		before.assets.dispose();
-		await this.loadGround();
+		if (this.groundReady && !isSame(detail.textures, this.groundDetail)) await this.loadGround();
 	}
 
 	/** Céus do lugar: o da paisagem de trás e o da frente da transição mais próxima; fora das estradas, o do lugar */

@@ -6,6 +6,7 @@ import garage from "../data/world/garage.json";
 import type { MenuCommand } from "../input/GamepadMenuReader";
 import type { InputFrame } from "../input/InputFrame";
 import type GarageOpening from "../opening/GarageOpening";
+import type { ShadowCaster } from "../render/garage/CarShadows";
 import type ParkedCars from "../render/garage/ParkedCars";
 import GarageStore, { GaragePhase } from "./GarageStore";
 
@@ -52,6 +53,7 @@ export default class GarageVisit {
 	private armed = false;
 	/** O carro já passou do portão */
 	private left = false;
+	private readonly casters: (ShadowCaster | null)[] = garage.bays.map(() => null);
 
 	constructor(
 		private readonly player: Player,
@@ -184,17 +186,14 @@ export default class GarageVisit {
 		const { player, parked, playerBay } = this;
 		// sem o modelo, o carro de luz assume e desliga `standIn`
 		if (this.swapping && (player.isModelComplete || !player.standIn)) this.swapping = player.standIn = false;
-		const track = this.track();
 		for (let bay = 0; bay < garage.bays.length; bay++) {
 			const inUse = bay === playerBay;
 			parked.show(bay, !inUse || this.swapping);
 			parked.setSolid(bay, !inUse);
-			if (inUse) track?.shadeCar(bay, player.chassisPose, player.getDefinition().physics.size);
-			else {
-				const car = parked.at(bay);
-				track?.shadeCar(bay, car?.pose ?? null, car?.definition.physics.size ?? null);
-			}
+			// enquanto o modelo novo não aparece, a sombra é a do que está no lugar dele
+			this.casters[bay] = (inUse && player.shadowCaster) || parked.at(bay);
 		}
+		this.track()?.castShadows(this.casters);
 		if (this.choosing || this.left || player.chassisPose.position.x < garage.room.x[1] + OUTSIDE) return;
 		this.left = true;
 		this.events.onLeave();

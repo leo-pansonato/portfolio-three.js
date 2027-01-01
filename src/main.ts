@@ -634,6 +634,8 @@ class Game {
 	private onDeparture(): void {
 		this.cameraController.setMode(this.settings.getState().camera.mode);
 		if (!this.reducedMotion) this.ui.sweepGauges();
+		// enquanto o portão abre; até aqui, nada do lado de fora foi baixado
+		void this.environment.prepareOutside();
 	}
 
 	/** Dá a tela, o som e os comandos a quem está na frente: o menu, a garagem ou o carro */

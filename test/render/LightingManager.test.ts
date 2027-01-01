@@ -13,6 +13,12 @@ function createLighting() {
 afterEach(() => devMode.setEnabled(false));
 
 describe("LightingManager", () => {
+	it("com o sol apagado, o shader não lê nenhum mapa de sombra", () => {
+		const { lighting } = createLighting();
+		expect(THREE.ShaderChunk.lights_fragment_begin).toContain("directLight.color.r > 0.0 && linearDepth >= csmx");
+		lighting.dispose();
+	});
+
 	it("alternar o modo dev duas vezes antes do primeiro quadro não lança erro", () => {
 		devMode.setEnabled(false);
 		const { scene, lighting } = createLighting();
