@@ -6,7 +6,7 @@ Transformar o plano em entregas jogáveis, na ordem certa, e registrar a revisã
 
 - **Resultado observável:** cada entrega pode ser jogada, medida e recusada.
 - **Dependências:** todas as etapas.
-- **Situação:** E0 e E1 em andamento; T01.1, T02.1 a T02.5 e T03.1 a T03.7 e T10.1 concluídas; T01.2 feita só no EQ-A.
+- **Situação:** E0 e E1 em andamento; T01.1, T02.1 a T02.5 e T03.1 a T03.7 e T10.1 a T10.3 concluídas; T01.2 feita só no EQ-A.
 
 ## Entregas
 
@@ -213,7 +213,7 @@ Feita em 2026-12-30, sobre os arquivos salvos. É revisão de planejamento: nada
 | Simulação igual entre navegadores | Recorde oficial | T02.4, T11.4 |
 | Tempo de gerar um trecho | Antecipação e download | T05.9 |
 | Aderência e resistência por superfície | Areia, pontos | T03.4, T07.1 |
-| Limites das classes | Economia e quadros | T10.2 |
+| Limites das classes | Economia e quadros | Fixados em T10.2; rever com cada carro novo |
 | Pontos por minuto de quem compete | Preços | T10.6 |
 | Carga por sala | Limite de 32 | T14.1 |
 | Preço de hospedagem | Orçamento do online | T12.1 |

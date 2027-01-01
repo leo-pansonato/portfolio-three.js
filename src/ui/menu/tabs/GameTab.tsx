@@ -1,10 +1,14 @@
+import { useSyncExternalStore } from "react";
+
 import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
 import { TRAFFIC_LEVEL_IDS, TRAFFIC_LEVELS } from "../../../data/traffic/trafficCars";
 import { isEndless, TRACK_IDS, TRACKS } from "../../../data/world/tracks";
+import { canDrive } from "../../../game/economy/dealership";
 import { RUN_MODE_IDS, RUN_MODES } from "../../../game/scoring/rules";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import { keyLabel, resolveKeys } from "../../../settings/keys";
 import { Action, Choice, SkewButton } from "../controls";
+import { carNote } from "../garage/labels";
 import type { MenuActions } from "../mountMenu";
 import ProgressCard from "../ProgressCard";
 import { TabProps } from "./TabProps";
@@ -13,30 +17,35 @@ interface GameTabProps extends TabProps {
 	vehicleId: string;
 	progress: ProgressStore;
 	actions: MenuActions;
+	/** Abre um carro à venda na garagem */
+	onViewCar(vehicleId: string): void;
 }
 
 /** Primeira tela da pausa: trocar de carro e de pista, reposicionar e o progresso */
-export default function GameTab({ settings, state, vehicleId, progress, actions }: GameTabProps) {
+export default function GameTab({ settings, state, vehicleId, progress, actions, onViewCar }: GameTabProps) {
+	const { progress: saved } = useSyncExternalStore(progress.subscribe, progress.getState);
+	const pickCar = (id: string) => {
+		if (id === vehicleId) actions.resume();
+		else if (canDrive(saved, id)) actions.selectVehicle(id);
+		else onViewCar(id);
+	};
 	return (
 		<>
 			<h2>Jogo pausado</h2>
 			<div className="menu-columns">
 				<div>
 					<div className="menu-presets" role="group" aria-label="Escolher carro">
-						{Object.entries(VEHICLE_DEFINITIONS).map(([id, { name }]) => {
-							const current = id === vehicleId;
-							return (
-								<SkewButton
-									key={id}
-									className="menu-preset"
-									pressed={current}
-									onClick={() => (current ? actions.resume() : actions.selectVehicle(id))}
-								>
-									{name}
-									<small>{current ? "Em uso" : "Trocar para este carro"}</small>
-								</SkewButton>
-							);
-						})}
+						{Object.entries(VEHICLE_DEFINITIONS).map(([id, { name }]) => (
+							<SkewButton
+								key={id}
+								className="menu-preset"
+								pressed={id === vehicleId}
+								onClick={() => pickCar(id)}
+							>
+								{name}
+								<small>{carNote(saved, id, vehicleId)}</small>
+							</SkewButton>
+						))}
 					</div>
 					<h3 id="menu-tracks">Onde dirigir</h3>
 					<div className="menu-presets menu-presets--grid" role="group" aria-labelledby="menu-tracks">

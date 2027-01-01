@@ -2,7 +2,7 @@ import type { MenuCommand } from "../../input/GamepadMenuReader";
 
 export const MENU_TABS = [
 	"Jogo",
-	"Oficina",
+	"Garagem",
 	"Direção",
 	"Câmera",
 	"Interface",

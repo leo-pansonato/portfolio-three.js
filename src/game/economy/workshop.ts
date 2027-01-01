@@ -28,11 +28,11 @@ export function costOf(car: CarProgress, parts: VehicleParts): number {
 	return cost;
 }
 
-/** Compra o que faltar e instala tudo; sem créditos suficientes, o progresso volta como estava */
+/** Compra o que faltar e instala tudo; se o carro não é do jogador ou faltam créditos, o progresso volta como estava */
 export function buildCar(progress: Progress, vehicleId: string, parts: VehicleParts): Progress {
 	const car = carOf(progress, vehicleId);
 	const cost = costOf(car, parts);
-	if (cost > progress.credits) return progress;
+	if (!progress.garage.includes(vehicleId) || cost > progress.credits) return progress;
 	const owned = { ...car.owned };
 	for (const kind of PART_KINDS) {
 		const level = parts[kind];

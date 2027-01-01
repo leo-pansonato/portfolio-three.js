@@ -1,4 +1,4 @@
-import { CSSProperties, KeyboardEvent, ReactNode, useId } from "react";
+import { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, useId, useState } from "react";
 
 interface RowProps {
 	label: string;
@@ -153,6 +153,40 @@ export function SkewButton({ children, className = "", pressed, onClick }: SkewB
 	return (
 		<button type="button" className={`menu-skew ${className}`} data-nav aria-pressed={pressed} onClick={onClick}>
 			{children}
+		</button>
+	);
+}
+
+interface ConfirmButtonProps {
+	children: string;
+	/** Texto do segundo toque */
+	confirm: string;
+	className?: string;
+	onClick(): void;
+}
+
+/** Botão do que não tem volta: o primeiro toque pede confirmação, e sair dele cancela */
+export function ConfirmButton({ children, confirm, className = "", onClick }: ConfirmButtonProps) {
+	const [armed, setArmed] = useState(false);
+	const click = (event: MouseEvent) => {
+		// o segundo clique de um duplo não é uma confirmação
+		if (event.detail > 1) return;
+		setArmed(!armed);
+		if (armed) onClick();
+	};
+	return (
+		<button
+			type="button"
+			className={`menu-skew ${className}`}
+			data-nav
+			onClick={click}
+			// Enter preso repete o clique
+			onKeyDown={(event) => event.repeat && event.preventDefault()}
+			onBlur={() => setArmed(false)}
+			// no toque, o dedo "sai" do botão antes de cada clique
+			onPointerLeave={(event) => event.pointerType === "mouse" && setArmed(false)}
+		>
+			{armed ? confirm : children}
 		</button>
 	);
 }

@@ -36,7 +36,9 @@ Um único dinheiro: **créditos (cr)**. Ganha-se dirigindo, de qualquer jeito.
 
 ## Classes
 
-- **Índice** = 500 × (tempo da M4 original ÷ tempo do carro), na [pista de prova](03-conducao-e-camera.md#pista-de-prova), com o piloto de teste e as ajudas ligadas.
+**Implementado (T10.2), 2027-01-01**, em `src/game/garage/` (`lap`, `performance`).
+
+- **Índice** = 500 × (tempo da M4 original ÷ tempo do carro)², na [pista de prova](03-conducao-e-camera.md#pista-de-prova), com largada parada, o piloto de teste e as ajudas ligadas. O quadrado separa melhor as montagens: um décimo de segundo vale cerca de 2 pontos.
 - Calculado no aparelho ao montar o carro e recalculado pelo servidor quando houver recorde oficial.
 
 | Classe | Índice | Ideia |
@@ -45,7 +47,19 @@ Um único dinheiro: **créditos (cr)**. Ganha-se dirigindo, de qualquer jeito.
 | Esporte | 521 a 600 | Preparado para curva ou reta |
 | Pista | acima de 600 | Extremo |
 
-Os limites são *hipótese*, a fixar em T10.2 com os carros reais do jogo. A referência de velocidade de cada classe pertence a [08](08-direcao-adaptativa-e-pontuacao.md#velocidade-de-referência).
+Medido com os carros do jogo; os limites acima ficaram:
+
+| Montagem | M4: volta e índice | G63: volta e índice |
+| --- | --- | --- |
+| De fábrica | 55,7 s · 500 Rua | 60,9 s · 419 Rua |
+| Tudo Rua | 54,4 s · 525 Esporte | 58,9 s · 448 Rua |
+| Tudo Esportivo | 52,4 s · 566 Esporte | 56,7 s · 483 Rua |
+| Tudo Corrida | 50,0 s · 622 Pista | 54,5 s · 524 Esporte |
+
+- **O que mais sobe o índice:** pneus (M4: +14, +22 e +36 por nível), peso, motor e aerodinâmica.
+- **Freios e suspensão não mudam o índice.** Uma volta só não esquenta o freio, e a pista é lisa. Servem a corridas longas e à sensação ao volante.
+
+A referência de velocidade de cada classe pertence a [08](08-direcao-adaptativa-e-pontuacao.md#velocidade-de-referência).
 
 **Os iniciais não perdem valor:** Rua tem recorde próprio para sempre, o primeiro carro não pode ser vendido, e peças podem ser retiradas para voltar à classe de baixo.
 
@@ -53,7 +67,7 @@ Os limites são *hipótese*, a fixar em T10.2 com os carros reais do jogo. A ref
 
 Três níveis por peça: Rua, Esporte e Pista. Comprada uma vez, a peça pertence àquele carro e pode ser trocada de graça.
 
-**Implementado (T10.1), 2026-12-31.** Efeitos em `src/data/vehicles/parts.ts`; montagem em `src/game/garage/buildVehicle.ts`. Compra e montagem pela aba Oficina do menu.
+**Implementado (T10.1), 2026-12-31.** Efeitos em `src/data/vehicles/parts.ts`; montagem em `src/game/garage/buildVehicle.ts`. Compra e montagem pela aba Garagem do menu.
 
 | Peça | Muda na simulação | Nível Pista, medido (M4; G63) | Custo além do preço |
 | --- | --- | --- | --- |
@@ -73,7 +87,7 @@ Três níveis por peça: Rua, Esporte e Pista. Comprada uma vez, a peça pertenc
 - **Especialização:** velocidade, curva ou terra. São sugestões de montagem prontas, não uma trava.
 - **Configurações salvas:** três por carro, com relações de marcha, altura, barras, freio dianteiro e traseiro e eletrônica.
 - **Personalização:** cor, rodas e placa. Nunca muda o índice.
-- **Antes de comprar (implementado, sem o índice):** a tela mostra potência, peso, 0–100, 80–160, frenagem, curva, inclinação e limite do freio, medidos com a física do jogo.
+- **Antes de comprar (implementado):** a tela mostra classe, índice, volta de teste, potência, peso, 0–100, 80–160, frenagem, curva, inclinação e limite do freio, medidos com a física do jogo.
 
 ## Preços
 
@@ -100,7 +114,7 @@ Dez minutos de corrida simulada pagam de 1.200 a 6.700 créditos. *Hipótese*, a
 | 4 | Transmissão nível Rua | 2.500 |
 | 5 | Suspensão nível Rua | 2.200 |
 | 6 | Motor nível Rua | 3.500 |
-| 7 | O outro carro inicial | 24.000 |
+| 7 | O outro carro inicial (implementado) | 24.000 |
 | 8 | 2º andar, três vagas | 9.000 |
 | 9 | Aerodinâmica nível Esporte | 4.500 |
 | 10 | Peso nível Esporte | 5.000 |
@@ -110,8 +124,8 @@ Dez minutos de corrida simulada pagam de 1.200 a 6.700 créditos. *Hipótese*, a
 | 14 | 3º andar | 30.000 |
 | 15 | Hipercarro | 240.000 |
 
-- No começo, o jogador escolhe a M4 **ou** o G63. O outro é o primeiro grande objetivo.
-- Revenda por 60% do preço, exceto o primeiro carro.
+- **Implementado, 2027-01-01** (`src/game/economy/dealership.ts`, Esc → Garagem): no começo, o jogador dirige a M4 e o G63 à vontade e fica com um de graça. O outro é o primeiro grande objetivo.
+- **Implementado:** revenda por 60% do preço do carro e das peças, exceto o primeiro.
 - Garagem cheia impede compra; a tela oferece vender ou expandir.
 
 ## Simulação da economia
@@ -143,7 +157,7 @@ Calculada para este plano com as regras acima, comprando na ordem da tabela. Pre
 
 ## Progresso salvo
 
-**Implementado (T10.3), 2026-12-31**, em `src/persistence/`, com créditos e distância por carro. Os demais itens de "O quê" entram com quem os cria, por versão nova do formato.
+**Implementado (T10.3), 2026-12-31**, em `src/persistence/`, com créditos, carros, peças e distância por carro. Os demais itens de "O quê" entram com quem os cria, por versão nova do formato.
 
 - **Onde:** IndexedDB, para comportar fantasmas; as configurações continuam no `localStorage`.
 - **O quê:** perfil, créditos, carros, peças, configurações por carro, garagem, descobertas, jornadas, melhores marcas.
@@ -173,10 +187,10 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 | Id | Tarefa | Depende de | Esforço | Áreas |
 | --- | --- | --- | --- | --- |
 | T10.1 | **Concluída.** Montagem: base + peças = definição nova, com validação | — | M | `src/data/vehicles/`, `src/game/garage/` |
-| T10.2 | Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
+| T10.2 | **Concluída.** Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
 | T10.3 | **Concluída.** Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
-| T10.4 | **Em parte:** pontos de corrida e compra de peças. Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
-| T10.5 | **Em parte:** oficina. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
+| T10.4 | **Em parte:** pontos de corrida, compra de peças, compra e venda de carros. Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
+| T10.5 | **Em parte:** oficina e compra de carros no menu. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
 | T10.6 | Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
 | T10.7 | Primeiro carro novo completo, o popular: licença, modelo, som e calibração | T01.3, T10.2 | G | `assets-src/`, `src/data/vehicles/` |
 

@@ -9,6 +9,8 @@ const BEST_RUNS = 3;
 export interface Progress {
 	/** Inteiro, ≥ 0 */
 	readonly credits: number;
+	/** Ids dos carros do jogador, na ordem em que vieram: o primeiro é o de graça. Vazia enquanto ele não escolhe */
+	readonly garage: readonly string[];
 	/** Por id do carro; um carro ainda sem nada guardado não aparece */
 	readonly cars: Readonly<Record<string, CarProgress>>;
 	/** Melhores corridas de cada modo, da maior para a menor */
@@ -35,6 +37,7 @@ export const NEW_CAR: CarProgress = deepFreeze({ distance: 0, owned: {}, install
 
 export const EMPTY_PROGRESS: Progress = deepFreeze({
 	credits: 0,
+	garage: [],
 	cars: {},
 	runs: { livre: [], sprint: [], competitiva: [] },
 });
@@ -62,8 +65,10 @@ export function addDistance(progress: Progress, vehicleId: string, meters: numbe
 /** Lê um dado guardado; null se algum valor não puder ser verdadeiro, em vez de zerar o que o jogador tinha */
 export function parseProgress(value: unknown): Progress | null {
 	if (!isObject(value) || !isObject(value.cars) || !isObject(value.runs)) return null;
-	const { credits } = value;
+	const { credits, garage } = value;
 	if (!Number.isSafeInteger(credits) || (credits as number) < 0) return null;
+	if (!Array.isArray(garage) || !garage.every((id) => typeof id === "string")) return null;
+	if (new Set(garage).size !== garage.length) return null;
 	const cars: Record<string, CarProgress> = {};
 	for (const [id, stored] of Object.entries(value.cars)) {
 		const car = parseCar(stored);
@@ -76,7 +81,7 @@ export function parseProgress(value: unknown): Progress | null {
 		if (!Array.isArray(best) || !best.every(isRun)) return null;
 		runs[mode] = best.map(({ points, vehicleId }) => ({ points, vehicleId }));
 	}
-	return { credits: credits as number, cars, runs };
+	return { credits: credits as number, garage, cars, runs };
 }
 
 function parseCar(value: unknown): CarProgress | null {

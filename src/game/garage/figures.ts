@@ -1,13 +1,9 @@
 import { VehicleDefinition } from "../../data/vehicles/types";
-import type { InputFrame } from "../../input/InputFrame";
 import type { PhysicsWorld } from "../../physics/PhysicsWorld";
-import DriverAssists, { createAssistSettings } from "../../vehicle/assists/DriverAssists";
-import { DEFAULT_COUNTER_STEER } from "../../vehicle/assists/counterSteer";
-import { driveStep } from "../../vehicle/driveStep";
-import VehicleControl from "../../vehicle/VehicleControl";
-import VehiclePhysics from "../../vehicle/VehiclePhysics";
-import { createVehicleState } from "../../vehicle/VehicleState";
+import { STANDARD_GRAVITY } from "../../vehicle/VehicleTelemetry";
 import FlatSurface from "../../world/FlatSurface";
+import { driveLap } from "./lap";
+import { createTestDrive, STEP } from "./testDrive";
 
 /** O que muda num carro com outras peças, para comparar antes de comprar */
 export interface VehicleFigures {
@@ -27,42 +23,21 @@ export interface VehicleFigures {
 	readonly roll: number;
 	/** Até onde o freio esquenta sem perder força (°C) */
 	readonly brakeHeat: number;
+	/** Uma volta na pista de prova, com largada parada (s) */
+	readonly lap: number;
 }
 
-const STEP = 1 / 60;
 const KMH = 1 / 3.6;
-/** Passos entre uma pausa e outra: poucos milissegundos de conta */
-const SLICE = 100;
-/** Nenhum carro leva mais que isso numa fase (passos) */
-const PHASE_LIMIT = 60 * 60;
 
 /**
  * Dirige o carro num plano, com a física e a eletrônica do jogo: acelera até 160 km/h, freia até parar e faz uma curva
- * a 120 km/h. São cerca de 30 s simulados; cada `yield` devolve a vez ao navegador.
+ * a 120 km/h; depois, dá uma volta na pista de prova. São cerca de 90 s simulados; cada `yield` devolve a vez ao
+ * navegador.
  * @param world mundo vazio, só para esta medição
  */
 export function* measureFigures(world: PhysicsWorld, definition: VehicleDefinition): Generator<void, VehicleFigures> {
-	const input = { throttle: 0, brake: 0, steer: 0, steerDigital: false, handbrake: false, boost: false };
-	const state = createVehicleState(definition.powertrain.idleRpm);
-	const control = new VehicleControl(definition, state);
-	const physics = new VehiclePhysics(world, new FlatSurface(5000), definition);
-	const assists = new DriverAssists(definition, createAssistSettings());
-	world.addPreStepCallback((dt) => {
-		physics.updateTelemetry(dt, state);
-		physics.savePreviousWheelStates();
-		driveStep(physics, control, assists, input satisfies InputFrame, DEFAULT_COUNTER_STEER, dt);
-		physics.updateVehicle(dt);
-	});
-
-	/** Anda até `done`, e devolve quantos passos levou */
-	function* run(done: (steps: number) => boolean): Generator<void, number> {
-		let steps = 0;
-		while (!done(steps) && steps < PHASE_LIMIT) {
-			world.update(STEP);
-			if (++steps % SLICE === 0) yield;
-		}
-		return steps;
-	}
+	const drive = createTestDrive(world, new FlatSurface(5000), definition);
+	const { input, physics, run } = drive;
 	const reach = (kmh: number) => run(() => physics.forwardSpeed() >= kmh * KMH);
 
 	yield* run((steps) => steps >= 90);
@@ -97,7 +72,7 @@ export function* measureFigures(world: PhysicsWorld, definition: VehicleDefiniti
 		return steps >= settle + sample;
 	});
 
-	physics.destroy();
+	drive.dispose();
 	return {
 		power: peakPower(definition),
 		mass: definition.physics.mass,
@@ -107,6 +82,7 @@ export function* measureFigures(world: PhysicsWorld, definition: VehicleDefiniti
 		cornering: lateral,
 		roll: (tilt * 180) / Math.PI,
 		brakeHeat: definition.configs.brakeDiscs.fadeTemperature,
+		lap: yield* driveLap(world, definition, lateral * STANDARD_GRAVITY, (100 * KMH * (100 * KMH)) / (2 * braking)),
 	};
 }
 

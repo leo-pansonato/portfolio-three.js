@@ -168,6 +168,7 @@ Status: **aceita** (já vale no projeto), **proposta** (recomendada por este pla
 - **Contexto:** somar pontos por peça cria combinações quebradas, que parecem fracas no papel e vencem na pista.
 - **Escolha:** cada configuração dá uma volta na pista de prova com o piloto de teste, sem imagem. O tempo vira o índice do carro e o índice define a classe.
 - **Por que é viável:** um minuto simulado custa cerca de 0,14 s hoje.
+- **Implementada em 2027-01-01** (T10.2), com o índice pelo quadrado da velocidade média.
 - **Consequência:** mexer na física muda índices; por isso eles pertencem a `versaoFisica`.
 - **Detalhe:** [10](10-progressao-e-economia.md#classes).
 
