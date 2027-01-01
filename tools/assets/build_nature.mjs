@@ -1,3 +1,4 @@
+/* global window */
 /**
  * Compila plantas e pedras (`nature/nature.json`) em `public/assets/nature/<nome>.glb`, leves para desenhar aos milhares:
  *
@@ -76,7 +77,10 @@ async function build(name, recipe) {
 	await page.goto(`${origin}/`);
 	await page.waitForFunction(() => window.ready);
 	const alphaMaps = Object.fromEntries(
-		Object.entries(recipe.alphaMaps ?? {}).map(([material, file]) => [material, `/source/${folder}/textures/${file}`]),
+		Object.entries(recipe.alphaMaps ?? {}).map(([material, file]) => [
+			material,
+			`/source/${folder}/textures/${file}`,
+		]),
 	);
 	const result = await page.evaluate((input) => window.bake(input), {
 		...recipe,
@@ -114,7 +118,8 @@ async function build(name, recipe) {
 	const solidMaterial = async (label) => {
 		if (!solids.has(label)) {
 			// o nome do material diz de quais imagens ele é
-			const color = findTexture(folder, new RegExp(`${label}_diff`)) ?? findTexture(folder, /(branch|[0-9]|bush)_diff/);
+			const color =
+				findTexture(folder, new RegExp(`${label}_diff`)) ?? findTexture(folder, /(branch|[0-9]|bush)_diff/);
 			const normal = color.replace("_diff_", "_nor_gl_");
 			const load = (file) => sharp(file).resize(SOLID_TEXTURE, SOLID_TEXTURE);
 			solids.set(
@@ -162,7 +167,20 @@ async function build(name, recipe) {
 		if (impostor) {
 			const { radius, bottom, height, ...frames } = impostor;
 			const quad = {
-				positions: [-radius, bottom, 0, radius, bottom, 0, radius, bottom + height, 0, -radius, bottom + height, 0],
+				positions: [
+					-radius,
+					bottom,
+					0,
+					radius,
+					bottom,
+					0,
+					radius,
+					bottom + height,
+					0,
+					-radius,
+					bottom + height,
+					0,
+				],
 				normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
 				uvs: [0, 1, 1, 1, 1, 0, 0, 0],
 				indices: [0, 1, 2, 0, 2, 3],

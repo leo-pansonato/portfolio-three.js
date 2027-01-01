@@ -64,17 +64,8 @@ export default class LightingManager extends GameComponent {
 	 * Configura o CSM do Three.js
 	 */
 	private setupCSM(): void {
-		const {
-			cascades,
-			maxFar,
-			shadowMapSize,
-			shadowBias,
-			shadowRadius,
-			mode,
-			lightNear,
-			lightFar,
-			lightMargin,
-		} = this.config;
+		const { cascades, maxFar, shadowMapSize, shadowBias, shadowRadius, mode, lightNear, lightFar, lightMargin } =
+			this.config;
 
 		this.csm = new CSM({
 			maxFar,

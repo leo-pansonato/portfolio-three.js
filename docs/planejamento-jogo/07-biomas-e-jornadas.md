@@ -180,3 +180,17 @@ Meta futura de validação (cenário CM5). Não foi executada.
 
 - Todo ponto da via tem aderência, resistência e a informação "vale como via".
 - [Superfícies](#superfícies) têm dono aqui.
+
+## Andamento
+
+- **2027-01-01:** T07.2 a T07.6 feitas: campo, deserto e floresta com transição gradual, escolhidas no menu. T07.1 em `src/data/biomes/`. Da T07.7, só a escolha no menu. Faltam T07.7 (placas e bifurcações), T07.8 (som ambiente) e T07.9 (viagem de 100 km).
+
+## Horário do dia (pedido do usuário, a planejar)
+
+O sol já muda de cor, força e direção em tempo real, e dois céus já se misturam. Caminho recomendado, a validar com um protótipo antes de virar tarefa:
+
+1. **Céu:** degradê, sol, lua e estrelas calculados pela hora, com nuvens de fotos reais por cima, tingidas pela luz. Nuvens volumétricas ficam de fora: custam milissegundos por quadro, e o céu todo calculado já foi rejeitado pelo usuário. Só trocar fotos por horário deixaria dois sóis na mistura.
+2. **Iluminação:** refazer o mapa de ambiente aos poucos, como já acontece entre paisagens, sem passar de 1 ms por quadro.
+3. **Noite:** faróis que iluminem a via, lanternas, postes no bairro e exposição própria. É a parte mais trabalhosa.
+
+Depende do bairro (etapa 09) para os postes e as janelas acesas.

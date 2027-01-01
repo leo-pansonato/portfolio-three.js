@@ -34,7 +34,9 @@ python tools/audio/build_engine_bank.py tools/audio/bmw_s55.json <pasta das grav
 python tools/audio/build_impact_bank.py tools/audio/body_impacts.json <pasta das gravações> public/audio/impacts  # batidas e raspagens
 cd tools/assets && npm install && node build_models.mjs [modelo]  # compila assets-src/models em public/assets/models
 node build_sky.mjs ../../assets-src/sky/dawn_4k.hdr ../../public/textures/sky  # céu HDR em base + ganho (dentro de tools/assets)
+node build_sky.mjs <céu .hdr> ../../public/textures/sky --puro  # céus das paisagens: sol no lugar certo (dentro de tools/assets)
 node build_ground.mjs  # asfaltos fotografados em public/textures/ground (dentro de tools/assets)
+node build_nature.mjs <pasta com os originais> [nome]  # plantas e pedras em public/assets/nature (dentro de tools/assets)
 node build_traffic.mjs  # carros leves do trânsito, a partir dos modelos compilados (dentro de tools/assets)
 ```
 

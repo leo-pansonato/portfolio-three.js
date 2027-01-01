@@ -1,3 +1,4 @@
+/* global window, btoa */
 /**
  * Roda no navegador, aberta por `build_nature.mjs`: transforma uma planta de milhões de triângulos em poucas dezenas de
  * quadros com fotos dela mesma. Devolve geometria (arrays) e imagens (RGBA, base64).
@@ -79,7 +80,10 @@ function readParts(node, alphaMaps, darkness) {
 		const positions = new Float32Array(geometry.attributes.position.count * 3);
 		const point = new THREE.Vector3();
 		for (let i = 0; i < geometry.attributes.position.count; i++)
-			point.fromBufferAttribute(geometry.attributes.position, i).multiply(scale).toArray(positions, i * 3);
+			point
+				.fromBufferAttribute(geometry.attributes.position, i)
+				.multiply(scale)
+				.toArray(positions, i * 3);
 		const uv = geometry.attributes.uv;
 		const uvs = new Float32Array(uv.count * 2);
 		for (let i = 0; i < uv.count; i++) uvs.set([uv.getX(i), uv.getY(i)], i * 2);
@@ -274,7 +278,8 @@ function bakeImpostor(parts, atlas, views) {
 	// o mesmo enquadramento em todas as vistas, centrado no eixo de giro
 	let radius = 0;
 	for (const { positions, index } of parts)
-		for (const vertex of index) radius = Math.max(radius, Math.hypot(positions[vertex * 3], positions[vertex * 3 + 2]));
+		for (const vertex of index)
+			radius = Math.max(radius, Math.hypot(positions[vertex * 3], positions[vertex * 3 + 2]));
 	const bottom = Math.max(0, box.min.y);
 	const halfHeight = (box.max.y - bottom) / 2;
 	const area = { x: 0, y: bottom + halfHeight, halfWidth: radius, halfHeight };
@@ -302,7 +307,8 @@ function clusterTriangles(parts, count) {
 			triangles.push([partIndex, t, ...point]);
 		}
 	});
-	for (let i = 0; i < count; i++) centers.push(triangles[Math.floor(((i + 0.5) / count) * triangles.length)].slice(2));
+	for (let i = 0; i < count; i++)
+		centers.push(triangles[Math.floor(((i + 0.5) / count) * triangles.length)].slice(2));
 	const step = Math.max(1, Math.floor(triangles.length / 12000));
 	const nearest = ([, , x, y, z]) => {
 		let best = 0;
@@ -477,7 +483,9 @@ window.bake = async (recipe) => {
 	}
 	const { scene } = await new GLTFLoader().loadAsync(recipe.url);
 	scene.updateMatrixWorld(true);
-	const nodes = scene.children.filter((node) => !recipe.nodes || recipe.nodes.some((name) => node.name.endsWith(name)));
+	const nodes = scene.children.filter(
+		(node) => !recipe.nodes || recipe.nodes.some((name) => node.name.endsWith(name)),
+	);
 	const variants = [];
 	const { kind, tile } = recipe;
 	const tiles = (count, [width, height], columns) =>
@@ -499,7 +507,9 @@ window.bake = async (recipe) => {
 				shadeCrown(leafy, boundsOf(leafy), CORE_SHADE);
 				variant.cards = plain(bakeCrown(leafy, near, recipe.clusters));
 			}
-			const solid = parts.filter((part) => !part.leafy && !(recipe.skip ?? []).some((name) => part.name.endsWith(name)));
+			const solid = parts.filter(
+				(part) => !part.leafy && !(recipe.skip ?? []).some((name) => part.name.endsWith(name)),
+			);
 			for (const part of solid) {
 				const levels = recipe.triangles.map((count) => plain(simplify(part, Math.round(count / solid.length))));
 				variant.solids.push({ material: part.name, levels });

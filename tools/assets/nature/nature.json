@@ -21,11 +21,27 @@
 	},
 	"quiver": { "source": "quiver_tree_02", "kind": "solid", "triangles": [2600, 420], "farTile": [256, 384] },
 	"shrub": { "source": "shrub_02", "nodes": ["_a", "_b", "_d"], "kind": "tuft", "tile": [512, 512] },
-	"rooibos": { "source": "wild_rooibos_bush", "nodes": ["_a", "_b", "_c"], "kind": "tuft", "darkness": 0.12, "tile": [512, 512] },
+	"rooibos": {
+		"source": "wild_rooibos_bush",
+		"nodes": ["_a", "_b", "_c"],
+		"kind": "tuft",
+		"darkness": 0.12,
+		"tile": [512, 512]
+	},
 	"fern": { "source": "fern_02", "kind": "tuft", "tile": [512, 256] },
 	"grass": { "source": "grass_medium_02", "kind": "tuft", "tile": [256, 256] },
-	"mossRock": { "source": "rock_moss_set_01", "nodes": ["rock01", "rock04", "rock05"], "kind": "solid", "triangles": [420, 80] },
-	"forestRock": { "source": "rock_moss_set_02", "nodes": ["rock09", "rock11"], "kind": "solid", "triangles": [320, 70] },
+	"mossRock": {
+		"source": "rock_moss_set_01",
+		"nodes": ["rock01", "rock04", "rock05"],
+		"kind": "solid",
+		"triangles": [420, 80]
+	},
+	"forestRock": {
+		"source": "rock_moss_set_02",
+		"nodes": ["rock09", "rock11"],
+		"kind": "solid",
+		"triangles": [320, 70]
+	},
 	"boulder": { "source": "namaqualand_boulder_04", "kind": "solid", "triangles": [700, 120] },
 	"stump": { "source": "tree_stump_01", "kind": "solid", "triangles": [500, 90] }
 }
