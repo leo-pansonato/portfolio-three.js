@@ -54,7 +54,7 @@ import {
 	TEXTURE_LEVELS,
 	VEGETATION_LEVELS,
 } from "./render/graphicsOptions";
-import { canDrive, drivableCar } from "./game/economy/dealership";
+import { canDrive, drivableCar, ownsCar } from "./game/economy/dealership";
 import FiguresCache from "./game/garage/FiguresCache";
 import { classOf, performanceIndex } from "./game/garage/performance";
 import { buildVehicle } from "./game/garage/buildVehicle";
@@ -540,6 +540,10 @@ class Game {
 					this.setPaused(false);
 					void this.goTo({ trackId: GARAGE });
 				},
+				tuneCar: (id) => {
+					this.setPaused(false);
+					void this.tuneCar(id);
+				},
 				newRoad: () => {
 					this.setPaused(false);
 					this.changeRoad({ roadSeed: 1 + Math.floor(Math.random() * MAX_ROAD_SEED) });
@@ -573,7 +577,9 @@ class Game {
 				store: this.garage.store,
 				look: this.garage.look,
 				drive: this.garage.drive,
-				inspect: this.garage.inspect,
+				tune: this.garage.tune,
+				choose: this.garage.choose,
+				show: this.garage.show,
 				turnDestination: (step) => this.turnDestination(step),
 			},
 			this.player.vehicleId,
@@ -596,6 +602,7 @@ class Game {
 					return owned.length > 0 ? owned : Object.keys(VEHICLE_DEFINITIONS);
 				},
 				definition: (id) => this.builtCar(id),
+				owns: (id) => ownsCar(this.progressStore.getState().progress, id),
 				isNight: () => this.dawn.active,
 				takeCar: (id) => this.useCar(id),
 				onPhaseChange: () => this.showScreen(),
@@ -685,7 +692,8 @@ class Game {
 		const { vehicleId } = this.player;
 		const allowed = drivableCar(this.progressStore.getState().progress, vehicleId);
 		if (allowed !== vehicleId) this.selectVehicle(allowed);
-		else if (this.player.refit()) {
+		else if (this.player.isOutdated) {
+			this.player.refit();
 			this.scoreKeeper.finish("saida");
 			this.measureCar(vehicleId);
 		}
@@ -777,6 +785,12 @@ class Game {
 		await Promise.all([this.waitNight(), this.environment.trackReady]);
 		await this.dawn.reveal();
 		this.player.revealModel();
+	}
+
+	private async tuneCar(vehicleId: string): Promise<void> {
+		if (this.location !== GARAGE) await this.goTo({ trackId: GARAGE });
+		// o jogador pode ter saído durante a chegada
+		if (this.location === GARAGE && this.garage.lookAtCar(vehicleId)) this.garage.tune();
 	}
 
 	/** Trocar de modo encerra a corrida em curso */
@@ -882,7 +896,9 @@ class Game {
 	private bindInputActions(): void {
 		const input = this.inputManager;
 		const settings = this.settings;
-		input.on("togglePause", () => this.setPaused(!this.paused));
+		input.on("togglePause", () => {
+			if (this.paused || !this.garage.back()) this.setPaused(!this.paused);
+		});
 		input.onPointerLost = () => this.setPaused(true);
 		input.on("toggleTelemetry", () => settings.set("telemetry", { open: !settings.getState().telemetry.open }));
 		input.on("cycleHud", () => this.cycleHud());

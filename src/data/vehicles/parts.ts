@@ -2,13 +2,19 @@ import { deepFreeze } from "../../core/deepFreeze";
 
 /** Peças que o jogador pode trocar (docs/planejamento-jogo/10, "Melhorias") */
 export const PART_KINDS = [
-	"tires",
+	"exhaust",
+	"turbo",
 	"engine",
-	"transmission",
 	"brakes",
 	"suspension",
+	"frontBar",
+	"rearBar",
 	"weight",
-	"aerodynamics",
+	"transmission",
+	"differential",
+	"tires",
+	"frontAero",
+	"rearAero",
 ] as const;
 export type PartKind = (typeof PART_KINDS)[number];
 
@@ -40,7 +46,8 @@ export interface PartScales {
 	discCapacity: number;
 	springRate: number;
 	damping: number;
-	antiRoll: number;
+	frontAntiRoll: number;
+	rearAntiRoll: number;
 	mass: number;
 	drag: number;
 }
@@ -53,8 +60,9 @@ export interface PartOffsets {
 	rideDrop: number;
 	/** Quanto o centro de massa desce no chassi (m) */
 	centerOfMassDrop: number;
-	/** Área de pressão vertical Cl·A (m²) */
-	downforceArea: number;
+	/** Área de pressão vertical Cl·A sobre cada eixo (m²) */
+	frontDownforce: number;
+	rearDownforce: number;
 	/** Temperatura a mais que a pastilha aguenta sem perder força (°C) */
 	fadeTemperature: number;
 }
@@ -72,18 +80,23 @@ export const PART_EFFECTS: Readonly<Record<PartKind, readonly [PartEffect, PartE
 		{ scale: { grip: 1.1, tireStiffness: 1.1, rollingResistance: 1.15, looseGrip: 0.88 } },
 		{ scale: { grip: 1.17, tireStiffness: 1.18, rollingResistance: 1.3, looseGrip: 0.7 } },
 	],
-	// turbina, intercooler e escape pesam na frente; a partir do Esporte, o limitador de fábrica sobe
+	// as três do motor, no mesmo nível, multiplicam o torque por 1,08, 1,18 e 1,32
+	exhaust: [{ scale: { torque: 1.02 } }, { scale: { torque: 1.04 } }, { scale: { torque: 1.07 } }],
+	// turbina e intercooler pesam na frente
+	turbo: [
+		{ scale: { torque: 1.035 }, add: { frontMass: 6 } },
+		{ scale: { torque: 1.08 }, add: { frontMass: 14 } },
+		{ scale: { torque: 1.14 }, add: { frontMass: 24 } },
+	],
+	// a partir do Esporte, o limitador de fábrica sobe
 	engine: [
-		{ scale: { torque: 1.08 }, add: { frontMass: 8 } },
-		{ scale: { torque: 1.18, revs: 1.02, topSpeed: 1.1 }, add: { frontMass: 18 } },
-		{ scale: { torque: 1.32, revs: 1.04, topSpeed: 1.25 }, add: { frontMass: 32 } },
+		{ scale: { torque: 1.08 / (1.02 * 1.035) }, add: { frontMass: 2 } },
+		{ scale: { torque: 1.18 / (1.04 * 1.08), revs: 1.02, topSpeed: 1.1 }, add: { frontMass: 4 } },
+		{ scale: { torque: 1.32 / (1.07 * 1.14), revs: 1.04, topSpeed: 1.25 }, add: { frontMass: 8 } },
 	],
-	// trocas mais rápidas e menos perda; as relações são ajuste do jogador, não da peça
-	transmission: [
-		{ scale: { shiftTime: 0.8, efficiency: 1.015 } },
-		{ scale: { shiftTime: 0.6, efficiency: 1.03 } },
-		{ scale: { shiftTime: 0.4, efficiency: 1.045 } },
-	],
+	transmission: [{ scale: { shiftTime: 0.8 } }, { scale: { shiftTime: 0.6 } }, { scale: { shiftTime: 0.4 } }],
+	// menos perda; o bloqueio é ajuste do jogador, não da peça
+	differential: [{ scale: { efficiency: 1.015 } }, { scale: { efficiency: 1.03 } }, { scale: { efficiency: 1.045 } }],
 	// não encurtam uma parada só, porque o pneu já é o limite: aguentam várias seguidas
 	brakes: [
 		{ scale: { brakeTorque: 1.05, discCapacity: 1.15 }, add: { fadeTemperature: 60 } },
@@ -91,19 +104,27 @@ export const PART_EFFECTS: Readonly<Record<PartKind, readonly [PartEffect, PartE
 		{ scale: { brakeTorque: 1.2, discCapacity: 1.5 }, add: { fadeTemperature: 250 } },
 	],
 	suspension: [
-		{ scale: { springRate: 1.15, damping: 1.1, antiRoll: 1.2 }, add: { rideDrop: 0.01 } },
-		{ scale: { springRate: 1.35, damping: 1.2, antiRoll: 1.5 }, add: { rideDrop: 0.02 } },
-		{ scale: { springRate: 1.6, damping: 1.35, antiRoll: 1.9 }, add: { rideDrop: 0.03 } },
+		{ scale: { springRate: 1.15, damping: 1.1 }, add: { rideDrop: 0.01 } },
+		{ scale: { springRate: 1.35, damping: 1.2 }, add: { rideDrop: 0.02 } },
+		{ scale: { springRate: 1.6, damping: 1.35 }, add: { rideDrop: 0.03 } },
 	],
 	weight: [
 		{ scale: { mass: 0.97 } },
 		{ scale: { mass: 0.93 }, add: { centerOfMassDrop: 0.01 } },
 		{ scale: { mass: 0.87 }, add: { centerOfMassDrop: 0.02 } },
 	],
-	aerodynamics: [
-		{ scale: { drag: 1.02 }, add: { downforceArea: 0.4 } },
-		{ scale: { drag: 1.07 }, add: { downforceArea: 1.1 } },
-		{ scale: { drag: 1.15 }, add: { downforceArea: 2.1 } },
+	frontBar: [{ scale: { frontAntiRoll: 1.2 } }, { scale: { frontAntiRoll: 1.5 } }, { scale: { frontAntiRoll: 1.9 } }],
+	rearBar: [{ scale: { rearAntiRoll: 1.2 } }, { scale: { rearAntiRoll: 1.5 } }, { scale: { rearAntiRoll: 1.9 } }],
+	// as duas juntas multiplicam o arrasto por 1,02, 1,07 e 1,15
+	frontAero: [
+		{ scale: { drag: 1.008 }, add: { frontDownforce: 0.18 } },
+		{ scale: { drag: 1.025 }, add: { frontDownforce: 0.495 } },
+		{ scale: { drag: 1.055 }, add: { frontDownforce: 0.945 } },
+	],
+	rearAero: [
+		{ scale: { drag: 1.02 / 1.008 }, add: { rearDownforce: 0.22 } },
+		{ scale: { drag: 1.07 / 1.025 }, add: { rearDownforce: 0.605 } },
+		{ scale: { drag: 1.15 / 1.055 }, add: { rearDownforce: 1.155 } },
 	],
 });
 

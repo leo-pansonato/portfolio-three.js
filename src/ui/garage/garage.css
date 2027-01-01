@@ -1,6 +1,5 @@
 /* Por cima da imagem, sem fundo: um escurecido leve no canto garante a leitura */
-.garage,
-.garage-hint {
+.garage {
 	position: absolute;
 	color: var(--menu-ink);
 	font-size: calc(var(--u) * 17);
@@ -42,7 +41,7 @@
 	}
 }
 
-:is(.garage, .garage-hint) button {
+.garage button {
 	margin: 0;
 	border: 0;
 	background: none;
@@ -204,29 +203,18 @@
 	word-spacing: calc(var(--u) * 3);
 }
 
-.garage-hint {
-	left: 50%;
-	bottom: calc(env(safe-area-inset-bottom, 0px) + var(--u) * 46);
-	display: flex;
-	gap: calc(var(--u) * 12);
+/* Passeio da abertura: a tela inteira é o botão */
+.garage-tour {
+	position: absolute;
+	inset: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	outline: none;
 	pointer-events: auto;
-	translate: -50%;
-	font-size: calc(var(--u) * 20);
-	word-spacing: calc(var(--u) * 4);
 }
 
-.garage-hint button {
-	font: inherit;
-	text-shadow: inherit;
-	padding: calc(var(--u) * 10);
-	word-spacing: inherit;
-}
-
-.garage-hint button:hover {
-	color: var(--menu-accent-light);
-}
-
-:is(.garage-keys, .garage-hint) kbd {
+.garage-keys kbd {
 	display: inline-block;
 	min-width: calc(var(--u) * 26);
 	margin-left: calc(var(--u) * 14);
@@ -238,14 +226,13 @@
 	text-align: center;
 }
 
-:is(.garage-keys, .garage-hint) kbd:first-child,
-:is(.garage-keys, .garage-hint) kbd + kbd {
+.garage-keys kbd:first-child,
+.garage-keys kbd + kbd {
 	margin-left: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.garage,
-	.garage-hint,
 	.garage-car {
 		animation: none;
 	}

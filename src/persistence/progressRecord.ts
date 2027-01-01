@@ -1,7 +1,7 @@
 import { EMPTY_PROGRESS, NEW_CAR, parseProgress, Progress } from "../game/progress/progress";
 
 /** Formato atual do que é guardado e exportado; ao mudá-lo, some 1 e acrescente a conversão */
-export const PROGRESS_VERSION = 6;
+export const PROGRESS_VERSION = 7;
 
 /** Leva o progresso da versão do índice + 1 para a seguinte: a posição 0 converte da 1 para a 2 */
 export type Conversion = (old: unknown) => unknown;
@@ -27,7 +27,49 @@ const CONVERSIONS: readonly Conversion[] = [
 	},
 	// 6: ajustes de cada carro. A leitura completa os que faltam
 	(old) => old,
+	// 7: peças separadas, com os mesmos efeitos e preços somados: quem tinha uma fica com todas as que saíram dela
+	(old) => {
+		const { cars, ...rest } = old as { cars: Record<string, StoredCar> };
+		const split = Object.entries(cars).map(([id, car]) => [
+			id,
+			{
+				...car,
+				owned: splitParts(car.owned),
+				installed: splitParts(car.installed),
+				setups: car.setups?.map((setup) => ({
+					...setup,
+					frontHeight: setup?.rideHeight,
+					rearHeight: setup?.rideHeight,
+				})),
+			},
+		]);
+		return { ...rest, cars: Object.fromEntries(split) as unknown };
+	},
 ];
+
+/** Carro até a versão 6 */
+interface StoredCar {
+	readonly owned: Record<string, unknown>;
+	readonly installed: Record<string, unknown>;
+	readonly setups?: readonly (Record<string, unknown> | null)[];
+}
+
+/** De que peça da versão 6 cada uma das novas saiu */
+const SPLIT_FROM = {
+	exhaust: "engine",
+	turbo: "engine",
+	frontBar: "suspension",
+	rearBar: "suspension",
+	differential: "transmission",
+	frontAero: "aerodynamics",
+	rearAero: "aerodynamics",
+} as const;
+
+function splitParts({ aerodynamics, ...parts }: Record<string, unknown>): Record<string, unknown> {
+	const old = { ...parts, aerodynamics } as Record<string, unknown>;
+	const added = Object.entries(SPLIT_FROM).map(([kind, source]) => [kind, old[source]]);
+	return { ...parts, ...(Object.fromEntries(added.filter(([, value]) => value !== undefined)) as object) };
+}
 
 export interface ProgressRecord {
 	readonly version: number;

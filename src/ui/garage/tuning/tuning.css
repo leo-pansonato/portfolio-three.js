@@ -1,0 +1,526 @@
+/* Tunagem: o carro no meio, as escolhas embaixo ou à esquerda e o desempenho à direita */
+.tuning {
+	--tuning-surface: rgba(16, 14, 13, 0.84);
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) calc(var(--u) * 356);
+	gap: calc(var(--u) * 18) calc(var(--u) * 40);
+	padding: calc(var(--u) * 40) calc(var(--u) * 52) calc(var(--u) * 30);
+	color: var(--menu-ink);
+	font-size: calc(var(--u) * 17);
+	font-weight: 500;
+	white-space: nowrap;
+	pointer-events: auto;
+	background:
+		linear-gradient(180deg, rgba(6, 5, 4, 0.6), transparent 22%),
+		linear-gradient(0deg, rgba(6, 5, 4, 0.66), transparent 46%);
+	animation: tuning-enter 300ms var(--menu-ease);
+}
+
+.tuning[data-page="tune"] {
+	background:
+		linear-gradient(180deg, rgba(6, 5, 4, 0.82) 12%, transparent 28%),
+		linear-gradient(90deg, rgba(6, 5, 4, 0.72) 24%, transparent 46%);
+}
+
+@keyframes tuning-enter {
+	from {
+		opacity: 0;
+	}
+}
+
+.tuning button {
+	margin: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-size: inherit;
+	cursor: pointer;
+}
+
+.tuning p {
+	margin: 0;
+}
+
+/* Foco: o contorno só aparece ao navegar por teclado ou controle */
+.tuning [data-nav] {
+	outline: none;
+}
+
+.tuning:not([data-input="mouse"]) .tuning-tile:focus::before,
+.tuning:not([data-input="mouse"]) .menu-skew:focus::before {
+	outline: calc(var(--u) * 2) solid var(--menu-ink);
+	outline-offset: calc(var(--u) * 4);
+}
+
+.tuning:not([data-input="mouse"]) .tuning-slider:focus-within {
+	box-shadow: 0 0 0 calc(var(--u) * 2) var(--menu-ink);
+}
+
+/* Título */
+.tuning-top {
+	grid-column: 1 / -1;
+	display: flex;
+	justify-content: space-between;
+	align-items: start;
+}
+
+.tuning h1 {
+	margin: 0;
+	font-size: calc(var(--u) * 46);
+	font-style: italic;
+	font-weight: 800;
+	font-stretch: 125%;
+	line-height: 1.1;
+	letter-spacing: -0.01em;
+}
+
+.tuning-top p,
+.tuning-credits b {
+	font-size: calc(var(--u) * 20);
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+}
+
+.tuning-main {
+	display: flex;
+	flex-direction: column;
+	justify-content: end;
+	gap: calc(var(--u) * 16);
+	min-height: 0;
+}
+
+.tuning[data-page="tune"] .tuning-main {
+	justify-content: start;
+}
+
+/* Cartões */
+.tuning-tiles {
+	display: flex;
+	gap: calc(var(--u) * 14);
+	padding: 0 calc(var(--u) * 18);
+}
+
+.tuning .tuning-tile {
+	position: relative;
+	isolation: isolate;
+	flex: 0 1 calc(var(--u) * 232);
+	display: grid;
+	align-content: end;
+	justify-items: start;
+	gap: calc(var(--u) * 5);
+	min-width: 0;
+	min-height: calc(var(--u) * 148);
+	padding: calc(var(--u) * 16) calc(var(--u) * 24) calc(var(--u) * 16) calc(var(--u) * 16);
+	text-align: left;
+	transition: transform 160ms var(--menu-ease);
+}
+
+.tuning-tile::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: calc(var(--u) * 7);
+	background: var(--tuning-surface);
+	transform: skewX(-12deg);
+	transition: background-color 140ms;
+}
+
+.tuning-tile:hover::before {
+	background: rgba(44, 39, 35, 0.92);
+}
+
+.tuning .tuning-tile:active {
+	transform: translateY(1px);
+}
+
+.tuning .tuning-tile:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.tuning .tuning-tile[aria-pressed="true"] {
+	color: var(--menu-on-accent);
+}
+
+.tuning-tile[aria-pressed="true"]::before {
+	background: linear-gradient(180deg, var(--menu-accent-light), var(--menu-accent));
+}
+
+.tuning-tile svg {
+	width: calc(var(--u) * 44);
+	margin: 0 0 calc(var(--u) * 10) calc(var(--u) * 12);
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.tuning-tile .class-badge {
+	margin: 0 0 calc(var(--u) * 12) calc(var(--u) * 10);
+	font-size: calc(var(--u) * 19);
+}
+
+.tuning-tile b {
+	font-size: calc(var(--u) * 22);
+	font-style: italic;
+	font-weight: 800;
+	font-stretch: 118%;
+}
+
+.tuning-tile small {
+	font-size: calc(var(--u) * 16);
+	font-weight: 550;
+	font-variant-numeric: tabular-nums;
+}
+
+.tuning-hint {
+	padding-left: calc(var(--u) * 8);
+	font-size: calc(var(--u) * 18);
+	text-shadow: 0 0 calc(var(--u) * 10) rgba(0, 0, 0, 0.8);
+}
+
+/* Peças da categoria */
+.tuning-parts {
+	display: flex;
+	gap: calc(var(--u) * 10);
+	padding-left: calc(var(--u) * 12);
+}
+
+.tuning .menu-skew {
+	padding: calc(var(--u) * 10) calc(var(--u) * 18);
+	font-size: calc(var(--u) * 17);
+}
+
+.tuning .menu-skew::before {
+	background-color: var(--tuning-surface);
+}
+
+.tuning .menu-skew[aria-pressed="true"],
+.tuning .tuning-buy {
+	color: var(--menu-on-accent);
+}
+
+.tuning .menu-skew[aria-pressed="true"]::before,
+.tuning .tuning-buy::before {
+	border-color: transparent;
+	background: linear-gradient(180deg, var(--menu-accent-light), var(--menu-accent));
+}
+
+/* Desempenho */
+.tuning-stats {
+	align-self: end;
+	padding: calc(var(--u) * 20) calc(var(--u) * 22);
+	border-radius: calc(var(--u) * 10);
+	background: var(--tuning-surface);
+}
+
+.tuning-stats .menu-class {
+	font-size: calc(var(--u) * 24);
+}
+
+.tuning-stats .menu-class small {
+	font-size: calc(var(--u) * 15);
+}
+
+.tuning-stats dl,
+.tuning-stats dd {
+	margin: 0;
+}
+
+.tuning-stats .menu-figures {
+	display: grid;
+	gap: calc(var(--u) * 5);
+	font-size: calc(var(--u) * 16);
+}
+
+.tuning-stats .menu-figures dd {
+	font-weight: 700;
+	text-align: right;
+}
+
+.tuning-stats .menu-figures > div:has(dd + dd) {
+	column-gap: calc(var(--u) * 10);
+}
+
+.tuning-stats .tuning-ratings {
+	display: grid;
+	gap: calc(var(--u) * 8);
+	margin: calc(var(--u) * 14) 0;
+}
+
+.tuning-ratings > div {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	font-size: calc(var(--u) * 16);
+}
+
+.tuning-ratings dd {
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.tuning-ratings i {
+	--change: transparent;
+	grid-column: 1 / -1;
+	height: calc(var(--u) * 5);
+	margin-top: calc(var(--u) * 3);
+	border-radius: 2px;
+	background: linear-gradient(
+		90deg,
+		var(--menu-ink) calc(var(--from) * 100%),
+		var(--change) 0 calc(var(--to) * 100%),
+		rgba(255, 255, 255, 0.18) 0
+	);
+}
+
+.tuning-ratings [data-trend="better"] {
+	& i {
+		--change: #57d68d;
+	}
+	& dd {
+		color: #57d68d;
+	}
+}
+
+.tuning-ratings [data-trend="worse"] {
+	& i {
+		--change: #ff6b61;
+	}
+	& dd {
+		color: #ff6b61;
+	}
+}
+
+.tuning-offer {
+	display: grid;
+	gap: calc(var(--u) * 10);
+	justify-items: stretch;
+	text-align: center;
+	margin: calc(var(--u) * 18) calc(var(--u) * 4) 0;
+}
+
+/* Ajuste fino */
+.tuning-tabs {
+	display: flex;
+	gap: calc(var(--u) * 2);
+	margin-left: calc(var(--u) * -12);
+}
+
+.tuning .tuning-tabs button {
+	position: relative;
+	padding: calc(var(--u) * 10) calc(var(--u) * 13);
+	font-size: calc(var(--u) * 18);
+	font-style: italic;
+	font-weight: 750;
+	font-stretch: 112%;
+	color: #cfc8c0;
+}
+
+.tuning .tuning-tabs button:hover,
+.tuning .tuning-tabs button[aria-selected="true"] {
+	color: var(--menu-ink);
+}
+
+.tuning-tabs button[aria-selected="true"]::after {
+	content: "";
+	position: absolute;
+	inset: auto calc(var(--u) * 13) calc(var(--u) * 3);
+	height: calc(var(--u) * 4);
+	border-radius: 2px;
+	background: var(--menu-accent);
+	transform: skewX(-12deg);
+}
+
+.tuning-sheet {
+	display: grid;
+	grid-auto-rows: max-content;
+	align-content: start;
+	justify-items: start;
+	gap: calc(var(--u) * 18);
+	width: calc(var(--u) * 560);
+	min-height: 0;
+	padding: calc(var(--u) * 4) calc(var(--u) * 10) calc(var(--u) * 10) calc(var(--u) * 2);
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+	animation: tuning-enter 200ms ease-out;
+}
+
+.tuning-group {
+	display: grid;
+	gap: calc(var(--u) * 6);
+	width: 100%;
+}
+
+.tuning-group h2 {
+	margin: 0;
+	font-size: calc(var(--u) * 21);
+	font-weight: 750;
+}
+
+.tuning-group p {
+	margin-bottom: calc(var(--u) * 4);
+	line-height: 1.4;
+	color: #d6cfc8;
+	white-space: normal;
+	text-wrap: pretty;
+}
+
+.tuning-slider {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	column-gap: calc(var(--u) * 12);
+	align-items: center;
+	padding: calc(var(--u) * 7) calc(var(--u) * 16) calc(var(--u) * 4);
+	border-radius: calc(var(--u) * 7);
+	background: var(--tuning-surface);
+	cursor: pointer;
+}
+
+.tuning-slider b {
+	font-weight: 650;
+}
+
+.tuning-slider output {
+	grid-column: 2 / -1;
+	text-align: right;
+	font-size: calc(var(--u) * 19);
+	font-weight: 750;
+	font-variant-numeric: tabular-nums;
+}
+
+.tuning-slider small {
+	font-size: calc(var(--u) * 14);
+	color: #cfc8c0;
+}
+
+.tuning-slider small {
+	min-width: calc(var(--u) * 66);
+}
+
+.tuning-slider small:last-child {
+	text-align: right;
+}
+
+.tuning-slider input {
+	width: 100%;
+	height: calc(var(--u) * 24);
+	margin: 0;
+	appearance: none;
+	cursor: pointer;
+	/* a marca do valor original, a parte mudada e o trilho */
+	background:
+		linear-gradient(var(--menu-ink) 0 0) calc(var(--origin) * 100%) center / calc(var(--u) * 2) calc(var(--u) * 14)
+			no-repeat,
+		linear-gradient(
+				90deg,
+				transparent calc(var(--start) * 100%),
+				var(--menu-accent) 0 calc(var(--end) * 100%),
+				transparent 0
+			)
+			center / 100% calc(var(--u) * 4) no-repeat,
+		linear-gradient(rgba(255, 255, 255, 0.22) 0 0) center / 100% calc(var(--u) * 4) no-repeat;
+}
+
+.tuning-slider input::-webkit-slider-thumb {
+	width: calc(var(--u) * 10);
+	height: calc(var(--u) * 22);
+	appearance: none;
+	border-radius: calc(var(--u) * 3);
+	background: #fff;
+	transform: skewX(-12deg);
+}
+
+.tuning-slider input::-moz-range-thumb {
+	width: calc(var(--u) * 10);
+	height: calc(var(--u) * 22);
+	border: 0;
+	border-radius: calc(var(--u) * 3);
+	background: #fff;
+	transform: skewX(-12deg);
+}
+
+.tuning-locked {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--u) * 14);
+	padding: calc(var(--u) * 10) calc(var(--u) * 20) calc(var(--u) * 10) calc(var(--u) * 16);
+	border-radius: calc(var(--u) * 7);
+	background: var(--tuning-surface);
+}
+
+.tuning-locked span {
+	flex: 1;
+}
+
+.tuning-locked svg {
+	width: calc(var(--u) * 16);
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+}
+
+/* Marchas */
+.tuning-gears {
+	width: 100%;
+	padding: calc(var(--u) * 14) calc(var(--u) * 16);
+	border-radius: calc(var(--u) * 7);
+	background: var(--tuning-surface);
+}
+
+.tuning-gears path {
+	fill: none;
+	stroke: var(--menu-accent);
+	stroke-width: 2;
+}
+
+.tuning-gears .tuning-gears__axis {
+	stroke: rgba(255, 255, 255, 0.22);
+	stroke-width: 1;
+}
+
+.tuning-gears text {
+	fill: var(--menu-ink);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+/* Teclas */
+.tuning-keys {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: calc(var(--u) * 26);
+}
+
+.tuning .tuning-keys button {
+	padding: calc(var(--u) * 6) 0;
+	font-weight: 550;
+}
+
+.tuning-keys button:hover {
+	color: var(--menu-accent-light);
+}
+
+.tuning kbd {
+	display: inline-block;
+	min-width: calc(var(--u) * 26);
+	margin-right: calc(var(--u) * 5);
+	padding: calc(var(--u) * 2) calc(var(--u) * 7);
+	border: 1px solid rgba(255, 255, 255, 0.4);
+	border-radius: calc(var(--u) * 5);
+	font-size: calc(var(--u) * 15);
+	font-weight: 700;
+	text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tuning,
+	.tuning-sheet {
+		animation: none;
+	}
+}

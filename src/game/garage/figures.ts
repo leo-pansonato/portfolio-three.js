@@ -1,5 +1,7 @@
+import { SURFACES } from "../../data/surfaces";
 import { VehicleDefinition } from "../../data/vehicles/types";
 import type { PhysicsWorld } from "../../physics/PhysicsWorld";
+import { aerodynamicDragForce } from "../../vehicle/aerodynamics";
 import { STANDARD_GRAVITY } from "../../vehicle/VehicleTelemetry";
 import FlatSurface from "../../world/FlatSurface";
 import { driveLap } from "./lap";
@@ -9,8 +11,16 @@ import { createTestDrive, STEP } from "./testDrive";
 export interface VehicleFigures {
 	/** Potência máxima (W) */
 	readonly power: number;
+	/** Torque máximo (N·m) */
+	readonly torque: number;
 	/** Massa (kg) */
 	readonly mass: number;
+	/** Parte do peso sobre o eixo dianteiro (0–1) */
+	readonly frontWeight: number;
+	/** Velocidade máxima no plano (m/s) */
+	readonly topSpeed: number;
+	/** Força que as rodas motrizes passam à areia, em relação ao peso do carro (g) */
+	readonly looseTraction: number;
 	/** De 0 a 100 km/h (s) */
 	readonly launch: number;
 	/** De 80 a 160 km/h (s) */
@@ -75,7 +85,11 @@ export function* measureFigures(world: PhysicsWorld, definition: VehicleDefiniti
 	drive.dispose();
 	return {
 		power: peakPower(definition),
+		torque: Math.max(...definition.powertrain.torqueCurve.map(({ torque }) => torque)),
 		mass: definition.physics.mass,
+		frontWeight: frontWeight(definition),
+		topSpeed: topSpeed(definition),
+		looseTraction: looseTraction(definition),
 		launch: (to80 + to100) * STEP,
 		overtake: (to100 + to160) * STEP,
 		braking,
@@ -84,6 +98,48 @@ export function* measureFigures(world: PhysicsWorld, definition: VehicleDefiniti
 		brakeHeat: definition.configs.brakeDiscs.fadeTemperature,
 		lap: yield* driveLap(world, definition, lateral * STANDARD_GRAVITY, (100 * KMH * (100 * KMH)) / (2 * braking)),
 	};
+}
+
+function frontWeight({ physics, wheels }: VehicleDefinition): number {
+	const front = wheels.adjustments[0].position.x;
+	const rear = wheels.adjustments[2].position.x;
+	return (physics.centerOfMass.x - rear) / (front - rear);
+}
+
+/** Onde a força na roda, na melhor marcha, empata com o ar e o rolamento, ou o limitador corta (m/s) */
+function topSpeed({ powertrain, physics, aerodynamics, configs }: VehicleDefinition): number {
+	const radius = physics.wheelRadius;
+	const rolling = (4 * configs.rollingResistanceTorque) / radius;
+	let speed = 10;
+	for (; speed < powertrain.topSpeed; speed += 0.25) {
+		let force = 0;
+		for (const gear of powertrain.gearRatios) {
+			const ratio = gear * powertrain.finalDriveRatio;
+			const rpm = ((speed / radius) * ratio * 30) / Math.PI;
+			if (rpm <= powertrain.revLimitRpm)
+				force = Math.max(
+					force,
+					(torqueAt(powertrain.torqueCurve, rpm) * ratio * powertrain.efficiency) / radius,
+				);
+		}
+		if (force < rolling + aerodynamicDragForce(aerodynamics, speed)) return speed;
+	}
+	return powertrain.topSpeed;
+}
+
+function torqueAt(curve: VehicleDefinition["powertrain"]["torqueCurve"], rpm: number): number {
+	const next = curve.findIndex((point) => point.rpm >= rpm);
+	if (next < 0) return curve[curve.length - 1].torque;
+	if (next === 0) return curve[0].torque;
+	const [a, b] = [curve[next - 1], curve[next]];
+	return a.torque + ((b.torque - a.torque) * (rpm - a.rpm)) / (b.rpm - a.rpm);
+}
+
+function looseTraction(definition: VehicleDefinition): number {
+	const { tire, configs } = definition;
+	const front = frontWeight(definition);
+	const driven = { all: 1, front, rear: 1 - front }[configs.tractionDisplacement];
+	return SURFACES.compactSand.grip * tire.longitudinal.peakFriction * tire.looseGrip * driven;
 }
 
 /** Maior potência da curva de torque (W) */

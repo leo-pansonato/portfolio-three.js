@@ -4,6 +4,7 @@ import { PART_KINDS, PART_LEVELS, STOCK_PARTS, uniformParts, VehicleParts } from
 import { VehicleDefinition } from "../../src/data/vehicles/types";
 import { TUNING_KINDS, TUNING_RANGES } from "../../src/data/vehicles/tuning";
 import { buildVehicle } from "../../src/game/garage/buildVehicle";
+import { restHeight } from "../../src/render/garage/ParkedCars";
 import { withParts, withTuning } from "../support/builds";
 
 const G = 9.80665;
@@ -75,26 +76,64 @@ describe.each(Object.entries(VEHICLE_DEFINITIONS))("carro montado (%s)", (_id, s
 		expect(built.physics.centerOfMass.x).toBeGreaterThan(stock.physics.centerOfMass.x);
 	});
 
-	it("cada ajuste muda só o que promete, e os extremos cabem no curso da suspensão", () => {
+	it("cada ajuste muda só o que promete", () => {
 		const change = (tuning: Parameters<typeof withTuning>[0]) => {
-			const before = new Map(numbers(stock));
+			const before = new Map(numbers(buildVehicle(stock, withTuning({}))));
 			const after = numbers(buildVehicle(stock, withTuning(tuning)));
 			return after.filter(([path, value]) => Math.abs(value - before.get(path)!) > 1e-9).map(([path]) => path);
 		};
+		const suspension = ".suspension.axles";
 		expect(change({ finalDrive: 10 })).toEqual([".powertrain.finalDriveRatio"]);
-		expect(change({ rideHeight: -10 })).toEqual([".physics.suspensionRestLength", ".suspension.maxCompression"]);
+		expect(change({ gear2: -5 })).toEqual([".powertrain.gearRatios.1"]);
+		expect(change({ frontHeight: -10 })).toEqual([`${suspension}.front.drop`]);
+		expect(change({ rearSpring: 10 })).toEqual([`${suspension}.rear.spring`, `${suspension}.rear.drop`]);
+		expect(change({ frontBump: 10 })).toEqual([`${suspension}.front.compression`]);
+		expect(change({ rearRebound: 10 })).toEqual([`${suspension}.rear.rebound`]);
 		expect(change({ frontBar: 20 })).toEqual([".suspension.antiRollStiffness.front"]);
 		expect(change({ rearBar: -20 })).toEqual([".suspension.antiRollStiffness.rear"]);
+		expect(change({ caster: 10 })).toEqual([".alignment.current.caster"]);
 		const brakes = [".configs.brakeTorque.front", ".configs.brakeTorque.rear"];
 		expect(change({ brakeBalance: 5 })).toEqual(brakes);
 		expect(change({ brakeForce: -10 })).toEqual(brakes);
+		const air = ["dragCoefficient", "downforceArea", "downforceFront"].map((name) => `.aerodynamics.${name}`);
+		expect(change({ rearAero: 20 })).toEqual(air);
+	});
+
+	it("ajuste sem a peça que o permite fica guardado e não muda nada", () => {
+		const tuning = Object.fromEntries(TUNING_KINDS.map((kind) => [kind, TUNING_RANGES[kind][1]]));
+		const built = buildVehicle(stock, withTuning(tuning, STOCK_PARTS));
+		const plain = new Map(numbers(stock));
+		const changed = numbers(built).filter(([path, value]) => Math.abs(value - plain.get(path)!) > 1e-9);
+		// só a pressão dos pneus é livre
+		const expected = /^\.tire\.|rollingResistanceTorque$/;
+		expect(changed.filter(([path]) => !expected.test(path))).toEqual([]);
+		expect(changed.length).toBeGreaterThan(0);
+	});
+
+	it("nos extremos, as marchas seguem em ordem, o bloqueio fica entre 0 e 1 e a suspensão tem curso", () => {
 		for (const side of [0, 1]) {
-			const tuning = Object.fromEntries(TUNING_KINDS.map((kind) => [kind, TUNING_RANGES[kind][side]]));
-			for (const parts of [STOCK_PARTS, uniformParts(3)]) {
-				const built = buildVehicle(stock, { ...withTuning(tuning), parts });
-				expect(built.suspension.maxCompression - sag(built)).toBeGreaterThan(0.03);
-				expect(built.configs.brakeTorque.rear).toBeGreaterThan(0);
+			const tuning = Object.fromEntries(
+				TUNING_KINDS.map((kind, i) => [kind, TUNING_RANGES[kind][kind.startsWith("gear") ? i % 2 : side]]),
+			);
+			const { suspension, powertrain, configs } = buildVehicle(stock, withTuning(tuning));
+			for (const { spring, drop } of Object.values(suspension.axles)) {
+				const rest = (stock.physics.mass * G) / (4 * suspension.springRate * spring);
+				expect(suspension.maxCompression - drop - rest).toBeGreaterThan(0.025);
 			}
+			expect(powertrain.gearRatios).toEqual([...powertrain.gearRatios].sort((a, b) => b - a));
+			for (const { powerLocking, coastLocking, torqueSplit } of Object.values(powertrain.differentials))
+				for (const value of [powerLocking, coastLocking, torqueSplit]) {
+					expect(value).toBeGreaterThanOrEqual(0);
+					expect(value).toBeLessThanOrEqual(1);
+				}
+			expect(configs.brakeTorque.rear).toBeGreaterThan(0);
 		}
+	});
+
+	it("molas de outra dureza não mudam a altura", () => {
+		const height = (tuning: Parameters<typeof withTuning>[0]) =>
+			restHeight(buildVehicle(stock, withTuning(tuning)));
+		expect(height({ frontSpring: 30, rearSpring: -30 })).toBeCloseTo(height({}), 9);
+		expect(height({ frontHeight: -20, rearHeight: -20 })).toBeCloseTo(height({}) - 0.02, 9);
 	});
 });

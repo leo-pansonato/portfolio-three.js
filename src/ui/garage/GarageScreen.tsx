@@ -1,7 +1,8 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import "./garage.css";
 
+import type { GarageView } from "../../camera/GarageCamera";
 import type GarageStore from "../../app/GarageStore";
 import { VEHICLE_DEFINITIONS } from "../../data/vehicles";
 import { TRACKS } from "../../data/world/tracks";
@@ -15,13 +16,19 @@ import { SkewButton } from "../menu/controls";
 import { CarBuild, useFigures } from "../menu/garage/useFigures";
 import type MenuStore from "../menu/MenuStore";
 import type { MenuActions } from "../menu/mountMenu";
+import TuningScreen from "./tuning/TuningScreen";
 
 /** O que a tela pede à garagem */
 export interface GarageControls {
 	readonly store: GarageStore;
 	look(bay: number): void;
 	drive(): void;
-	inspect(): void;
+	/** Abre a tunagem do carro em foco */
+	tune(): void;
+	/** Volta à câmera da vaga, do passeio da abertura ou da tunagem */
+	choose(): boolean;
+	/** Mostra de perto uma parte do carro em tunagem */
+	show(view: GarageView): void;
 	turnDestination(step: number): void;
 }
 
@@ -39,9 +46,11 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 	const { phase, bays, focus } = useSyncExternalStore(garage.store.subscribe, garage.store.getState);
 	const { game, units } = useSyncExternalStore(settings.subscribe, settings.getState);
 	const { progress: saved } = useSyncExternalStore(progress.subscribe, progress.getState);
-	if (open || (phase !== "choosing" && phase !== "details")) return null;
-	const touring = phase === "details";
 	const id = bays[focus];
+	if (open || phase === "away" || phase === "leaving") return null;
+	if (phase === "tuning" && id)
+		return <TuningScreen vehicleId={id} garage={garage} progress={progress} actions={actions} units={units} />;
+	const touring = phase === "details";
 	return (
 		<>
 			{/* no passeio ela já fica desenhada, invisível: a primeira pintura travaria a troca de vaga */}
@@ -97,26 +106,31 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 					<SkewButton className="garage-drive" onClick={garage.drive}>
 						{id ? "Dirigir" : "Ver carros à venda"}
 					</SkewButton>
-					{id && <SkewButton onClick={garage.inspect}>Ver detalhes</SkewButton>}
+					{id && <SkewButton onClick={garage.tune}>Tunagem</SkewButton>}
 				</div>
 				<p className="garage-keys" aria-hidden>
 					<kbd>←</kbd>
 					<kbd>→</kbd> Carro <kbd>↑</kbd>
-					<kbd>↓</kbd> Destino <kbd>E</kbd> Detalhes <kbd>Esc</kbd> Menu
+					<kbd>↓</kbd> Destino <kbd>E</kbd> Tunagem <kbd>Esc</kbd> Menu
 				</p>
 			</section>
-			{touring && (
-				<div className="garage-hint" onMouseDown={(event) => event.preventDefault()}>
-					<button type="button" onClick={garage.drive}>
-						<kbd>Enter</kbd> Dirigir
-					</button>
-					<button type="button" onClick={() => garage.look(focus)}>
-						<kbd>←</kbd>
-						<kbd>→</kbd> Ver a garagem
-					</button>
-				</div>
-			)}
+			{touring && <TourCover onSkip={garage.choose} />}
 		</>
+	);
+}
+
+/** Cobre a tela durante o passeio da abertura: um toque em qualquer lugar, ou qualquer tecla, leva à vaga */
+function TourCover({ onSkip }: { onSkip(): void }) {
+	useEffect(() => {
+		// as teclas de comando já chegam pelo jogo; aqui, as outras
+		const skip = (event: KeyboardEvent) => {
+			if (!event.ctrlKey && !event.altKey && !event.metaKey) onSkip();
+		};
+		window.addEventListener("keyup", skip);
+		return () => window.removeEventListener("keyup", skip);
+	}, [onSkip]);
+	return (
+		<button type="button" className="garage-tour" aria-label="Ir para a garagem" tabIndex={-1} onClick={onSkip} />
 	);
 }
 

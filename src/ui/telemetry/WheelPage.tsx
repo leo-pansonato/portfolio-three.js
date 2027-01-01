@@ -1,5 +1,6 @@
 import { FC } from "react";
 
+import type { VehicleDefinition } from "../../data/vehicles/types";
 import type { WheelTelemetry } from "../../vehicle/VehicleTelemetry";
 import { Field, useReadout } from "./readouts";
 import type { TelemetrySource } from "./TelemetryFeed";
@@ -97,19 +98,24 @@ function GripDrawing({ index }: { index: number }) {
 	);
 }
 
+/** Fim de curso da suspensão desta roda (m) */
+function maxCompression({ suspension }: VehicleDefinition, index: number): number {
+	return suspension.maxCompression - suspension.axles[index < 2 ? "front" : "rear"].drop;
+}
+
 /** Altura do trecho que encolhe no desenho da mola */
 const SPRING_LENGTH = 62;
 
 /** Mola que encolhe com a compressão e a barra do curso, da roda solta ao batente */
 function SuspensionDrawing({ index }: { index: number }) {
 	const spring = useReadout<SVGSVGElement>((svg, { telemetry, definition }) => {
-		const used = telemetry.wheels[index].compression / definition.suspension.maxCompression;
+		const used = telemetry.wheels[index].compression / maxCompression(definition, index);
 		const length = 1 - 0.45 * Math.min(1, Math.max(0, used));
 		(svg.children[1] as SVGElement).style.transform = `scaleY(${length})`;
 		(svg.children[2] as SVGElement).style.transform = `translateY(${SPRING_LENGTH * (length - 1)}px)`;
 	});
 	const bar = useReadout<HTMLElement>((fill, { telemetry, definition }) => {
-		const used = telemetry.wheels[index].compression / definition.suspension.maxCompression;
+		const used = telemetry.wheels[index].compression / maxCompression(definition, index);
 		fill.style.transform = `scaleY(${Math.min(1, Math.max(0, used))})`;
 	});
 	return (
@@ -178,8 +184,9 @@ export const SUSPENSION_PAGE: WheelPageSpec = {
 		{
 			label: "Compressão",
 			read: (wheel, { units }) => formatLength("travel", wheel.compression, units),
-			alert: (wheel, { definition: { suspension } }) =>
-				wheel.compression > suspension.maxCompression - suspension.bumpStopLength,
+			alert: (wheel, { definition: { physics, suspension } }) =>
+				wheel.suspensionLength <
+				physics.suspensionRestLength - suspension.maxCompression + suspension.bumpStopLength,
 		},
 		LOAD,
 		{ label: "Contato", read: (wheel) => (wheel.inContact ? "No chão" : "No ar") },

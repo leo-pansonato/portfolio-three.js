@@ -670,13 +670,13 @@
 }
 
 /* Comparação: como está e como fica, ou o carro em uso e outro */
-.menu .menu-figures > div {
+.menu-figures.menu-figures > div {
 	display: grid;
 	grid-template-columns: 1fr auto;
 	font-variant-numeric: tabular-nums;
 }
 
-.menu .menu-figures > div:has(dd + dd) {
+.menu-figures.menu-figures > div:has(dd + dd) {
 	grid-template-columns: 1fr auto calc(var(--u) * 84);
 }
 

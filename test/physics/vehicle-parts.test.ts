@@ -23,11 +23,14 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 		return result;
 	}
 
-	/** Valor com a peça no nível Pista ÷ valor de fábrica */
-	async function ratio(kind: PartKind, test: (rig: VehicleRig) => number, sand = false): Promise<number> {
+	/** Valor com estas peças no nível Corrida ÷ valor de fábrica */
+	async function ratio(kinds: readonly PartKind[], test: (rig: VehicleRig) => number, sand = false): Promise<number> {
 		return (
-			(await measure(withParts({ ...STOCK_PARTS, [kind]: 3 }), test, sand)) /
-			(await measure(STOCK_BUILD, test, sand))
+			(await measure(
+				withParts({ ...STOCK_PARTS, ...Object.fromEntries(kinds.map((kind) => [kind, 3])) }),
+				test,
+				sand,
+			)) / (await measure(STOCK_BUILD, test, sand))
 		);
 	}
 
@@ -60,25 +63,26 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 	};
 
 	it("pneus: param antes no asfalto e depois na areia", async () => {
-		expect(await ratio("tires", brakeFrom(100))).toBeLessThan(0.92);
-		expect(await ratio("tires", brakeFrom(60), true)).toBeGreaterThan(1.1);
+		expect(await ratio(["tires"], brakeFrom(100))).toBeLessThan(0.92);
+		expect(await ratio(["tires"], brakeFrom(60), true)).toBeGreaterThan(1.1);
 	});
 
-	it.each<[PartKind, number]>([
-		["engine", 0.8],
-		["weight", 0.92],
-		["transmission", 0.96],
-	])("%s: retoma de 80 a 160 km/h mais rápido", async (kind, limit) => {
-		expect(await ratio(kind, rolling)).toBeLessThan(limit);
+	it.each<[string, readonly PartKind[], number]>([
+		["motor completo", ["exhaust", "turbo", "engine"], 0.8],
+		["escape", ["exhaust"], 0.96],
+		["peso", ["weight"], 0.92],
+		["transmissão completa", ["transmission", "differential"], 0.96],
+	])("%s: retoma de 80 a 160 km/h mais rápido", async (_name, kinds, limit) => {
+		expect(await ratio(kinds, rolling)).toBeLessThan(limit);
 	});
 
 	it("aerodinâmica: a pressão encurta a freada de 200 km/h, e o arrasto não a faz sozinho", async () => {
-		expect(await ratio("aerodynamics", brakeFrom(200))).toBeLessThan(0.95);
+		expect(await ratio(["frontAero", "rearAero"], brakeFrom(200))).toBeLessThan(0.95);
 		const load = (rig: VehicleRig) => {
 			accelerate(rig, 180);
 			return rig.physics.suspension.wheels.reduce((sum, wheel) => sum + wheel.force, 0);
 		};
-		expect(await ratio("aerodynamics", load)).toBeGreaterThan(1.08);
+		expect(await ratio(["frontAero", "rearAero"], load)).toBeGreaterThan(1.08);
 	});
 
 	it("suspensão: inclina menos na curva", async () => {
@@ -90,7 +94,7 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 			rig.steps(90, () => (most = Math.max(most, tilt(rig.snapshot().quaternion))));
 			return most;
 		};
-		expect(await ratio("suspension", roll)).toBeLessThan(0.7);
+		expect(await ratio(["suspension", "frontBar", "rearBar"], roll)).toBeLessThan(0.7);
 	});
 
 	it("freios: a oitava parada seguida de 200 km/h continua curta", async () => {
@@ -99,7 +103,7 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 			for (let i = 0; i < 8; i++) distance = brakeFrom(200)(rig);
 			return distance;
 		};
-		expect(await ratio("brakes", eighth)).toBeLessThan(0.93);
+		expect(await ratio(["brakes"], eighth)).toBeLessThan(0.93);
 	});
 
 	it("com tudo no nível Pista, assenta parado e não roda na curva", async () => {
@@ -115,7 +119,7 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 	it("ajustes: nos dois extremos, com tudo de corrida, assenta parado e freia em pé", async () => {
 		for (const side of [0, 1]) {
 			const tuning = Object.fromEntries(TUNING_KINDS.map((kind) => [kind, TUNING_RANGES[kind][side]]));
-			const build = { ...withTuning(tuning), parts: uniformParts(3) };
+			const build = withTuning(tuning);
 			const rest = await measure(build, (rig) => restScenario(rig, DT));
 			expect(rest.nonFinite).toBe(false);
 			expect(rest.drift).toBeLessThan(0.01);
@@ -126,7 +130,7 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 	});
 
 	it("rebaixado, repousa no batente sem vibrar", async () => {
-		const build = { ...withTuning({ rideHeight: TUNING_RANGES.rideHeight[0] }), parts: uniformParts(3) };
+		const build = withTuning({ frontHeight: -20, rearHeight: -20 });
 		const loads = await measure(build, (rig) => {
 			const seen: number[] = [];
 			rig.steps(300);
@@ -154,5 +158,27 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 		};
 		const firm = await measure(withTuning({ rearBar: 50, frontBar: -50 }), rearSlip);
 		expect(firm).toBeGreaterThan(1.05 * (await measure(withTuning({ rearBar: -50, frontBar: 50 }), rearSlip)));
+	});
+
+	it("alinhamento: o carro com cambagem segura mais na curva e para pior; reto, não puxa para lado nenhum", async () => {
+		const camber = (value: number, caster = 0) => withTuning({ frontCamber: value, rearCamber: value, caster });
+		const corner = (rig: VehicleRig) => skidpadScenario(rig, DT).maxLateralAcceleration;
+		expect(await measure(camber(-5, 30), corner)).toBeGreaterThan(1.03 * (await measure(camber(15, -20), corner)));
+		expect(await measure(camber(-30), brakeFrom(100))).toBeGreaterThan(
+			1.02 * (await measure(withTuning({}), brakeFrom(100))),
+		);
+		const sideways = await measure(withTuning({ frontToe: 5, rearToe: 5, frontCamber: -30, caster: 30 }), (rig) => {
+			accelerate(rig, 120);
+			return Math.abs(rig.physics.telemetry.lateralSpeed);
+		});
+		expect(sideways).toBeLessThan(0.01);
+	});
+
+	it("pneus murchos ou cheios demais seguram menos", async () => {
+		const stop = (pressure: number) =>
+			measure(withTuning({ frontPressure: pressure, rearPressure: pressure }), brakeFrom(100));
+		const best = await stop(-2);
+		expect(await stop(6)).toBeGreaterThan(1.03 * best);
+		expect(await stop(-6)).toBeGreaterThan(1.005 * best);
 	});
 });
