@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { CLASS_PRIZE } from "../../src/game/scoring/rules";
 import {
+	classPrize,
 	earn,
 	EMPTY_PROGRESS,
 	finishRun,
@@ -76,12 +78,16 @@ describe("corrida terminada", () => {
 		let progress = EMPTY_PROGRESS;
 		for (const points of [5_000, 90_400, 1_200, 30_000])
 			progress = finishRun(progress, "sprint", { points, vehicleId: "bmw_f82", index: 560 });
-		expect(progress.credits).toBe(5 + 90 + 1 + 30);
+		// a estreia na classe paga uma vez só
+		expect(progress.credits).toBe(CLASS_PRIZE + 5 + 90 + 1 + 30);
 		expect(progress.runs.sprint.map(({ points }) => points)).toEqual([90_400, 30_000, 5_000]);
 		expect(progress.runs.livre).toEqual([]);
 		// outra classe tem a própria lista, mesmo com menos pontos
 		for (const points of [900, 800, 700, 600])
 			progress = finishRun(progress, "sprint", { points, vehicleId: "mercedes_g63", index: 394 });
+		expect(progress.credits).toBe(2 * CLASS_PRIZE + 5 + 90 + 1 + 30);
+		expect(classPrize(progress, 700)).toBe(CLASS_PRIZE);
+		expect(classPrize(progress, null)).toBe(0);
 		const points = (name: "B" | "D") => runsOfClass(progress.runs.sprint, name).map((run) => run.points);
 		expect([points("B"), points("D")]).toEqual([
 			[90_400, 30_000, 5_000],

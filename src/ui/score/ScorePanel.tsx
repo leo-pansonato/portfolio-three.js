@@ -155,7 +155,7 @@ function Board({ store, score }: { store: HudStore; score: ScoreView }) {
 
 /** Resultado da corrida que acabou de terminar */
 export function RunCard({ summary }: { summary: RunSummary }) {
-	const { points, passes, bestCombo, credits, record, end, index } = summary;
+	const { points, passes, bestCombo, credits, prize, record, end, index } = summary;
 	return (
 		<section className="score score--done" role="status">
 			<div className="score-panel">
@@ -185,7 +185,9 @@ export function RunCard({ summary }: { summary: RunSummary }) {
 			</div>
 			{record && (
 				<div className="score-notes">
-					<p className="score-record">Novo recorde da classe</p>
+					<p className="score-record">
+						{prize > 0 ? `Estreia na classe: +${formatPoints(prize)} créditos` : "Novo recorde da classe"}
+					</p>
 				</div>
 			)}
 		</section>

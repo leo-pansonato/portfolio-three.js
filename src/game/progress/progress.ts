@@ -3,7 +3,7 @@ import type { VehicleBuild } from "../../data/vehicles/build";
 import { isPartLevel, PART_KINDS, PartKind, PartLevel, STOCK_PARTS, VehicleParts } from "../../data/vehicles/parts";
 import { parseTuning, SETUP_COUNT, STOCK_TUNING, Tuning } from "../../data/vehicles/tuning";
 import { classOf, isIndex, PerformanceClass } from "../garage/performance";
-import { creditsFor, RUN_MODE_IDS, RunMode } from "../scoring/rules";
+import { CLASS_PRIZE, creditsFor, RUN_MODE_IDS, RunMode } from "../scoring/rules";
 
 /** Quantas corridas de cada classe, em cada modo, ficam na lista das melhores */
 const BEST_RUNS = 3;
@@ -75,13 +75,24 @@ export function runsOfClass(runs: readonly RunRecord[], name: PerformanceClass |
 	return runs.filter(({ index }) => (index === null ? null : classOf(index)) === name);
 }
 
+/**
+ * Prêmio pela estreia numa classe (créditos); 0 se já houve corrida nela. As melhores de cada classe nunca somem, então
+ * ele sai uma vez só.
+ */
+export function classPrize({ runs }: Progress, index: number | null): number {
+	if (index === null) return 0;
+	const name = classOf(index);
+	return RUN_MODE_IDS.some((mode) => runsOfClass(runs[mode], name).length > 0) ? 0 : CLASS_PRIZE;
+}
+
 /** Guarda a corrida, se estiver entre as melhores do modo na classe dela, e paga os créditos dela */
 export function finishRun(progress: Progress, mode: RunMode, run: RunRecord): Progress {
 	const name = run.index === null ? null : classOf(run.index);
 	const ranked = [...progress.runs[mode], run].sort((a, b) => b.points - a.points);
 	const dropped = runsOfClass(ranked, name).slice(BEST_RUNS);
 	const best = ranked.filter((other) => !dropped.includes(other));
-	return { ...earn(progress, creditsFor(run.points)), runs: { ...progress.runs, [mode]: best } };
+	const credits = creditsFor(run.points) + classPrize(progress, run.index);
+	return { ...earn(progress, credits), runs: { ...progress.runs, [mode]: best } };
 }
 
 /** @param meters distância a somar ao carro (m) */

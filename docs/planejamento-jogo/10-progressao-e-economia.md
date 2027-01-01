@@ -138,24 +138,25 @@ Dez minutos de corrida simulada pagam de 1.200 a 6.700 créditos. *Hipótese*, a
 
 ## Simulação da economia
 
-Calculada para este plano com as regras acima, comprando na ordem da tabela. Premissas por minuto de jogo ativo:
+**Refeita em 2027-01-01 (T10.6)** com o que o jogo paga, comprando na ordem da tabela acima o que já existe:
 
-- **Estas contas usam os 70 cr/min planejados**, com as fontes que ainda não existem; refazer em T10.6.
-- **Passeio:** 70 de condução, 25 de chegadas e descobertas que caem de 60 para 35, 15 e 8 conforme as horas passam.
-- **Competitivo:** 70 de condução, 20 de chegadas, 60% das descobertas, pontos de 24 (primeiros 20 min) e depois 51, e medalhas de 30, 12 e 5.
+- **Passeio:** 300 por minuto (`CRUISE_PAY`), valendo também durante a corrida. Por isso competir nunca rende menos que passear.
+- **Competitivo:** soma cerca de 300 por minuto em pontos. É o meio da faixa medida: dez minutos simulados pagam de 1.200 a 6.700.
+- **Estreia:** a primeira corrida em cada classe paga 1.500, uma vez só (`CLASS_PRIZE`).
 
 | Tempo | Passeio: total ganho | Passeio: já comprou até | Competitivo: total ganho | Competitivo: já comprou até |
 | --- | --- | --- | --- | --- |
-| 5 min | 2.275 | pneus | 2.400 | pneus |
-| 30 min | 6.150 | freios | 7.170 | freios |
-| 1 h | 10.050 | carro popular | 12.930 | transmissão |
-| 5 h | 41.250 | motor Rua (o outro inicial sai logo depois) | 59.010 | aerodinâmica |
-| 20 h | 140.250 | esportivo leve | 204.810 | esportivo leve |
-| 50 h | 325.650 | 3º andar | 476.250 | 3º andar |
+| 5 min | 1.500 | pneus | 4.500 | freios |
+| 30 min | 9.000 | suspensão | 19.500 | motor Rua |
+| 1 h | 18.000 | motor Rua | 39.000 | o segundo carro |
+| 5 h | 90.000 | tudo Esportivo no primeiro carro | 187.500 | tudo Corrida no primeiro carro |
+| 20 h | 360.000 | as peças dos dois carros | 727.500 | as peças dos dois carros |
+| 50 h | 900.000 | as peças dos dois carros | 1.807.500 | as peças dos dois carros |
 
-- O competitivo ganha cerca de 1,5 vez mais: recompensa a habilidade sem desprezar o passeio.
-- **Ponto fraco visto na conta:** entre 11 e 34 horas há poucas compras grandes. Preencher com carros intermediários, decoração e percursos novos antes de mexer em preço.
-- As premissas de pontos por minuto precisam ser trocadas por dados reais do protótipo (T10.6).
+- O competitivo ganha cerca de duas vezes mais: recompensa a habilidade sem desprezar o passeio.
+- **Ponto fraco visto na conta:** hoje tudo o que existe se compra em cerca de 17 horas de passeio. Andares da garagem, carros novos e descobertas precisam entrar antes de mexer em preço.
+- Baixar um ganho ou subir um preço já publicado só com aviso ao jogador.
+- Os pontos por minuto vêm de piloto simulado; confirmar com jogadores.
 
 ## O que prende sem cansar
 
@@ -200,7 +201,7 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 | T10.3 | **Concluída.** Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
 | T10.4 | **Em parte:** passeio, pontos de corrida, compra de peças, compra e venda de carros. Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
 | T10.5 | **Em parte:** oficina, compra de carros e ajustes por carro no menu. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
-| T10.6 | Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
+| T10.6 | **Em parte:** contas refeitas com os ganhos do jogo; falta confirmar com jogadores. Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
 | T10.7 | Primeiro carro novo completo, o popular: licença, modelo, som e calibração | T01.3, T10.2 | G | `assets-src/`, `src/data/vehicles/` |
 
 ## Riscos

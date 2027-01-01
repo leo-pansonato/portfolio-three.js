@@ -42,8 +42,8 @@ import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProc
 import { canDrive, drivableCar } from "./game/economy/dealership";
 import FiguresCache from "./game/garage/FiguresCache";
 import { classOf, performanceIndex } from "./game/garage/performance";
-import { buildOf, carOf, EMPTY_PROGRESS, finishRun, runsOfClass } from "./game/progress/progress";
-import { RUN_MODE_IDS } from "./game/scoring/rules";
+import { buildOf, carOf, classPrize, EMPTY_PROGRESS, finishRun, runsOfClass } from "./game/progress/progress";
+import { creditsFor, RUN_MODE_IDS } from "./game/scoring/rules";
 import type { RunResult } from "./game/scoring/ScoreRun";
 import { summarize } from "./ui/score/scoreView";
 import { claimWriter } from "./persistence/claimWriter";
@@ -596,11 +596,12 @@ class Game {
 	private async onRunEnd(result: RunResult): Promise<void> {
 		const { vehicleId } = this.player;
 		const index = await this.carIndex;
-		const { runs } = this.progressStore.getState().progress;
-		const name = index === null ? null : classOf(index);
-		const summary = summarize(result, runsOfClass(runs[result.mode], name), index);
 		// uma passada rápida acima da velocidade mínima não é uma corrida
-		if (summary.credits === 0) return;
+		if (creditsFor(result.points) === 0) return;
+		const { progress } = this.progressStore.getState();
+		const name = index === null ? null : classOf(index);
+		const best = runsOfClass(progress.runs[result.mode], name);
+		const summary = summarize(result, best, index, classPrize(progress, index));
 		const run = { points: result.points, vehicleId, index };
 		this.ui.showSummary(summary);
 		void this.progressStore.commit(`corrida:${Date.now()}`, (progress) => finishRun(progress, result.mode, run));
