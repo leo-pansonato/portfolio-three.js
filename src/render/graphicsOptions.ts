@@ -44,6 +44,13 @@ export const ANTIALIASING = {
 	msaa4smaa: { name: "MSAA + SMAA", samples: 4, screen: "smaa" },
 } as const;
 
+/** Rastro do que está em movimento: leituras por ponto e lado do mapa de velocidade sobre o da imagem; null = sem */
+export const MOTION_BLUR = {
+	off: { name: "Desligado", quality: null },
+	media: { name: "Médio", quality: { samples: 7, scale: 0.5 } },
+	alta: { name: "Alto", quality: { samples: 13, scale: 1 } },
+} as const;
+
 /** Cada item da imagem que pesa no desempenho */
 export interface GraphicsDetail {
 	readonly textures: keyof typeof TEXTURE_LEVELS;
@@ -52,6 +59,7 @@ export interface GraphicsDetail {
 	readonly shadows: keyof typeof SHADOW_LEVELS;
 	readonly shadowDistance: keyof typeof SHADOW_DISTANCES;
 	readonly antialiasing: keyof typeof ANTIALIASING;
+	readonly motionBlur: keyof typeof MOTION_BLUR;
 	readonly bloom: boolean;
 	/** Em telas de alta densidade, desenha em todos os pixels delas (até 2 por ponto) */
 	readonly highDensity: boolean;
@@ -65,6 +73,7 @@ export const GRAPHICS_PRESETS = {
 		shadows: "baixa",
 		shadowDistance: "curta",
 		antialiasing: "fxaa",
+		motionBlur: "off",
 		bloom: false,
 		highDensity: false,
 	},
@@ -75,6 +84,7 @@ export const GRAPHICS_PRESETS = {
 		shadows: "media",
 		shadowDistance: "media",
 		antialiasing: "msaa4",
+		motionBlur: "media",
 		bloom: true,
 		highDensity: true,
 	},
@@ -85,6 +95,7 @@ export const GRAPHICS_PRESETS = {
 		shadows: "alta",
 		shadowDistance: "media",
 		antialiasing: "msaa4",
+		motionBlur: "alta",
 		bloom: true,
 		highDensity: true,
 	},
@@ -95,6 +106,7 @@ export const GRAPHICS_PRESETS = {
 		shadows: "alta",
 		shadowDistance: "longa",
 		antialiasing: "msaa4smaa",
+		motionBlur: "alta",
 		bloom: true,
 		highDensity: true,
 	},

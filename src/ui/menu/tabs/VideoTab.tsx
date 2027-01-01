@@ -7,6 +7,7 @@ import {
 	GRAPHICS_PRESETS,
 	GraphicsDetail,
 	GraphicsPreset,
+	MOTION_BLUR,
 	presetOf,
 	SHADOW_DISTANCES,
 	SHADOW_LEVELS,
@@ -63,6 +64,12 @@ const DETAILS = [
 		label: "Suavização de bordas",
 		hint: "Reduz o serrilhado. MSAA é o mais limpo e o mais pesado",
 		levels: ANTIALIASING,
+	},
+	{
+		key: "motionBlur",
+		label: "Desfoque de movimento",
+		hint: "Rastro na pista e nas rodas em velocidade",
+		levels: MOTION_BLUR,
 	},
 ] as const;
 

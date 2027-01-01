@@ -43,7 +43,7 @@ const SPARK_OFFSET = [0.05, 0.13] as const;
 const SPARK_ARC = [-Math.PI / 4, (3 * Math.PI) / 4] as const;
 
 /** Pose visual de uma roda, interpolada entre os dois últimos passos */
-interface WheelPose {
+export interface WheelPose {
 	/** Conexão da suspensão no chassi (m, eixos locais) */
 	connectionPoint: THREE.Vector3;
 	worldPosition: THREE.Vector3;
@@ -258,6 +258,11 @@ export default class VehicleView {
 	/** O modelo completo está na cena e a varredura acabou */
 	get isComplete(): boolean {
 		return this.details !== null && this.light === null;
+	}
+
+	/** Pose de cada roda neste quadro */
+	get wheels(): readonly Readonly<WheelPose>[] {
+		return this.wheelPoses;
 	}
 
 	/** Cobre o modelo completo com o carro de luz, o único que aparece na madrugada; desfaz com `revealModel` */

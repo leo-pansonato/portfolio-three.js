@@ -3,10 +3,11 @@
  * Teste de desempenho padrão: os mesmos lugares, o mesmo piloto e a mesma estrada, no jogo compilado.
  *
  * - `imagem`: o carro parado num ponto fixo; custo da placa de vídeo por quadro, chamadas e triângulos;
+ * - `correndo`: a imagem do mesmo ponto com o carro a 145 km/h;
  * - `dirigindo`: um piloto automático segue a via; intervalo entre quadros e tempo do processador.
  *
  * Uso: npm run build && npx vite preview --port 4173   (em outro terminal)
- *      cd tools/perf && npm install && node bench.mjs <saida.json> [--contra antes.json] [--qualidade media] [--so nome]
+ *      cd tools/perf && npm install && node bench.mjs <saida.json> [--contra antes.json] [--qualidade media] [--so nome,nome]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -34,7 +35,7 @@ const SCENARIOS = [
 		at: "tunnel",
 		drive: true,
 	},
-].filter(({ name }) => name.includes(only));
+].filter(({ name }) => only.split(",").some((part) => name.includes(part)));
 
 const browser = await chromium.launch({
 	channel: "chrome",
@@ -115,6 +116,21 @@ for (const { name, place, at, drive } of SCENARIOS) {
 		}),
 	);
 	results[name] = { imagem: image };
+	if (at !== undefined) {
+		// a mesma vista a 145 km/h, congelada: o que só trabalha em movimento
+		results[name].correndo = await page.evaluate(async () => {
+			const game = window.jogo;
+			const { physics } = game.player;
+			const { x, z } = physics.forwardDirection();
+			physics.chassisBody.setLinearVelocity({ x: 40 * x, y: 0, z: 40 * z });
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			game.setPaused(true);
+			const { gpu } = await game.measureImage();
+			game.setPaused(false);
+			physics.chassisBody.setLinearVelocity({ x: 0, y: 0, z: 0 });
+			return { gpu };
+		});
+	}
 	if (!drive) continue;
 	results[name].dirigindo = await page.evaluate(
 		async ({ seconds, highway }) => {
