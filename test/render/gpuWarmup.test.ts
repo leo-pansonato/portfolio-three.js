@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NIGHT_LAYER } from "../../src/render/layers";
 import { compileMaterials, compileObject, Priority, uploadTextures } from "../../src/render/gpuWarmup";
 
@@ -92,5 +92,60 @@ describe("gpuWarmup", () => {
 		await expect(compileMaterials(renderer, [broken], null)).rejects.toThrow("falhou");
 		await compileMaterials(renderer, [material("bom")], null);
 		expect(log).toContain("fim bom");
+	});
+
+	describe("imagem grande", () => {
+		class Bitmap {
+			constructor(
+				readonly width: number,
+				readonly height: number,
+			) {}
+		}
+		afterEach(() => vi.unstubAllGlobals());
+
+		/** Anota as linhas de cada faixa e se ela gera as reduções */
+		function createUploader() {
+			vi.stubGlobal("ImageBitmap", Bitmap);
+			const sent: string[] = [];
+			const known = new Set<unknown>();
+			const gl = {
+				pixelStorei: () => {},
+				texSubImage2D: (...[, , , y, , rows]: number[]) => sent.push(`${y}+${rows}`),
+				generateMipmap: () => sent.push("reduções"),
+			};
+			const renderer = {
+				getContext: () => gl,
+				state: { bindTexture: () => {}, unbindTexture: () => {} },
+				properties: { has: (object: unknown) => known.has(object), get: () => ({}) },
+				initTexture: (texture: THREE.Texture) => {
+					sent.push(texture.source.dataReady ? "inteira" : "reserva");
+					known.add(texture).add(texture.source);
+				},
+			};
+			return { sent, known, gl, renderer: renderer as unknown as THREE.WebGLRenderer };
+		}
+
+		it("vai em faixas, com as reduções só na última; a pequena e a já enviada, de uma vez", async () => {
+			const { sent, renderer } = createUploader();
+			const texture = new THREE.Texture(new Bitmap(2048, 600) as never);
+			await uploadTextures(renderer, [texture]);
+			expect(sent).toEqual(["reserva", "0+256", "256+256", "512+88", "reduções"]);
+			expect(texture.source.dataReady).toBe(true);
+
+			sent.length = 0;
+			await uploadTextures(renderer, [texture.clone(), new THREE.Texture(new Bitmap(64, 64) as never)]);
+			expect(sent).toEqual(["inteira", "inteira"]);
+		});
+
+		it("para se a textura é descartada no meio", async () => {
+			const { sent, known, gl, renderer } = createUploader();
+			const texture = new THREE.Texture(new Bitmap(2048, 1024) as never);
+			gl.texSubImage2D = () => {
+				known.clear();
+				return sent.push("faixa");
+			};
+			await uploadTextures(renderer, [texture]);
+			expect(sent).toEqual(["reserva", "faixa"]);
+		});
 	});
 });
