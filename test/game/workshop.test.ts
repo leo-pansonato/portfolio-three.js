@@ -4,12 +4,13 @@ import { PART_KINDS, STOCK_PARTS, uniformParts, VehicleParts } from "../../src/d
 import { buildCar, costOf, PART_PRICES } from "../../src/game/economy/workshop";
 import type { VehicleFigures } from "../../src/game/garage/figures";
 import FiguresCache from "../../src/game/garage/FiguresCache";
+import { classOf, performanceIndex, REFERENCE_LAP } from "../../src/game/garage/performance";
 import { carOf, earn, EMPTY_PROGRESS, NEW_CAR, parseProgress } from "../../src/game/progress/progress";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 
 const M4 = "bmw_f82";
 const TIRES: VehicleParts = { ...STOCK_PARTS, tires: 1 };
-const rich = earn(EMPTY_PROGRESS, 10_000);
+const rich = earn({ ...EMPTY_PROGRESS, garage: [M4] }, 10_000);
 
 describe("oficina", () => {
 	it("compra o que falta, instala e cobra uma vez só", () => {
@@ -35,7 +36,11 @@ describe("oficina", () => {
 
 	it("sem créditos para tudo, não compra nada", () => {
 		expect(buildCar(rich, M4, uniformParts(3))).toBe(rich);
-		expect(buildCar(EMPTY_PROGRESS, M4, TIRES)).toBe(EMPTY_PROGRESS);
+		expect(buildCar(earn(rich, -9_999), M4, TIRES).credits).toBe(1);
+	});
+
+	it("não monta um carro que não é do jogador", () => {
+		expect(buildCar(rich, "mercedes_g63", TIRES)).toBe(rich);
 	});
 
 	it("todo nível custa mais que o anterior", () => {
@@ -55,6 +60,14 @@ describe("oficina", () => {
 		expect(odd({ installed: TIRES })).toBeNull();
 		expect(odd({ owned: { tires: [4] } })).toBeNull();
 		expect(odd({ installed: { tires: 0 } })).toBeNull();
+	});
+});
+
+describe("classes", () => {
+	it("o índice sobe quando a volta cai, e os limites pertencem à classe de baixo", () => {
+		expect(performanceIndex(REFERENCE_LAP)).toBe(500);
+		expect(performanceIndex(REFERENCE_LAP - 1)).toBeGreaterThan(performanceIndex(REFERENCE_LAP));
+		expect([420, 520, 521, 600, 601].map(classOf)).toEqual(["Rua", "Rua", "Esporte", "Esporte", "Pista"]);
 	});
 });
 
@@ -81,8 +94,18 @@ describe.each([M4, "mercedes_g63"])("números da oficina (%s)", (id) => {
 		const race = await figures(uniformParts(3));
 		for (const name of ["power", "cornering", "brakeHeat"] as const)
 			expect(race[name]).toBeGreaterThan(stock[name]);
-		for (const name of ["mass", "launch", "overtake", "braking", "roll"] as const)
+		for (const name of ["mass", "launch", "overtake", "braking", "roll", "lap"] as const)
 			expect(race[name]).toBeLessThan(stock[name]);
+	});
+
+	it("de fábrica fica na classe Rua, e cada conjunto de peças sobe o índice", async () => {
+		const laps = [stock, ...(await Promise.all(([1, 2, 3] as const).map((level) => figures(uniformParts(level)))))];
+		const indexes = laps.map(({ lap }) => performanceIndex(lap));
+		expect(classOf(indexes[0])).toBe("Rua");
+		for (let i = 1; i < indexes.length; i++) expect(indexes[i]).toBeGreaterThan(indexes[i - 1] + 15);
+		expect(classOf(indexes[3])).not.toBe("Rua");
+		// a física mudou: refaça REFERENCE_LAP e confira os limites das classes
+		if (id === M4) expect(indexes[0]).toBe(500);
 	});
 
 	it("a mesma montagem dá os mesmos números, sem medir de novo", async () => {

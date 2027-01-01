@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
 
+import { earn } from "../../../game/progress/progress";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import { Action, Toggle } from "../controls";
 import type { MenuActions } from "../mountMenu";
 import { TabProps } from "./TabProps";
 
-/** Ganho de teste: paga qualquer peça da oficina (créditos) */
+/** Ganho de teste: paga qualquer peça ou carro (créditos) */
 const TEST_CREDITS = 25_000;
 
 interface TestsTabProps extends TabProps {
@@ -23,9 +24,9 @@ export default function TestsTab({ settings, state, progress, actions }: TestsTa
 			<div className="menu-rows">
 				<Action
 					label="Créditos"
-					hint={`Para gastar na oficina. Saldo: ${credits.toLocaleString("pt-BR")}`}
+					hint={`Para gastar na garagem. Saldo: ${credits.toLocaleString("pt-BR")}`}
 					button={`Ganhar ${TEST_CREDITS.toLocaleString("pt-BR")}`}
-					onClick={() => actions.earnCredits(TEST_CREDITS)}
+					onClick={() => void actions.trade((progress) => earn(progress, TEST_CREDITS))}
 				/>
 				<Action
 					label="Freios quentes"

@@ -1,0 +1,130 @@
+import type { VehicleFigures } from "../../../game/garage/figures";
+import { classOf, performanceIndex } from "../../../game/garage/performance";
+import { decimal, formatLength, formatQuantity, UnitSettings } from "../../../settings/units";
+
+const seconds = (value: number) => `${decimal(value, 1)}\u00a0s`;
+
+const FIGURES: readonly {
+	name: keyof VehicleFigures;
+	label(units: UnitSettings): string;
+	format(value: number, units: UnitSettings): string;
+	/** Para onde o número anda quando o carro melhora */
+	better: 1 | -1;
+}[] = [
+	{ name: "power", label: () => "Potência", format: (w, units) => formatQuantity("power", w, units), better: 1 },
+	{ name: "mass", label: () => "Peso", format: (kg, units) => formatQuantity("weight", kg, units), better: -1 },
+	{ name: "launch", label: (units) => `0 a ${speed(100, units)}`, format: seconds, better: -1 },
+	{
+		name: "overtake",
+		label: (units) => `${speed(80, units, false)} a ${speed(160, units)}`,
+		format: seconds,
+		better: -1,
+	},
+	{
+		name: "braking",
+		label: (units) => `Freada de ${speed(100, units)}`,
+		format: (meters, units) => formatLength("place", meters, units),
+		better: -1,
+	},
+	{ name: "cornering", label: () => "Força em curva", format: (g) => `${decimal(g, 2)}\u00a0g`, better: 1 },
+	{ name: "roll", label: () => "Inclinação em curva", format: (degrees) => `${decimal(degrees, 1)}°`, better: -1 },
+	{
+		name: "brakeHeat",
+		label: () => "Limite do freio",
+		format: (celsius, units) => formatQuantity("temperature", celsius, units),
+		better: 1,
+	},
+	{
+		name: "lap",
+		label: () => "Volta de teste",
+		format: lapTime,
+		better: -1,
+	},
+];
+
+/** Minutos e segundos, arredondados antes de separar: 59,97 s é 1:00,0 */
+function lapTime(seconds: number): string {
+	const tenths = Math.round(seconds * 10);
+	return `${Math.floor(tenths / 600)}:${decimal((tenths % 600) / 10, 1).padStart(4, "0")}`;
+}
+
+/** Mudança menor que isso não conta como ganho nem perda */
+const NOTICEABLE = 0.02;
+function speed(kmh: number, units: UnitSettings, withLabel = true): string {
+	const text = formatQuantity("speed", kmh / 3.6, units);
+	return withLabel ? text : text.split("\u00a0")[0];
+}
+
+interface FiguresProps {
+	/** Carro como está; null enquanto é medido */
+	now: VehicleFigures | null;
+	/** Como fica, ou outro carro; ausente quando não há o que comparar */
+	next?: VehicleFigures | null;
+	units: UnitSettings;
+	/** Nome de cada carro: a tabela fica larga, com a classe de cada um */
+	names?: readonly string[];
+}
+
+/** Números medidos, lado a lado quando há comparação */
+export function Figures({ now, next, units, names }: FiguresProps) {
+	return (
+		<dl className={`menu-figures ${names ? "menu-figures--wide" : ""}`}>
+			{names && (
+				<>
+					<div>
+						<dt>Carro</dt>
+						<dd>{names[0]}</dd>
+						{next !== undefined && <dd>{names[1]}</dd>}
+					</div>
+					<div>
+						<dt>Classe</dt>
+						<dd>{now ? classText(now) : "…"}</dd>
+						{next !== undefined && <dd>{next ? classText(next) : "…"}</dd>}
+					</div>
+				</>
+			)}
+			{FIGURES.map(({ name, label, format, better }) => (
+				<div key={name}>
+					<dt>{label(units)}</dt>
+					<dd>{now ? format(now[name], units) : "…"}</dd>
+					{next !== undefined && (
+						<dd data-trend={now && next ? trend(now[name], next[name], better) : undefined}>
+							{next ? format(next[name], units) : "…"}
+						</dd>
+					)}
+				</div>
+			))}
+		</dl>
+	);
+}
+
+/** Classe e índice, lado a lado quando há comparação */
+export function ClassBadges({ now, next }: Pick<FiguresProps, "now" | "next">) {
+	return (
+		<p className="menu-class" aria-live="polite">
+			<ClassBadge figures={now} />
+			{next !== undefined && <ClassBadge figures={next} />}
+		</p>
+	);
+}
+
+function ClassBadge({ figures }: { figures: VehicleFigures | null }) {
+	const index = figures && performanceIndex(figures.lap);
+	return (
+		<span>
+			{index === null ? "Medindo…" : `Classe ${classOf(index)}`}
+			<b>{index}</b>
+		</span>
+	);
+}
+
+function classText({ lap }: VehicleFigures): string {
+	const index = performanceIndex(lap);
+	return `${classOf(index)}\u00a0${index}`;
+}
+
+function trend(now: number, next: number, better: 1 | -1): "better" | "worse" | undefined {
+	const change = (better * (next - now)) / now;
+	if (Math.abs(change) < NOTICEABLE) return undefined;
+	return change > 0 ? "better" : "worse";
+}

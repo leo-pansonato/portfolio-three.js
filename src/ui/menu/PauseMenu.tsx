@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { VEHICLE_DEFINITIONS } from "../../data/vehicles";
 import type { MenuCommand } from "../../input/GamepadMenuReader";
@@ -12,10 +12,10 @@ import CameraTab from "./tabs/CameraTab";
 import ControlsTab from "./tabs/ControlsTab";
 import DrivingTab from "./tabs/DrivingTab";
 import GameTab from "./tabs/GameTab";
+import GarageTab from "./tabs/GarageTab";
 import InterfaceTab from "./tabs/InterfaceTab";
 import TestsTab from "./tabs/TestsTab";
 import VideoSoundTab from "./tabs/VideoSoundTab";
-import WorkshopTab from "./tabs/WorkshopTab";
 
 interface PauseMenuProps {
 	store: MenuStore;
@@ -34,6 +34,8 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 	const state = useSyncExternalStore(settings.subscribe, settings.getState);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const vehicle = VEHICLE_DEFINITIONS[vehicleId];
+	/** Carro aberto na garagem; ao abrir o menu, o que está em uso */
+	const [viewedId, setViewedId] = useState(vehicleId);
 
 	useEffect(() => {
 		const root = rootRef.current!;
@@ -62,12 +64,23 @@ function OpenMenu({ store, settings, progress, actions }: PauseMenuProps) {
 				<Tabs tab={tab} onSelect={(next) => store.set({ tab: next })} />
 				<section className="menu-panel" key={tab} role="tabpanel" aria-label={tab}>
 					{tab === "Jogo" && (
-						<GameTab {...tabProps} vehicleId={vehicleId} progress={progress} actions={actions} />
-					)}
-					{tab === "Oficina" && (
-						<WorkshopTab
+						<GameTab
+							{...tabProps}
 							vehicleId={vehicleId}
-							vehicle={vehicle}
+							progress={progress}
+							actions={actions}
+							onViewCar={(id) => {
+								setViewedId(id);
+								store.set({ tab: "Garagem" });
+								focusPanel(rootRef.current!, '[aria-pressed="true"]');
+							}}
+						/>
+					)}
+					{tab === "Garagem" && (
+						<GarageTab
+							vehicleId={vehicleId}
+							viewedId={viewedId}
+							onView={setViewedId}
 							units={state.units}
 							progress={progress}
 							actions={actions}
@@ -106,8 +119,7 @@ function runCommand(root: HTMLElement, store: MenuStore, actions: MenuActions, c
 			const step = command === "nextTab" ? 1 : -1;
 			const index = MENU_TABS.indexOf(store.getState().tab) + step;
 			store.set({ tab: MENU_TABS[(index + MENU_TABS.length) % MENU_TABS.length] });
-			// o painel novo entra na tela depois do render
-			requestAnimationFrame(() => root.querySelector<HTMLElement>(".menu-panel [data-nav]")?.focus());
+			focusPanel(root);
 			break;
 		}
 		case "left":
@@ -118,6 +130,11 @@ function runCommand(root: HTMLElement, store: MenuStore, actions: MenuActions, c
 		default:
 			moveFocus(root, command);
 	}
+}
+
+/** Leva o foco ao painel recém-aberto, que só entra na tela depois do render */
+function focusPanel(root: HTMLElement, which = ""): void {
+	requestAnimationFrame(() => root.querySelector<HTMLElement>(`.menu-panel [data-nav]${which}`)?.focus());
 }
 
 /** Andar pela barra de abas já troca de aba */

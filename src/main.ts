@@ -38,9 +38,9 @@ import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
 import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProcessing";
-import { buildCar } from "./game/economy/workshop";
+import { canDrive, drivableCar } from "./game/economy/dealership";
 import FiguresCache from "./game/garage/FiguresCache";
-import { carOf, earn, finishRun } from "./game/progress/progress";
+import { carOf, finishRun } from "./game/progress/progress";
 import type { RunResult } from "./game/scoring/ScoreRun";
 import { summarize } from "./ui/score/scoreView";
 import { claimWriter } from "./persistence/claimWriter";
@@ -256,7 +256,7 @@ class Game {
 			this.environment.surface,
 			preparation,
 			lightCar,
-			this.settings.getState().game.vehicleId,
+			drivableCar(this.progressStore.getState().progress, this.settings.getState().game.vehicleId),
 			(id) => carOf(this.progressStore.getState().progress, id).installed,
 		);
 		this.trafficLayer = new TrafficLayer(
@@ -283,8 +283,8 @@ class Game {
 		showBestRuns();
 		this.progressStore.subscribe(() => {
 			showBestRuns();
-			// o progresso chegou depois do carro; com o menu aberto, as peças entram na volta
-			if (!this.paused) this.refitVehicle();
+			// o progresso chegou depois do carro; com o menu aberto, carro e peças entram na volta
+			if (!this.paused) this.syncGarage();
 		});
 		this.mountMenu();
 		this.applySettings(this.settings.getState());
@@ -439,8 +439,8 @@ class Game {
 					this.setPaused(false);
 				},
 				selectVehicle: (id) => {
-					this.setPaused(false);
 					this.selectVehicle(id);
+					this.setPaused(false);
 				},
 				selectTrack: (trackId) => {
 					this.setPaused(false);
@@ -450,10 +450,7 @@ class Game {
 					this.setPaused(false);
 					void this.goTo({ roadSeed: 1 + Math.floor(Math.random() * MAX_ROAD_SEED) });
 				},
-				buildCar: (vehicleId, parts) =>
-					this.progressStore.commit(`compra:${Date.now()}`, (progress) =>
-						buildCar(progress, vehicleId, parts),
-					),
+				trade: (change) => this.progressStore.commit(`compra:${Date.now()}`, change),
 				measure: (vehicleId, parts) => this.figures.get(vehicleId, getVehicleDefinition(vehicleId)!, parts),
 				heatBrakes: () => {
 					this.setPaused(false);
@@ -465,8 +462,6 @@ class Game {
 					this.setPaused(false);
 					this.placeBarrier();
 				},
-				earnCredits: (credits) =>
-					void this.progressStore.commit(`teste:${Date.now()}`, (progress) => earn(progress, credits)),
 				developer: this.developer,
 				exportPerformance: () => this.performanceManager.download(),
 			},
@@ -499,13 +494,16 @@ class Game {
 		this.audio.setPaused(paused);
 		this.ui.setPaused(paused);
 		if (paused) this.progressStore.save();
-		else this.refitVehicle();
+		else this.syncGarage();
 		if (!paused && this.relockPointer) this.inputManager.lockPointer();
 	}
 
-	/** Põe no carro as peças compradas; quem estava correndo recomeça com o carro novo */
-	private refitVehicle(): void {
-		if (this.player.refit()) this.scoreKeeper.finish("saida");
+	/** Segue as compras e vendas: troca um carro que não é mais do jogador e instala as peças, o que encerra a corrida */
+	private syncGarage(): void {
+		const { vehicleId } = this.player;
+		const allowed = drivableCar(this.progressStore.getState().progress, vehicleId);
+		if (allowed !== vehicleId) this.selectVehicle(allowed);
+		else if (this.player.refit()) this.scoreKeeper.finish("saida");
 	}
 
 	/** O veículo apareceu por inteiro: parado, o conta-giros faz a varredura da partida */
@@ -514,6 +512,12 @@ class Game {
 		if (this.cameraController.isInspecting || this.reducedMotion)
 			this.cameraController.setMode(this.settings.getState().camera.mode);
 		if (!this.reducedMotion && Math.abs(this.player.getTelemetry().forwardSpeed) < 1) this.ui.sweepGauges();
+	}
+
+	/** Atalho do teclado e do controle */
+	private pickVehicle(id: string): void {
+		if (canDrive(this.progressStore.getState().progress, id)) this.selectVehicle(id);
+		else this.ui.notify(`${getVehicleDefinition(id)!.name}: à venda em Esc > Garagem`);
 	}
 
 	private selectVehicle(id: string): void {
@@ -615,8 +619,8 @@ class Game {
 			settings.set("camera", { mode: this.cameraController.mode });
 		});
 		input.on("resetCamera", () => this.cameraController.resetCamera());
-		input.on("selectVehicle1", () => this.selectVehicle("bmw_f82"));
-		input.on("selectVehicle2", () => this.selectVehicle("mercedes_g63"));
+		input.on("selectVehicle1", () => this.pickVehicle("bmw_f82"));
+		input.on("selectVehicle2", () => this.pickVehicle("mercedes_g63"));
 		input.on("resetVehicle", () => this.resetCar());
 		input.on("shiftUp", () => this.player.shiftGear(1));
 		input.on("shiftDown", () => this.player.shiftGear(-1));

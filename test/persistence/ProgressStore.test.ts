@@ -8,7 +8,7 @@ import ProgressStore from "../../src/persistence/ProgressStore";
 
 const alone: ClaimWriter = () => Promise.resolve(true);
 const { runs } = EMPTY_PROGRESS;
-const RICH: Progress = { credits: 500, cars: { bmw_f82: { ...NEW_CAR, distance: 1000 } }, runs };
+const RICH: Progress = { credits: 500, garage: ["bmw_f82"], cars: { bmw_f82: { ...NEW_CAR, distance: 1000 } }, runs };
 
 async function open(disk = new MemoryStorage(), claim = alone) {
 	const store = new ProgressStore(disk, claim);
@@ -23,6 +23,7 @@ describe("formato do progresso", () => {
 			state: "bom",
 			progress: {
 				credits: 4200,
+				garage: ["bmw_f82", "mercedes_g63"],
 				cars: { bmw_f82: { ...NEW_CAR, distance: 15300.5 }, mercedes_g63: { ...NEW_CAR, distance: 820 } },
 				runs,
 			},
@@ -32,22 +33,31 @@ describe("formato do progresso", () => {
 	it("as conversões se encadeiam a partir da versão do arquivo", () => {
 		const conversions = [
 			(old: any) => ({ dinheiro: old.moedas * 10 }),
-			(old: any) => ({ credits: old.dinheiro, cars: {}, runs: {} }),
+			(old: any) => ({ credits: old.dinheiro, garage: [], cars: {}, runs: {} }),
 		];
 		const from = (version: number, progress: unknown) => openRecord({ version, progress }, conversions, 3);
-		expect(from(1, { moedas: 7 })).toEqual({ state: "bom", progress: { credits: 70, cars: {}, runs } });
-		expect(from(2, { dinheiro: 7 })).toEqual({ state: "bom", progress: { credits: 7, cars: {}, runs } });
+		expect(from(1, { moedas: 7 })).toEqual({ state: "bom", progress: { credits: 70, garage: [], cars: {}, runs } });
+		expect(from(2, { dinheiro: 7 })).toEqual({
+			state: "bom",
+			progress: { credits: 7, garage: [], cars: {}, runs },
+		});
 		expect(from(1, null).state).toBe("danificado");
 		expect(from(4, {}).state).toBe("versao-nova");
 	});
 
 	it("valor impossível é dano, não zero", () => {
 		for (const credits of [-1, 1.5, NaN, "9", undefined])
-			expect(parseProgress({ credits, cars: {}, runs: {} })).toBeNull();
+			expect(parseProgress({ credits, garage: [], cars: {}, runs: {} })).toBeNull();
 		for (const distance of [-1, Infinity, null])
-			expect(parseProgress({ credits: 0, cars: { a: { ...NEW_CAR, distance } }, runs: {} })).toBeNull();
+			expect(
+				parseProgress({ credits: 0, garage: [], cars: { a: { ...NEW_CAR, distance } }, runs: {} }),
+			).toBeNull();
 		for (const points of [0, -5, 1.5, null])
-			expect(parseProgress({ credits: 0, cars: {}, runs: { livre: [{ points, vehicleId: "a" }] } })).toBeNull();
+			expect(
+				parseProgress({ credits: 0, garage: [], cars: {}, runs: { livre: [{ points, vehicleId: "a" }] } }),
+			).toBeNull();
+		for (const garage of [undefined, "bmw_f82", [1], ["bmw_f82", "bmw_f82"]])
+			expect(parseProgress({ credits: 0, garage, cars: {}, runs: {} })).toBeNull();
 		expect(openFile("{oi").state).toBe("danificado");
 		expect(openFile("[]").state).toBe("danificado");
 	});
@@ -74,7 +84,7 @@ describe("ProgressStore", () => {
 		expect(results.filter(Boolean)).toHaveLength(1);
 		const again = await open(disk);
 		expect(await again.commit("corrida:1", (progress) => earn(progress, 300))).toBe(false);
-		expect(again.getState()).toEqual({ status: "salvo", progress: { credits: 300, cars: {}, runs } });
+		expect(again.getState()).toEqual({ status: "salvo", progress: { credits: 300, garage: [], cars: {}, runs } });
 	});
 
 	it("a distância entra por carro, a cada 30 s, e não se perde durante uma gravação", async () => {
@@ -94,6 +104,7 @@ describe("ProgressStore", () => {
 		const { progress } = (await open(disk)).getState();
 		expect(progress).toEqual({
 			credits: 5,
+			garage: [],
 			cars: { bmw_f82: { ...NEW_CAR, distance: 601 }, mercedes_g63: { ...NEW_CAR, distance: 7 } },
 			runs,
 		});
@@ -155,6 +166,7 @@ describe("ProgressStore", () => {
 		expect(store.getState().status).toBe("salvo");
 		expect((await open(disk)).getState().progress).toEqual({
 			credits: 500,
+			garage: ["bmw_f82"],
 			cars: { bmw_f82: { ...NEW_CAR, distance: 1050 } },
 			runs,
 		});
@@ -181,7 +193,13 @@ describe("ProgressStore", () => {
 		vi.spyOn(disk, "read").mockRejectedValue(new Error("bloqueado"));
 		const store = await open(disk);
 		expect(await store.commit("a", (progress) => earn(progress, 40))).toBe(true);
-		expect(store.getState()).toEqual({ status: "sem-armazenamento", progress: { credits: 40, cars: {}, runs } });
-		expect(openFile(store.export())).toEqual({ state: "bom", progress: { credits: 40, cars: {}, runs } });
+		expect(store.getState()).toEqual({
+			status: "sem-armazenamento",
+			progress: { credits: 40, garage: [], cars: {}, runs },
+		});
+		expect(openFile(store.export())).toEqual({
+			state: "bom",
+			progress: { credits: 40, garage: [], cars: {}, runs },
+		});
 	});
 });

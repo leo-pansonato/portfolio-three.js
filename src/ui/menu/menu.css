@@ -433,6 +433,10 @@
 	padding-block: calc(var(--u) * 11);
 }
 
+.menu .menu-presets--slim .menu-preset {
+	padding-block: calc(var(--u) * 12);
+}
+
 /* Título de um grupo de botões */
 .menu-presets + h3 {
 	margin: calc(var(--u) * 26) 0 calc(var(--u) * 12);
@@ -591,20 +595,69 @@
 	margin-top: calc(var(--u) * 10);
 }
 
-/* Comparação da oficina: como está e como fica */
-.menu-aside .menu-figures > div {
+/* Classe e índice do carro; o segundo é como ele fica */
+.menu-aside .menu-class {
+	display: flex;
+	gap: calc(var(--u) * 26);
+	margin: calc(var(--u) * 12) 0 calc(var(--u) * 6);
+	white-space: nowrap;
+}
+
+.menu-class span + span {
+	color: var(--menu-ink);
+}
+
+.menu-class b {
+	display: block;
+	min-height: 1.1em;
+	font-size: calc(var(--u) * 38);
+	font-style: italic;
+	font-weight: 800;
+	font-stretch: 125%;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.1;
+	color: var(--menu-ink);
+}
+
+/* Comparação: como está e como fica, ou o carro em uso e outro */
+.menu .menu-figures > div {
 	display: grid;
 	grid-template-columns: 1fr auto;
 	font-variant-numeric: tabular-nums;
 }
 
-.menu-aside .menu-figures > div:has(dd + dd) {
+.menu .menu-figures > div:has(dd + dd) {
 	grid-template-columns: 1fr auto calc(var(--u) * 84);
 }
 
 .menu-figures dd:not(:last-child) {
 	font-weight: 500;
 	color: var(--menu-soft);
+}
+
+.menu-figures--wide {
+	max-width: calc(var(--u) * 730);
+	margin: 0;
+	font-size: calc(var(--u) * 18);
+}
+
+.menu .menu-figures--wide > div {
+	align-items: center;
+	min-height: calc(var(--u) * 44);
+}
+
+.menu .menu-figures--wide > div:has(dd + dd) {
+	grid-template-columns: 1fr auto calc(var(--u) * 170);
+}
+
+.menu-figures--wide > div + div {
+	border-top: 1px solid var(--menu-line);
+}
+
+.menu-figures--wide dd {
+	margin: 0;
+	font-weight: 700;
+	text-align: right;
 }
 
 .menu-figures [data-trend="better"] {
