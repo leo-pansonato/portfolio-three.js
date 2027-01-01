@@ -8,7 +8,7 @@ export type RunMode = keyof typeof RUN_MODES;
 export const RUN_MODE_IDS = Object.keys(RUN_MODES) as RunMode[];
 
 /** Abaixo desta velocidade nada pontua; na segunda, o multiplicador de velocidade chega ao máximo (m/s) */
-export const SCORING_SPEED = 90 / 3.6;
+export const SCORING_SPEED = 120 / 3.6;
 export const TOP_SPEED = 300 / 3.6;
 export const MAX_SPEED_MULTIPLIER = 10;
 

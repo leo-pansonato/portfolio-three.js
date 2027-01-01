@@ -80,7 +80,7 @@ export default function GameTab({ settings, state, vehicleId, progress, actions,
 						{isEndless(state.game.trackId) && (
 							<Choice
 								label="Corrida de pontos"
-								hint="Começa acima de 90 km/h. Passar perto dos carros vale mais"
+								hint="Começa acima de 120 km/h. Passar perto dos carros vale mais"
 								value={state.game.scoring}
 								options={[
 									{ value: "off", label: "Desligada" },
