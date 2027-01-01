@@ -356,7 +356,8 @@ for (const [node, meshes] of nodes) {
 		for (let i = 0; i < count; i++) {
 			const point = mesh.position.slice(3 * i, 3 * i + 3);
 			const normal = unit(mesh.normal.slice(3 * i, 3 * i + 3));
-			let light = 0;
+			let light;
+			// as lâmpadas não recebem luz
 			if (MATERIALS[material].unlit) light = 0;
 			else if (point[0] > FRONT + 0.25) light = daylightRadiance * 2;
 			else {
