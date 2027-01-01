@@ -184,6 +184,8 @@ describe("mundo da estrada sem fim", () => {
 			const middle = path.rowAt(center);
 			fill(...at(path, middle));
 			for (let row = middle - 150; row < middle + 150; row += 5) {
+				// pontes e túneis têm testes próprios
+				if ([-8, 0, 8].some((rows) => world.structures.at(row + rows))) continue;
 				const [x, z, rightX, rightZ] = path.axis.subarray(4 * row, 4 * row + 4);
 				let previous = NaN;
 				for (let offset = -14; offset <= 14; offset += 0.25) {

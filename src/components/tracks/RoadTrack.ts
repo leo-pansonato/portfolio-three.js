@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import { COUNTRY_ROAD, RoadShape } from "../../data/world/roads";
 import { PhysicsBody } from "../../physics/PhysicsWorld";
+import { tunnelUniforms } from "../../render/tunnelLight";
+import { ROW_STEP } from "../../world/road/RoadPath";
 import { buildRoadMesh } from "../../world/road/roadMesh";
+import { createRoadPose, locateOnRoad, placeOnRoad } from "../../world/road/roadPlace";
 import type { Plant } from "../../world/biomes/scatter";
-import RoadWorld, { WorldChunk, WorldSink } from "../../world/RoadWorld";
+import RoadWorld, { RoadChunk, WorldChunk, WorldSink } from "../../world/RoadWorld";
 import { buildTerrainColliders, buildTerrainMesh } from "../../world/terrain/terrainMesh";
 import RoadLandscape from "./RoadLandscape";
 import { OriginShift, Scenery, Track, TrackContext } from "./Track";
@@ -20,10 +23,14 @@ const FILL_BUDGET = 8;
 const ORIGIN = { far: 768, step: 512 };
 /** Troncos e pedras só têm corpo perto do carro (m): entram a menos de `near` e saem a mais de `far` */
 const SOLID = { near: 64, far: 96, step: 16 };
+/** Atrito da lataria nas muretas e nos guarda-corpos: raspa e segue, sem agarrar */
+const BARRIER_FRICTION = 0.25;
+/** Até onde o trânsito dentro de um túnel é visto (linhas da via) */
+const TUNNEL_VIEW_ROWS = 400;
 
 /** O que um pedaço do mundo tem na cena e na física */
 interface Placed {
-	readonly mesh: THREE.Mesh | null;
+	readonly meshes: readonly THREE.Mesh[];
 	readonly bodies: readonly PhysicsBody[];
 }
 
@@ -41,6 +48,8 @@ export default class RoadTrack implements Track, WorldSink {
 	/** Onde o carro está no mundo (m), e onde estava na última revisão dos corpos */
 	private readonly car = { x: 0, z: 0 };
 	private readonly solidsFrom = { x: NaN, z: NaN };
+	private readonly place = { along: 0, offset: 0 };
+	private readonly pose = createRoadPose();
 
 	constructor(
 		private readonly context: TrackContext,
@@ -52,6 +61,8 @@ export default class RoadTrack implements Track, WorldSink {
 		this.group.name = "estrada";
 		this.built = new Promise((resolve) => (this.setReady = resolve));
 		this.surface = new RoadWorld(context.roadSeed, this, shape, context.landscape);
+		const { offset, height, length, width } = this.surface.structures.tunnel.lamp;
+		tunnelUniforms.tunnelLamps.value.set(offset, height, length, width);
 		if (context.scenery) this.setScenery(context.scenery);
 		this.surface.follow(0, 0);
 		context.scene.add(this.group);
@@ -75,6 +86,35 @@ export default class RoadTrack implements Track, WorldSink {
 
 	update(deltaTime: number): void {
 		this.landscape?.update(this.car.x, this.car.z, deltaTime);
+		this.lightTunnel();
+	}
+
+	/** Diz aos materiais dos carros onde ficam as bocas do túnel mais próximo e em que ponto da via o jogador está */
+	private lightTunnel(): void {
+		const { surface, car, place, pose } = this;
+		const { path, structures, origin } = surface;
+		const { tunnelMouths, tunnelRoad, tunnelPlace } = tunnelUniforms;
+		locateOnRoad(path, car.x, car.z, place);
+		const tunnel = structures.tunnelAround(place.along / ROW_STEP, TUNNEL_VIEW_ROWS);
+		const [entry, exit] = tunnelMouths.value;
+		// por cima do morro ou ao lado dele é dia
+		if (!tunnel || Math.abs(place.offset) > structures.tunnel.portal) {
+			entry.setScalar(0);
+			exit.setScalar(0);
+			return;
+		}
+		const mouth = (out: THREE.Vector4, row: number, inward: 1 | -1) => {
+			const { axis } = path;
+			const at = 4 * row;
+			out.set(axis[at] - origin.x, axis[at + 1] - origin.z, inward * axis[at + 3], -inward * axis[at + 2]);
+		};
+		mouth(entry, tunnel.from, 1);
+		mouth(exit, tunnel.to, -1);
+		placeOnRoad(path, place.along, 0, pose);
+		const { position, forward } = pose;
+		const flat = 1 / Math.sqrt(forward.x * forward.x + forward.z * forward.z);
+		tunnelRoad.value.set(position.x - origin.x, position.z - origin.z, forward.x * flat, forward.z * flat);
+		tunnelPlace.value.set(place.along, position.y);
 	}
 
 	follow(x: number, z: number): OriginShift | null {
@@ -141,52 +181,76 @@ export default class RoadTrack implements Track, WorldSink {
 
 	/** Chamado pelo `RoadWorld` quando um pedaço fica pronto */
 	add(chunk: WorldChunk): void {
-		const mesh = chunk.kind === "road" ? this.createRoad(chunk.strip) : this.createTerrain(chunk);
-		if (mesh) {
+		const meshes = chunk.kind === "road" ? this.createRoad(chunk) : this.createTerrain(chunk);
+		for (const mesh of meshes) {
 			mesh.updateMatrix();
 			mesh.matrixAutoUpdate = false;
 			this.group.add(mesh);
-			this.context.night?.coverRoad(mesh, chunk.kind === "road" ? "road" : "terrain");
+			this.context.night?.coverRoad(mesh, mesh.name === "road" ? "road" : "terrain");
 		}
-		// a via não tem colisor próprio: o terreno passa logo abaixo dela
-		const colliders = chunk.kind === "road" ? [] : buildTerrainColliders(chunk);
-		const { physicsWorld } = this.context;
-		const { origin } = this.surface;
-		const bodies = colliders.map(({ x, z, size, quads, heights }) => {
-			const position = { x: x - origin.x, y: 0, z: z - origin.z };
-			const body = physicsWorld.createRigidBody({ type: "static", position });
-			physicsWorld.createHeightfieldCollider(body, heights, quads, size);
-			return body;
-		});
-		this.placed.set(chunk, { mesh, bodies });
+		const bodies = chunk.kind === "road" ? this.createStructureBodies(chunk) : this.createGroundBodies(chunk);
+		this.placed.set(chunk, { meshes, bodies });
 		if (chunk.kind !== "road") this.landscape?.add(chunk);
 	}
 
 	/** Chamado pelo `RoadWorld` quando um pedaço ficou para trás */
 	remove(chunk: WorldChunk): void {
-		const { mesh, bodies } = this.placed.get(chunk)!;
+		const { meshes, bodies } = this.placed.get(chunk)!;
 		this.placed.delete(chunk);
 		if (chunk.kind !== "road") this.landscape?.remove(chunk);
 		for (const body of bodies) this.context.physicsWorld.removeRigidBody(body);
-		if (!mesh) return;
-		this.context.night?.uncover(mesh);
-		mesh.removeFromParent();
-		mesh.geometry.dispose();
+		for (const mesh of meshes) {
+			this.context.night?.uncover(mesh);
+			mesh.removeFromParent();
+			mesh.geometry.dispose();
+		}
 	}
 
-	private createRoad(strip: Parameters<typeof buildRoadMesh>[0]): THREE.Mesh {
+	private createGroundBodies(chunk: Exclude<WorldChunk, RoadChunk>): PhysicsBody[] {
+		const { physicsWorld } = this.context;
+		const { origin } = this.surface;
+		return buildTerrainColliders(chunk).map(({ x, z, size, quads, heights, opened }) => {
+			const position = { x: x - origin.x, y: 0, z: z - origin.z };
+			const body = physicsWorld.createRigidBody({ type: "static", position });
+			if (opened) physicsWorld.createTrimeshCollider(body, opened.positions, opened.indices);
+			else physicsWorld.createHeightfieldCollider(body, heights, quads, size);
+			return body;
+		});
+	}
+
+	/** A via só tem corpo onde há estrutura: no resto, o terreno passa logo abaixo dela */
+	private createStructureBodies({ strip, structures }: RoadChunk): PhysicsBody[] {
+		if (structures.boxes.length === 0) return [];
+		const { physicsWorld } = this.context;
+		const { origin } = this.surface;
 		const [x, z] = strip.axis;
-		const mesh = this.context.ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, 0, { x, z }));
-		mesh.position.set(x, 0, z);
-		return mesh;
+		const body = physicsWorld.createRigidBody({
+			type: "static",
+			position: { x: x - origin.x, y: 0, z: z - origin.z },
+		});
+		for (const { position, rotation, halfExtents } of structures.boxes)
+			physicsWorld.createCollider(
+				{ shape: "cuboid", halfExtents, rotation, translation: position, friction: BARRIER_FRICTION },
+				body,
+			);
+		return [body];
 	}
 
-	private createTerrain(chunk: Exclude<WorldChunk, { kind: "road" }>): THREE.Mesh | null {
+	private createRoad({ strip, structures }: RoadChunk): THREE.Mesh[] {
+		const [x, z] = strip.axis;
+		const { ground } = this.context;
+		const meshes = [ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, 0, { x, z }))];
+		if (structures.mesh) meshes.push(ground.createStructure(structures.mesh));
+		for (const mesh of meshes) mesh.position.set(x, 0, z);
+		return meshes;
+	}
+
+	private createTerrain(chunk: Exclude<WorldChunk, RoadChunk>): THREE.Mesh[] {
 		const data = buildTerrainMesh(chunk);
-		if (!data) return null;
+		if (!data) return [];
 		const mesh = this.context.ground.createTerrain(data);
 		mesh.position.set(chunk.grid.x, 0, chunk.grid.z);
-		return mesh;
+		return [mesh];
 	}
 
 	dispose(): void {
@@ -197,5 +261,6 @@ export default class RoadTrack implements Track, WorldSink {
 		for (const body of this.solids.values()) this.context.physicsWorld.removeRigidBody(body);
 		this.solids.clear();
 		this.context.night?.showPlane(true);
+		for (const mouth of tunnelUniforms.tunnelMouths.value) mouth.setScalar(0);
 	}
 }

@@ -62,6 +62,9 @@ import ProgressStore from "./persistence/ProgressStore";
 import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
 import { GameSettings, HUD_MODES } from "./settings/settings";
+import { ROW_STEP } from "./world/road/RoadPath";
+import { createRoadPose, locateOnRoad, placeOnRoad } from "./world/road/roadPlace";
+import type { StructureKind } from "./world/structures/Structures";
 import { createSurfaceSample } from "./world/SurfaceProbe";
 
 applyColorLook();
@@ -92,6 +95,8 @@ function sceneryDetail({ textures, filter, vegetation }: GraphicsDetail): Scener
 /** O carro espera o progresso salvo no máximo isto (ms) */
 const PROGRESS_WAIT = 400;
 
+/** O atalho para pontes e túneis para o carro a esta distância deles, e a esta distância do eixo da via (m) */
+const VISIT = { before: 150, lane: 1.9 };
 /** Centro do muro de testes a partir do carro (m) */
 const BARRIER_OFFSET = { ahead: 25, right: 3.5 };
 
@@ -512,6 +517,10 @@ class Game {
 					this.setPaused(false);
 					this.placeBarrier();
 				},
+				visit: (kind) => {
+					this.setPaused(false);
+					void this.visit(kind);
+				},
 				measureImage: () => this.measureImage(),
 				developer: this.developer,
 				exportPerformance: () => this.performanceManager.download(),
@@ -531,7 +540,8 @@ class Game {
 		const position = new THREE.Vector3(BARRIER_OFFSET.ahead, 0, BARRIER_OFFSET.right).applyQuaternion(heading);
 		position.add(chassisBody.getPosition(new THREE.Vector3()));
 		const ground = createSurfaceSample();
-		if (this.environment.surface.sample(position.x, position.z, Infinity, ground)) position.y = ground.height;
+		// dentro de um túnel, o piso mais alto é o morro
+		if (this.environment.surface.sample(position.x, position.z, position.y + 1, ground)) position.y = ground.height;
 		this.lightingManager.setupCSMMaterials(this.environment.placeBarrier(position, heading));
 		this.ui.notify("Muro à direita: encoste, raspe ou bata nele");
 	}
@@ -584,8 +594,30 @@ class Game {
 		this.opening.frameVehicle();
 	}
 
-	/** Troca de pista: sob a madrugada, o cenário muda e o carro volta à largada; a onda revela o lugar novo */
-	private async goTo(place: Partial<Place>): Promise<void> {
+	/** Leva o carro para perto da próxima ponte ou do próximo túnel da estrada; de outra pista, vai para ela */
+	private visit(kind: StructureKind): Promise<void> {
+		return this.goTo(this.environment.road ? {} : { trackId: "estrada" }, () => {
+			const { environment, player } = this;
+			const { path, structures, origin } = environment.road!;
+			const from = player.physics.chassisBody.getPosition({ x: 0, y: 0, z: 0 });
+			const place = { along: 0, offset: 0 };
+			locateOnRoad(path, from.x + origin.x, from.z + origin.z, place);
+			const next = structures.next(kind, (place.along + VISIT.before) / ROW_STEP);
+			const pose = createRoadPose();
+			placeOnRoad(path, next.from * ROW_STEP - VISIT.before, VISIT.lane, pose);
+			const { position, forward } = pose;
+			const target = { x: position.x - origin.x, y: position.y, z: position.z - origin.z };
+			// monta o que há em volta antes de o carro chegar
+			const shift = environment.follow(target);
+			player.arrive({ x: target.x - (shift?.x ?? 0), y: target.y, z: target.z - (shift?.z ?? 0) }, forward);
+		});
+	}
+
+	/**
+	 * Troca de lugar: sob a madrugada, o cenário muda e o carro vai para outro ponto; a onda revela o lugar novo
+	 * @param arrive põe o carro no lugar; sem ele, na largada
+	 */
+	private async goTo(place: Partial<Place>, arrive = () => this.player.returnToStart()): Promise<void> {
 		this.settings.set("game", place);
 		const animated = this.canPlayDawn();
 		if (animated) {
@@ -594,7 +626,7 @@ class Game {
 		}
 		this.environment.setPlace(this.settings.getState().game);
 		this.scoreKeeper.setRoad(this.environment.road);
-		this.player.returnToStart();
+		arrive();
 		this.rebuildTraffic();
 		this.cameraController.snap();
 		if (!animated) return;

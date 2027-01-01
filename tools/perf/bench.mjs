@@ -19,13 +19,20 @@ const only = option("so", "");
 const url = option("url", "http://localhost:4173/");
 const SECONDS = 7;
 
-/** Lugares medidos; `at` é a distância percorrida na estrada (m) */
+/** Lugares medidos; `at` é a distância percorrida na estrada (m), ou 20 m antes da primeira ponte ou do primeiro túnel */
 const SCENARIOS = [
 	{ name: "patio", place: { trackId: "patio" } },
 	{ name: "campo", place: { trackId: "estrada", landscape: "campo" }, at: 300, drive: true },
 	{ name: "deserto", place: { trackId: "estrada", landscape: "deserto" }, at: 300 },
 	{ name: "floresta", place: { trackId: "estrada", landscape: "floresta" }, at: 300, drive: true },
 	{ name: "rodovia", place: { trackId: "rodovia", landscape: "campo", traffic: "intenso" }, at: 300, drive: true },
+	{ name: "ponte", place: { trackId: "estrada", landscape: "campo" }, at: "bridge" },
+	{
+		name: "tunel",
+		place: { trackId: "rodovia", landscape: "floresta", traffic: "intenso" },
+		at: "tunnel",
+		drive: true,
+	},
 ].filter(({ name }) => name.includes(only));
 
 const browser = await chromium.launch({
@@ -58,8 +65,16 @@ for (const { name, place, at, drive } of SCENARIOS) {
 			await wait(3000);
 			if (at === undefined) return;
 			const { surface } = game.environment.track;
-			surface.path.extendTo(at + 900);
-			const row = surface.path.rowAt(at);
+			let row;
+			if (typeof at === "string") {
+				row = surface.structures.next(at, 0).from - 10;
+				// longe da largada: monta o lugar antes de pôr o carro nele
+				const [x, z] = surface.path.axis.subarray(4 * row);
+				game.environment.follow({ x: x - surface.origin.x, z: z - surface.origin.z });
+			} else {
+				surface.path.extendTo(at + 900);
+				row = surface.path.rowAt(at);
+			}
 			const [x, z, rightX, rightZ] = surface.path.axis.subarray(4 * row, 4 * row + 4);
 			const { origin } = surface;
 			game.player.physics.placeOnSurface(

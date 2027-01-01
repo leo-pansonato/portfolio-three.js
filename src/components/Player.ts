@@ -170,8 +170,16 @@ export default class Player extends Entity {
 
 	/** Leva o carro parado à largada, depois de a pista mudar por baixo dele */
 	returnToStart(): void {
+		this.arrive(VehiclePhysics.START_POSITION, { x: 1, z: 0 });
+	}
+
+	/** Põe o carro parado em outro ponto do mundo (m, na cena), virado para `direction` */
+	arrive(
+		position: Readonly<{ x: number; y: number; z: number }>,
+		direction: Readonly<{ x: number; z: number }>,
+	): void {
 		this.safePoint.forget();
-		this.physics.placeOnSurface(VehiclePhysics.START_POSITION, { x: 1, z: 0 });
+		this.physics.placeOnSurface(position, direction);
 		this.assists.reset();
 		this.view.clearEffects();
 	}

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FADE_GLSL } from "./distanceFade";
 import { HAZE_GLSL, horizon } from "./haze";
+import { applyTunnelLight } from "./tunnelLight";
 
 /** Primitivas de `tools/assets/build_traffic.mjs` */
 export type TrafficPart = "paint" | "trim" | "glass" | "light" | "shadow";
@@ -69,6 +70,8 @@ function fading(material: THREE.Material, fade: THREE.Vector4): THREE.Material {
 				"#include <opaque_fragment>",
 				"#include <opaque_fragment>\ngl_FragColor.rgb = haze(gl_FragColor.rgb, vTrafficWorld);",
 			);
+		if (material instanceof THREE.MeshStandardMaterial)
+			applyTunnelLight(shader, "(modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz", false);
 	};
 	return material;
 }

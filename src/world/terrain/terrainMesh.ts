@@ -1,6 +1,6 @@
 import { CELL_SIZE } from "../../core/coordinates";
 import type { TerrainChunk } from "../RoadWorld";
-import TerrainGrid from "./TerrainGrid";
+import TerrainGrid, { Mouth } from "./TerrainGrid";
 
 /** Quanto o colisor fica abaixo do piso (m): as rodas seguem a consulta, e ele só segura a lataria */
 const COLLIDER_DROP = 0.05;
@@ -24,6 +24,8 @@ export interface TerrainColliderData {
 	quads: number;
 	/** z varia primeiro (m) */
 	heights: Float32Array;
+	/** Onde há a boca de um túnel, que um quadrado de alturas não deixa aberta: triângulos, com x e z a partir do centro */
+	opened: { positions: Float32Array; indices: Uint32Array } | null;
 }
 
 /** Há terreno para desenhar ou tocar neste quadrado da grade? Nos quadros, os que têm célula fina são dela */
@@ -49,7 +51,7 @@ export function buildTerrainMesh(chunk: TerrainChunk): TerrainMeshData | null {
 	let count = 0;
 	for (let ix = 0; ix < quads; ix++) {
 		for (let iz = 0; iz < quads; iz++) {
-			if (!isOpen(chunk, ix, iz)) continue;
+			if (!isOpen(chunk, ix, iz) || chunk.grid.isOpening(ix, iz)) continue;
 			const corner = iz + ix * line;
 			const opposite = corner + line + 1;
 			if (covered[corner] && covered[opposite] && covered[corner + 1] && covered[corner + line]) continue;
@@ -72,16 +74,40 @@ export function buildTerrainColliders(chunk: TerrainChunk): TerrainColliderData[
 	for (let fromX = 0; fromX < grid.quads; fromX += quads) {
 		for (let fromZ = 0; fromZ < grid.quads; fromZ += quads) {
 			if (!isOpen(chunk, fromX, fromZ)) continue;
+			const heights = colliderHeights(grid, fromX, fromZ, quads);
 			colliders.push({
 				x: grid.x + fromX * grid.step + CELL_SIZE / 2,
 				z: grid.z + fromZ * grid.step + CELL_SIZE / 2,
 				size: CELL_SIZE,
 				quads,
-				heights: colliderHeights(grid, fromX, fromZ, quads),
+				heights,
+				opened: grid.mouth?.includes(Mouth.ROOF) ? openedTriangles(grid, heights) : null,
 			});
 		}
 	}
 	return colliders;
+}
+
+/** As alturas de uma célula inteira em triângulos, sem o vão do túnel */
+function openedTriangles(grid: TerrainGrid, heights: Float32Array): NonNullable<TerrainColliderData["opened"]> {
+	const { quads, step } = grid;
+	const line = quads + 1;
+	const positions = new Float32Array(3 * heights.length);
+	heights.forEach((height, at) => {
+		const ix = Math.floor(at / line);
+		positions.set([(ix - quads / 2) * step, height, (at - ix * line - quads / 2) * step], 3 * at);
+	});
+	const indices = new Uint32Array(6 * quads * quads);
+	let count = 0;
+	for (let ix = 0; ix < quads; ix++) {
+		for (let iz = 0; iz < quads; iz++) {
+			if (grid.isOpening(ix, iz)) continue;
+			const corner = iz + ix * line;
+			indices.set([corner, corner + 1, corner + line, corner + line, corner + 1, corner + line + 1], count);
+			count += 6;
+		}
+	}
+	return { positions, indices: indices.slice(0, count) };
 }
 
 function colliderHeights(grid: TerrainGrid, fromX: number, fromZ: number, quads: number): Float32Array {
