@@ -7,7 +7,7 @@ import { InputFrame } from "../input/InputFrame";
 import type { ShadowCaster } from "../render/garage/CarShadows";
 import LightCar from "../render/LightCar";
 import type VehicleManager from "../managers/VehicleManager";
-import VehicleView, { ModelPreparation, Pose } from "../render/VehicleView";
+import VehicleView, { WheelPose, ModelPreparation, Pose } from "../render/VehicleView";
 import { DEFAULT_STEERING } from "../input/steering";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../vehicle/assists/counterSteer";
 import DriverAssists from "../vehicle/assists/DriverAssists";
@@ -290,6 +290,11 @@ export default class Player extends Entity {
 	/** Pose do chassi no quadro (+X à frente) */
 	get chassisPose(): Pose {
 		return this.view.chassisPose;
+	}
+
+	/** Pose de cada roda no quadro */
+	get wheelPoses(): readonly Readonly<WheelPose>[] {
+		return this.view.wheels;
 	}
 
 	/** Definição (imutável) do veículo atual, com as peças instaladas */

@@ -11,6 +11,7 @@ import { getVehicleDefinition, VEHICLE_DEFINITIONS, VehicleDefinition } from "./
 import garageRoom from "./data/world/garage.json";
 import { GARAGE, MAX_ROAD_SEED, PlaceId, TRACK_IDS } from "./data/world/tracks";
 import GameComponent from "./components/GameComponent";
+import MotionLayer from "./components/MotionLayer";
 import Player from "./components/Player";
 import ScoreKeeper from "./components/ScoreKeeper";
 import TrafficLayer from "./components/TrafficLayer";
@@ -44,7 +45,8 @@ import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
 import { applyColorLook } from "./render/colorLook";
-import PostProcessing, { readPostSettings } from "./render/PostProcessing";
+import SceneMotion from "./render/motion/SceneMotion";
+import PostProcessing, { PostOptions, readPostSettings } from "./render/PostProcessing";
 import {
 	GRAPHICS_PRESETS,
 	GraphicsDetail,
@@ -105,6 +107,9 @@ function sceneryDetail({ textures, filter, vegetation }: GraphicsDetail): Scener
 		vegetation: VEGETATION_LEVELS[vegetation],
 	};
 }
+
+/** Itens cuja troca refaz a cadeia de imagem */
+const POST_OPTIONS: readonly (keyof PostOptions)[] = ["antialiasing", "bloom", "motionBlur"];
 
 /** O carro espera o progresso salvo no máximo isto (ms) */
 const PROGRESS_WAIT = 400;
@@ -193,6 +198,9 @@ class Game {
 	public lightingManager!: LightingManager;
 	private trafficLayer!: TrafficLayer;
 	private scoreKeeper!: ScoreKeeper;
+	private motionLayer!: MotionLayer;
+	/** O que se mexeu no quadro, para o desfoque de movimento */
+	private readonly motion = new SceneMotion();
 	public player!: Player;
 	public cameraController!: CameraController;
 	public audio!: VehicleAudio;
@@ -276,7 +284,13 @@ class Game {
 		);
 		this.lightingManager = new LightingManager(this.scene, this.camera, this.environment.sun);
 		if (postSettings.enabled) {
-			this.postProcessing = new PostProcessing(this.renderer, this.scene, this.camera, this.graphics);
+			this.postProcessing = new PostProcessing(
+				this.renderer,
+				this.scene,
+				this.camera,
+				this.graphics,
+				this.motion,
+			);
 		}
 		this.applyShadows();
 		const warmup = new ModelWarmup(
@@ -335,6 +349,8 @@ class Game {
 			this.physicsManager,
 		);
 		this.cameraController.reducedMotion = this.reducedMotion;
+		this.motionLayer = new MotionLayer(this.motion, this.camera, this.player, this.trafficLayer);
+		this.motionLayer.enabled = this.graphics.motionBlur !== "off";
 		this.opening = new GarageOpening(this.cameraController, this.player, this.dawn);
 		const parked = new ParkedCars(
 			this.scene,
@@ -376,6 +392,7 @@ class Game {
 			this.cameraController,
 			// depois da câmera: as cascatas de sombra seguem a pose dela neste quadro
 			this.lightingManager,
+			this.motionLayer,
 		];
 
 		// antes da primeira imagem, o tempo da primeira tomada correria sem ninguém ver
@@ -476,8 +493,8 @@ class Game {
 		await this.worldReady;
 		if (graphics !== this.graphics) return;
 		const { options } = this.postProcessing ?? {};
-		if (options && (options.antialiasing !== graphics.antialiasing || options.bloom !== graphics.bloom)) {
-			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics);
+		if (options && POST_OPTIONS.some((key) => options[key] !== graphics[key])) {
+			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics, this.motion);
 			await next.compileOutput();
 			await next.compileEffects();
 			if (graphics !== this.graphics) {
@@ -488,6 +505,7 @@ class Game {
 			this.postProcessing = next;
 		}
 		this.applyShadows();
+		this.motionLayer.enabled = graphics.motionBlur !== "off";
 		await this.environment.setDetail(sceneryDetail(graphics));
 		this.needsRedraw = true;
 	}
@@ -990,7 +1008,9 @@ class Game {
 	/** A pista cresce com o carro; longe da origem, o zero do mundo anda até ele */
 	private followVehicle(): void {
 		const shift = this.environment.follow(this.player.physics.chassisBody.getPosition(this.vehiclePosition));
-		if (shift) this.player.shiftOrigin(shift.x, shift.z);
+		if (!shift) return;
+		this.player.shiftOrigin(shift.x, shift.z);
+		this.motion.shiftOrigin(shift.x, shift.z);
 	}
 
 	/** Um quadro com o tempo parado: a câmera pode ter mudado no menu */
