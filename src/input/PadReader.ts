@@ -194,16 +194,6 @@ export function restingAxes(pad: Pick<Gamepad, "axes">): readonly number[] {
 	return [...pad.axes];
 }
 
-/** Um gatilho em eixo vale 0 até o primeiro toque, e então salta para o repouso de verdade, numa das pontas */
-export function revealRest(
-	{ axes }: Pick<Gamepad, "axes">,
-	before: readonly number[],
-	rest: readonly number[],
-): readonly number[] {
-	const jumped = (value: number, i: number) => rest[i] === 0 && before[i] === 0 && Math.abs(value) > 0.9;
-	return axes.some(jumped) ? axes.map((value, i) => (jumped(value, i) ? Math.sign(value) : rest[i])) : rest;
-}
-
 /** O que o jogador apertou ou moveu desde o repouso, no formato de `PadLayout`; null = nada ainda */
 export function chosenSource(pad: Gamepad, rest: readonly number[], axis: boolean): string | null {
 	if (axis) {

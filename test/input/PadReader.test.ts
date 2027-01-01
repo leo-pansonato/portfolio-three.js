@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isPadLayout, knownLayout, PAD, padFamily, padName } from "../../src/input/padLayout";
-import PadReader, { chosenSource, restingAxes, revealRest } from "../../src/input/PadReader";
+import PadReader, { chosenSource, restingAxes } from "../../src/input/PadReader";
 import { createPad, createRawPad, DUALSENSE, DUALSENSE_RAW, FakePad, pressButton, XBOX_RAW } from "../support/pads";
 
 function setup(...pads: (FakePad | null)[]) {
@@ -209,12 +209,6 @@ describe("configuração de um controle novo", () => {
 			reader.update();
 			expect(reader.active!.values[PAD.r2]).toBe(value);
 		}
-	});
-
-	it("gatilho que só mostra o repouso no primeiro toque não é tomado por um movimento", () => {
-		const before = [0, 0, 0.4];
-		expect(revealRest({ axes: [0, -0.97, 1] }, before, before)).toEqual([0, -1, 0.4]);
-		expect(revealRest({ axes: [0, 0.5, 0.4] }, before, before)).toBe(before);
 	});
 
 	it("só aceita mapeamentos inteiros e bem escritos", () => {

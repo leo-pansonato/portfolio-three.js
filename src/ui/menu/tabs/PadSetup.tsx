@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { PadInput } from "../../../input/InputManager";
 import { PAD, PAD_AXIS_COUNT, PAD_BUTTON_COUNT, PadLayout } from "../../../input/padLayout";
-import { chosenSource, restingAxes, revealRest } from "../../../input/PadReader";
+import { chosenSource, restingAxes } from "../../../input/PadReader";
 import type SettingsStore from "../../../settings/SettingsStore";
 import PadGlyph, { StickGlyph } from "../../prompts/PadGlyph";
 import { SkewButton } from "../controls";
@@ -80,9 +80,8 @@ export default function PadSetup({ settings, input, onClose }: PadSetupProps) {
 			axes: new Array<string>(PAD_AXIS_COUNT).fill(""),
 		};
 		let index = 0;
-		/** Os eixos com tudo solto, e como estavam no quadro anterior */
+		/** Os eixos com tudo solto */
 		let rest = restingAxes(input.pad!.source);
-		let before = rest;
 		/** Esperando o jogador soltar o que mostrou */
 		let releasing = true;
 		/** Gatilho que apareceu como botão: espera para ver se também chega num eixo, que tem curso */
@@ -116,10 +115,10 @@ export default function PadSetup({ settings, input, onClose }: PadSetupProps) {
 			frame = requestAnimationFrame(poll);
 			const { source } = pad;
 			const waited = (performance.now() - since) / 1000;
-			rest = revealRest(source, before, rest);
-			before = restingAxes(source);
+			// o primeiro passo é sempre um botão: nele os eixos mostram onde repousam, o que alguns só fazem no primeiro toque
+			if (index === 0) rest = restingAxes(source);
 			if (releasing) {
-				if (waited > RELEASE_WAIT) rest = before;
+				if (waited > RELEASE_WAIT) rest = restingAxes(source);
 				else if (chosenSource(source, rest, false) !== null) return;
 				releasing = false;
 				if (index === STEPS.length) {
