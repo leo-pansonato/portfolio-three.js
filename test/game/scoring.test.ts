@@ -44,23 +44,23 @@ class Drive {
 }
 
 describe("multiplicador de velocidade", () => {
-	it("nada abaixo de 80 km/h, 1 em 80 e 10 a partir de 300", () => {
-		expect(speedMultiplier(79 * KMH)).toBe(0);
-		expect(speedMultiplier(80 * KMH + 1e-9)).toBeCloseTo(1, 5);
-		expect(speedMultiplier(190 * KMH)).toBeCloseTo(5.5, 5);
+	it("nada abaixo de 90 km/h, 1 em 90 e 10 a partir de 300", () => {
+		expect(speedMultiplier(89 * KMH)).toBe(0);
+		expect(speedMultiplier(90 * KMH + 1e-9)).toBeCloseTo(1, 5);
+		expect(speedMultiplier(195 * KMH)).toBeCloseTo(5.5, 5);
 		expect(speedMultiplier(340 * KMH)).toBe(10);
 	});
 });
 
 describe("corrida de pontos", () => {
-	it("começa sozinha ao passar de 80 km/h e soma distância × velocidade", () => {
-		const drive = new Drive(70 * KMH);
+	it("começa sozinha ao passar de 90 km/h e soma distância × velocidade", () => {
+		const drive = new Drive(85 * KMH);
 		drive.go(2);
 		expect(drive.run.active).toBe(false);
-		drive.driver.speed = 190 * KMH;
+		drive.driver.speed = 195 * KMH;
 		drive.go(10);
 		expect(drive.run.active).toBe(true);
-		expect(drive.run.points / (190 * KMH * 10 * 5.5)).toBeCloseTo(1, 1);
+		expect(drive.run.points / (195 * KMH * 10 * 5.5)).toBeCloseTo(1, 1);
 	});
 
 	it.each([
