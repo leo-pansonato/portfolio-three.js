@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { SurfaceSample } from "../world/SurfaceProbe";
 import { shiftPoints } from "./shiftPoints";
-import { sunDirection } from "./sunDirection";
+import { airLight, sunDirection } from "./sunDirection";
 
 const MAX_PUFFS = 256;
 /** Duração de uma baforada (s), entre mínimo e máximo, e a fração dela que a poeira dura */
@@ -13,8 +13,6 @@ const EMIT_HEIGHT = 0.12;
 const WIND = new THREE.Vector3(0.7, 0, 0.45);
 const NOISE_SIZE = 256;
 
-const SUN_LIGHT = new THREE.Color(1.15, 0.76, 0.6);
-const SKY_LIGHT = new THREE.Color(0.42, 0.35, 0.47);
 /** Cor da poeira sob a mesma luz: a da areia do piso */
 const DUST_TINT = new THREE.Color(1, 0.74, 0.62);
 
@@ -88,8 +86,8 @@ export default class TireSmoke {
 				noiseMap: { value: this.noise },
 				sunDirection: { value: sunDirection },
 				wind: { value: WIND },
-				sunLight: { value: SUN_LIGHT },
-				skyLight: { value: SKY_LIGHT },
+				sunLight: { value: airLight.sun },
+				skyLight: { value: airLight.sky },
 				dustTint: { value: DUST_TINT },
 			},
 			vertexShader: /* glsl */ `

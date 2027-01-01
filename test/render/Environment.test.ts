@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Environment from "../../src/components/Environment";
+import { SKIES } from "../../src/data/biomes/skies";
 import NightStage from "../../src/render/NightStage";
+import { airLight } from "../../src/render/sunDirection";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { collectGpuResources, GpuResource } from "../../src/render/disposeObjects";
 
@@ -84,6 +86,21 @@ describe("Environment", () => {
 		expect(count()).toEqual(yard);
 		environment.dispose();
 		night.dispose();
+		physics.dispose();
+	});
+
+	it("a luz da fumaça e da poeira acompanha o céu do lugar", async () => {
+		const scene = new THREE.Scene();
+		const physics = await RapierPhysicsWorld.create(scene);
+		const environment = new Environment(scene, physics);
+		await wait(10);
+		expect(airLight.sky.toArray()).toEqual(SKIES.amanhecer.air);
+		environment.setPlace({ trackId: "garagem", roadSeed: 1, landscape: "campo" });
+		await wait(30);
+		environment.follow({ x: 0, y: 0, z: 0 });
+		expect(airLight.sky.toArray()).toEqual(SKIES.garagem.air);
+		expect(airLight.sun.toArray()).toEqual([0, 0, 0]);
+		environment.dispose();
 		physics.dispose();
 	});
 
