@@ -63,7 +63,7 @@ export default class ScoreKeeper extends GameComponent {
 		const { x, z } = chassisBody.getPosition(this.position);
 		locateOnRoad(path, x + origin.x, z + origin.z, driver);
 		driver.speed = speedAlong(path, driver.along, chassisBody.getLinearVelocity(this.velocity));
-		const credits = this.cruise.step(dt, driver.along, driver.speed);
+		const credits = this.cruise.step(dt, driver, driver.speed);
 		if (credits > 0) this.onCruisePay?.(credits);
 		if (!this.enabled) return;
 		const { size } = this.player.getDefinition().physics;
