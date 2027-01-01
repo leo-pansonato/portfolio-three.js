@@ -11,8 +11,10 @@ import type ProgressStore from "../../persistence/ProgressStore";
 import type { ImageCost } from "../../managers/PerformanceManager";
 import type { StructureKind } from "../../world/structures/Structures";
 import type { Stunt } from "../../vehicle/stunts";
+import type { PadInput } from "../../input/InputManager";
 import type SettingsStore from "../../settings/SettingsStore";
 import GarageScreen, { GarageControls } from "../garage/GarageScreen";
+import { PromptContext } from "../prompts/Prompt";
 import MenuStore from "./MenuStore";
 import PauseMenu from "./PauseMenu";
 
@@ -40,6 +42,8 @@ export interface MenuActions {
 	stunt(kind: Stunt): void;
 	/** Leva o carro para perto da próxima ponte ou do próximo túnel e volta ao jogo */
 	visit(kind: StructureKind): void;
+	/** Faz o controle vibrar, para sentir a força escolhida */
+	testRumble(): void;
 	/** Mede o que a imagem atual custa à placa de vídeo */
 	measureImage(): Promise<ImageCost>;
 	/** Mostra as ferramentas de desenvolvimento (endereço com `?dev`) */
@@ -65,6 +69,7 @@ export function mountMenu(
 	actions: MenuActions,
 	garage: GarageControls,
 	vehicleId: string,
+	input: PadInput,
 ): MountedMenu {
 	const store = new MenuStore(vehicleId);
 	// o clique que fecha o menu não pode chegar ao jogo, que travaria o ponteiro
@@ -74,11 +79,12 @@ export function mountMenu(
 	window.addEventListener("load", preloadFonts, { once: true });
 	const root = createRoot(container);
 	const props = { store, settings, progress, actions };
+	const prompts = { device: input.device, settings };
 	root.render(
-		<>
+		<PromptContext value={prompts}>
 			<GarageScreen {...props} garage={garage} />
-			<PauseMenu {...props} />
-		</>,
+			<PauseMenu {...props} input={input} />
+		</PromptContext>,
 	);
 	return {
 		store,

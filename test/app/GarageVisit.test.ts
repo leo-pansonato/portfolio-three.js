@@ -186,7 +186,7 @@ describe("GarageVisit", () => {
 		const { visit } = scene;
 		visit.enter();
 		visit.command("right");
-		visit.command("nextTab");
+		visit.command("action");
 		expect(state(scene)).toMatchObject({ phase: "tuning", focus: 1 });
 		expect(scene.player.vehicleId).toBe(G63);
 		scene.step(0);

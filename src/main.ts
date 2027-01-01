@@ -16,7 +16,11 @@ import Player from "./components/Player";
 import ScoreKeeper from "./components/ScoreKeeper";
 import TrafficLayer from "./components/TrafficLayer";
 import GarageOpening from "./opening/GarageOpening";
+import DrivingFeel, { DrivingSignals, Feel } from "./haptics/drivingFeel";
+import Rumble from "./haptics/Rumble";
+import type { DeviceState } from "./input/DeviceStore";
 import InputManager from "./input/InputManager";
+import { padName } from "./input/padLayout";
 import { devMode } from "./managers/DevModeManager";
 import LightingManager from "./managers/LightingManager";
 import PerformanceManager from "./managers/PerformanceManager";
@@ -78,6 +82,7 @@ import IndexedDbStorage from "./persistence/IndexedDbStorage";
 import ProgressStore from "./persistence/ProgressStore";
 import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
+import { resolveButtons } from "./settings/padButtons";
 import { GameSettings, HUD_MODES } from "./settings/settings";
 import { ROW_STEP } from "./world/road/RoadPath";
 import { createRoadPose, locateOnRoad, placeOnRoad } from "./world/road/roadPlace";
@@ -101,6 +106,10 @@ const NIGHT_TIME = 700;
 const MAX_PIXEL_RATIO = 2;
 /** Folga do limite de quadros (ms): os quadros do navegador não chegam em intervalos exatos */
 const FRAME_LIMIT_SLACK = 2;
+/** Rolagem da tela com o analógico direito (px por rad/s da câmera) */
+const SCROLL_SPEED = 420;
+/** Vibração de exemplo, ao mudar a força dela */
+const TEST_FEEL: Feel = { strong: 0.8, weak: 0.6, left: 0, right: 0 };
 
 function sceneryDetail({ textures, filter, vegetation, reflections }: GraphicsDetail): SceneryDetail {
 	return {
@@ -206,6 +215,10 @@ class Game {
 	public player!: Player;
 	public cameraController!: CameraController;
 	public audio!: VehicleAudio;
+
+	private readonly rumble = new Rumble();
+	private readonly drivingFeel = new DrivingFeel();
+	private readonly rumbleSignals = { absActive: false } as DrivingSignals;
 
 	// binding do loop para manter o contexto 'this' correto no requestAnimationFrame
 	private gameLoopBound: (now: number) => void;
@@ -367,7 +380,7 @@ class Game {
 		this.audio.prepare();
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
-		this.ui.mountRaceHud();
+		this.ui.mountRaceHud({ device: this.inputManager.device, settings: this.settings });
 		void firstCar.then(() => this.measureCar(this.player.vehicleId));
 		this.progressStore.subscribe(() => {
 			this.showBestRuns();
@@ -483,6 +496,11 @@ class Game {
 			this.applyPixelRatio();
 		}
 		if (now.keys !== before?.keys) this.inputManager.setKeys(resolveKeys(now.keys));
+		if (now.pad !== before?.pad) {
+			this.inputManager.setPadButtons(resolveButtons(now.pad.buttons));
+			this.inputManager.setPadLayouts(now.pad.layouts);
+			this.rumble.strength = now.pad.rumble;
+		}
 		for (const [id, vehicle] of Object.entries(now.vehicles)) {
 			if (vehicle !== before?.vehicles[id]) this.player.setSettings(id, vehicle);
 		}
@@ -589,6 +607,8 @@ class Game {
 					this.setPaused(false);
 					void this.visit(kind);
 				},
+				testRumble: () =>
+					this.rumble.update(this.inputManager.pad?.source ?? null, TEST_FEEL, performance.now()),
 				measureImage: () => this.measureImage(),
 				developer: this.developer,
 				exportPerformance: () => this.performanceManager.download(),
@@ -603,6 +623,7 @@ class Game {
 				turnDestination: (step) => this.turnDestination(step),
 			},
 			this.player.vehicleId,
+			this.inputManager,
 		);
 		this.menuStore = menu?.store ?? null;
 	}
@@ -703,6 +724,7 @@ class Game {
 		if (paused === this.paused) return;
 		if (paused) this.relockPointer = this.inputManager.isPointerLocked;
 		this.paused = paused;
+		this.rumble.stop();
 		this.showScreen();
 		if (paused) this.progressStore.save();
 		else this.syncGarage();
@@ -923,6 +945,9 @@ class Game {
 			if (this.paused || !this.garage.back()) this.setPaused(!this.paused);
 		});
 		input.onPointerLost = () => this.setPaused(true);
+		// em parte dos navegadores, um botão do controle também libera o som
+		input.onPadPress = () => this.audio.start();
+		input.device.subscribe((now, before) => this.followPad(now, before));
 		input.on("toggleTelemetry", () => settings.set("telemetry", { open: !settings.getState().telemetry.open }));
 		input.on("cycleHud", () => this.cycleHud());
 		input.on("previousTelemetryPage", () => this.turnTelemetryPage(-1));
@@ -977,6 +1002,7 @@ class Game {
 
 		if (this.paused) {
 			this.inputManager.update();
+			this.scrollScreen(deltaTime);
 			if (this.needsRedraw) this.redrawPaused();
 			return;
 		}
@@ -993,6 +1019,7 @@ class Game {
 
 		// ler dispositivos de entrada antes de qualquer consumidor
 		this.inputManager.update();
+		if (this.garage.choosing) this.scrollScreen(deltaTime);
 		this.garage.readControls(this.inputManager.frame);
 
 		this.followVehicle();
@@ -1013,6 +1040,7 @@ class Game {
 
 		this.audio.setViewpoint(viewpoint);
 		this.audio.update(deltaTime);
+		this.updateRumble(deltaTime);
 		performanceManager.lap("som");
 
 		// atualizar UI
@@ -1024,6 +1052,38 @@ class Game {
 		performanceManager.beginDraw();
 		this.render();
 		performanceManager.endDraw();
+	}
+
+	/** O analógico direito rola a tela aberta */
+	private scrollScreen(deltaTime: number): void {
+		this.ui.scroll(-this.inputManager.look.pitchRate * SCROLL_SPEED * deltaTime);
+	}
+
+	/** O carro na mão do jogador, pelos motores do controle */
+	private updateRumble(deltaTime: number): void {
+		const { pad, device } = this.inputManager;
+		const assists = this.player.getAssists();
+		const { rumbleSignals } = this;
+		rumbleSignals.telemetry = this.player.getTelemetry();
+		rumbleSignals.impact = this.audio.impact;
+		rumbleSignals.absActive = assists.absActive;
+		rumbleSignals.tractionActive = assists.tractionActive;
+		const feel = this.drivingFeel.update(deltaTime, rumbleSignals);
+		if (this.paused || this.garage.choosing || device.getState().device !== "pad") this.rumble.stop();
+		else this.rumble.update(pad?.source ?? null, feel, this.lastTime);
+	}
+
+	/** Avisa quando um controle chega e para o jogo quando o que está em uso some */
+	private followPad(now: DeviceState, before: DeviceState): void {
+		if (now.padId === before.padId) return;
+		if (now.padId === null) {
+			this.ui.notify("Controle desconectado");
+			if (now.device === "pad" && !this.garage.choosing) this.setPaused(true);
+		} else {
+			this.ui.notify(
+				now.padMapped ? `${padName(now.padId)} conectado` : "Controle novo: configure em Esc > Controles",
+			);
+		}
 	}
 
 	/** A pista cresce com o carro; longe da origem, o zero do mundo anda até ele */

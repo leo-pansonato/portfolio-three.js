@@ -16,6 +16,7 @@ import { SkewButton } from "../menu/controls";
 import { CarBuild, useFigures } from "../menu/garage/useFigures";
 import type MenuStore from "../menu/MenuStore";
 import type { MenuActions } from "../menu/mountMenu";
+import { Hint, Legend } from "../prompts/Prompt";
 import TuningScreen from "./tuning/TuningScreen";
 
 /** O que a tela pede à garagem */
@@ -103,16 +104,20 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 					</div>
 				)}
 				<div className="garage-actions">
-					<SkewButton className="garage-drive" onClick={garage.drive}>
+					<SkewButton className="garage-drive" shortcut="confirm" onClick={garage.drive}>
 						{id ? "Dirigir" : "Ver carros à venda"}
 					</SkewButton>
-					{id && <SkewButton onClick={garage.tune}>Tunagem</SkewButton>}
+					{id && (
+						<SkewButton shortcut="action" onClick={garage.tune}>
+							Tunagem
+						</SkewButton>
+					)}
 				</div>
-				<p className="garage-keys" aria-hidden>
-					<kbd>←</kbd>
-					<kbd>→</kbd> Carro <kbd>↑</kbd>
-					<kbd>↓</kbd> Destino <kbd>E</kbd> Tunagem <kbd>Esc</kbd> Menu
-				</p>
+				<Legend>
+					<Hint of="horizontal">Carro</Hint>
+					{id && <Hint of="vertical">Destino</Hint>}
+					<Hint of="menu">Menu</Hint>
+				</Legend>
 			</section>
 			{touring && <TourCover onSkip={garage.choose} />}
 		</>

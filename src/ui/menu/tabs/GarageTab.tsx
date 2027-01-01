@@ -7,7 +7,7 @@ import { buildOf, carOf, Progress } from "../../../game/progress/progress";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import type { UnitSettings } from "../../../settings/units";
 import { ConfirmButton, SkewButton } from "../controls";
-import { focusContinue } from "../focusNavigation";
+import { focusNext } from "../focusNavigation";
 import CarClass from "../garage/CarClass";
 import { ClassSummary, Figures } from "../garage/Figures";
 import { carNote, price } from "../garage/labels";
@@ -37,7 +37,7 @@ export default function GarageTab({ vehicleId, viewedId, onView, units, progress
 
 	const trade = (change: (progress: Progress) => Progress) =>
 		void actions.trade(change).then((done) => {
-			if (done) focusContinue();
+			if (done) focusNext();
 		});
 	const drive = () => actions.selectVehicle(viewedId);
 	const carPrice = carCost(progress, viewedId);
@@ -47,10 +47,19 @@ export default function GarageTab({ vehicleId, viewedId, onView, units, progress
 		const resale = resaleOf(progress, viewedId);
 		offer = (
 			<>
-				<SkewButton className="menu-buy" onClick={() => actions.tuneCar(viewedId)}>
+				<SkewButton
+					className="menu-buy"
+					shortcut="action"
+					next={inUse}
+					onClick={() => actions.tuneCar(viewedId)}
+				>
 					Melhorias e ajustes
 				</SkewButton>
-				{!inUse && <SkewButton onClick={drive}>Dirigir este carro</SkewButton>}
+				{!inUse && (
+					<SkewButton next onClick={drive}>
+						Dirigir este carro
+					</SkewButton>
+				)}
 				{resale !== null && (
 					<ConfirmButton
 						confirm="Confirmar venda"
@@ -134,7 +143,7 @@ function Purchase({ cost, credits, onBuy }: PurchaseProps) {
 		);
 	}
 	return (
-		<SkewButton className="menu-buy" onClick={onBuy}>
+		<SkewButton className="menu-buy" shortcut="action" onClick={onBuy}>
 			{`Comprar por ${price(cost)}`}
 		</SkewButton>
 	);

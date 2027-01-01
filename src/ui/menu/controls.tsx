@@ -1,5 +1,7 @@
 import { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, useId, useState } from "react";
 
+import { Hint } from "../prompts/Prompt";
+
 interface RowProps {
 	label: string;
 	hint?: string;
@@ -129,14 +131,17 @@ interface ActionProps {
 	label: string;
 	hint?: string;
 	button: string;
+	next?: boolean;
 	onClick(): void;
 }
 
 /** Linha com um botão */
-export function Action({ label, hint, button, onClick }: ActionProps) {
+export function Action({ label, hint, button, next, onClick }: ActionProps) {
 	return (
 		<Row label={label} hint={hint} labelId={useId()}>
-			<SkewButton onClick={onClick}>{button}</SkewButton>
+			<SkewButton next={next} onClick={onClick}>
+				{button}
+			</SkewButton>
 		</Row>
 	);
 }
@@ -145,14 +150,26 @@ interface SkewButtonProps {
 	children: ReactNode;
 	className?: string;
 	pressed?: boolean;
+	/** Atalho que o aperta de qualquer lugar da tela; o símbolo aparece no botão */
+	shortcut?: "confirm" | "action" | "extra";
+	/** O foco vem para cá depois que uma compra ou venda termina */
+	next?: boolean;
 	onClick(): void;
 }
 
 /** Botão de texto em paralelogramo */
-export function SkewButton({ children, className = "", pressed, onClick }: SkewButtonProps) {
+export function SkewButton({ children, className = "", pressed, shortcut, next, onClick }: SkewButtonProps) {
 	return (
-		<button type="button" className={`menu-skew ${className}`} data-nav aria-pressed={pressed} onClick={onClick}>
-			{children}
+		<button
+			type="button"
+			className={`menu-skew ${className}`}
+			data-nav
+			data-shortcut={shortcut}
+			data-next={next || undefined}
+			aria-pressed={pressed}
+			onClick={onClick}
+		>
+			{shortcut ? <Hint of={shortcut}>{children}</Hint> : children}
 		</button>
 	);
 }
@@ -179,6 +196,7 @@ export function ConfirmButton({ children, confirm, className = "", onClick }: Co
 			type="button"
 			className={`menu-skew ${className}`}
 			data-nav
+			data-armed={armed || undefined}
 			onClick={click}
 			// Enter preso repete o clique
 			onKeyDown={(event) => event.repeat && event.preventDefault()}

@@ -1,12 +1,31 @@
-import { DEFAULT_INPUT_BINDINGS, DrivingControl, INPUT_ACTIONS, InputAction, InputBindings } from "./InputBindings";
+import DeviceStore from "./DeviceStore";
+import {
+	DEFAULT_INPUT_BINDINGS,
+	DrivingControl,
+	INPUT_ACTIONS,
+	InputAction,
+	InputBindings,
+	PadControl,
+} from "./InputBindings";
 import GamepadMenuReader, { MenuCommand } from "./GamepadMenuReader";
 import { DEFAULT_STEERING } from "./steering";
+import { PAD, PadLayout } from "./padLayout";
+import PadReader, { PadState } from "./PadReader";
 import { createInputFrame, createLookInput, InputFrame, LookInput } from "./InputFrame";
 
 type ActionHandler = () => void;
 
+/** O que as telas de controle usam da entrada */
+export type PadInput = Pick<InputManager, "device" | "pad" | "capturePadButton">;
+
 /** Janela em que o Esc que soltou o ponteiro ainda pode chegar como tecla (ms) */
 const POINTER_ESCAPE_TIME = 200;
+
+/** Movimento que conta como passar a usar o mouse (px) */
+const MOUSE_TRAVEL = 40;
+
+/** Comandos que valem de novo com a tecla segurada */
+const REPEATING: ReadonlySet<MenuCommand> = new Set(["up", "down", "left", "right"]);
 
 /** Navegação do menu pelo teclado */
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = {
@@ -16,6 +35,8 @@ const MENU_KEYS: Readonly<Record<string, MenuCommand>> = {
 	arrowright: "right",
 	q: "previousTab",
 	e: "nextTab",
+	t: "action",
+	z: "extra",
 	enter: "confirm",
 	" ": "confirm",
 };
@@ -41,6 +62,15 @@ export default class InputManager {
 	/** Navegação do menu, por teclado ou controle, enquanto `menuOpen` */
 	onMenuCommand: ((command: MenuCommand) => void) | null = null;
 
+	/** Botão do controle apertado, antes de qualquer efeito dele */
+	onPadPress: (() => void) | null = null;
+
+	/** O que o jogador está usando, para a tela mostrar teclas ou botões */
+	readonly device = new DeviceStore();
+
+	/** Recebe o próximo botão do controle no lugar do jogo; null devolve os botões a ele */
+	private onPadButton: ((button: number) => void) | null = null;
+	private readonly pads = new PadReader();
 	private readonly menuReader = new GamepadMenuReader();
 	private readonly emitMenuCommand = (command: MenuCommand) => this.onMenuCommand?.(command);
 	private bindings: InputBindings;
@@ -52,7 +82,7 @@ export default class InputManager {
 	private pointerLostAt = -Infinity; // ms
 	private readonly handlers = new Map<InputAction, ActionHandler[]>();
 	private readonly actionByKey = new Map<string, InputAction>();
-	private readonly gamepadActions: ReadonlyArray<readonly [InputAction, number]>;
+	private gamepadActions: readonly (readonly [InputAction, number])[] = [];
 	private readonly heldKeys = new Set<string>();
 
 	private mouseDeltaX = 0; // px acumulados desde o último update
@@ -61,8 +91,7 @@ export default class InputManager {
 	private pointerLocked = false;
 	private lastMoveTime = Date.now(); // ms
 
-	private gamepadIndex = -1;
-	private gamepadPrevButtons: boolean[] = [];
+	private mouseTravel = 0; // px desde o último uso de outro dispositivo
 
 	// valores analógicos 0–1 do quadro
 	private throttle = 0;
@@ -77,16 +106,32 @@ export default class InputManager {
 
 		for (const action of INPUT_ACTIONS) this.handlers.set(action, []);
 		this.mapKeys();
-
-		const gamepadActions: [InputAction, number][] = [];
-		for (const [name, button] of Object.entries(bindings.gamepadButtons)) {
-			if (button !== undefined && this.handlers.has(name as InputAction)) {
-				gamepadActions.push([name as InputAction, button]);
-			}
-		}
-		this.gamepadActions = gamepadActions;
-
+		this.setPadButtons(bindings.gamepadButtons);
 		this.setupEventListeners();
+	}
+
+	/** Troca os botões do controle; os do menu são fixos */
+	setPadButtons(gamepadButtons: InputBindings["gamepadButtons"]): void {
+		this.bindings = { ...this.bindings, gamepadButtons };
+		this.gamepadActions = Object.entries(gamepadButtons).filter((entry): entry is [InputAction, number] =>
+			this.handlers.has(entry[0] as InputAction),
+		);
+	}
+
+	/** Mapeamentos que o jogador fez para controles que o navegador não traduz */
+	setPadLayouts(layouts: Readonly<Record<string, PadLayout>>): void {
+		this.pads.setLayouts(layouts);
+	}
+
+	/** Controle em uso, como está neste quadro */
+	get pad(): PadState | null {
+		return this.pads.active;
+	}
+
+	/** Entrega os próximos botões do controle a quem está escolhendo um; null = de volta ao jogo */
+	capturePadButton(handler: ((button: number) => void) | null): void {
+		this.onPadButton = handler;
+		this.menuReader.reset();
 	}
 
 	/** Troca as teclas; as demais ligações continuam */
@@ -158,6 +203,12 @@ export default class InputManager {
 		document.addEventListener("contextmenu", (e) => e.preventDefault());
 		document.addEventListener("wheel", (e) => this.handleWheel(e), { passive: false });
 		document.addEventListener("mousedown", (e) => this.handleMouseDown(e));
+		// na captura: a tela em uso pode ficar com o evento
+		document.addEventListener(
+			"pointerdown",
+			(e) => this.device.use((e as PointerEvent).pointerType === "touch" ? "touch" : "keys"),
+			true,
+		);
 
 		document.addEventListener("click", () => {
 			if (this.menu) return;
@@ -178,43 +229,6 @@ export default class InputManager {
 		});
 		// as teclas soltas fora da janela não chegam aqui
 		window.addEventListener("blur", () => this.heldKeys.clear());
-
-		window.addEventListener("gamepadconnected", (e: GamepadEvent) => {
-			console.log(`[Gamepad] Conectado: ${e.gamepad.id}`);
-			this.gamepadIndex = e.gamepad.index;
-			this.gamepadPrevButtons = new Array(e.gamepad.buttons.length).fill(false);
-		});
-
-		window.addEventListener("gamepaddisconnected", (e: GamepadEvent) => {
-			console.log(`[Gamepad] Desconectado: ${e.gamepad.id}`);
-			if (e.gamepad.index === this.gamepadIndex) {
-				this.gamepadIndex = -1;
-				this.gamepadPrevButtons = [];
-			}
-		});
-	}
-
-	/**
-	 * Gamepad atual; o polling acha controles já conectados antes do carregamento da página
-	 */
-	private getGamepad(gamepads: readonly (Gamepad | null)[]): Gamepad | null {
-		if (this.gamepadIndex >= 0 && gamepads[this.gamepadIndex]) {
-			return gamepads[this.gamepadIndex];
-		}
-
-		for (let i = 0; i < gamepads.length; i++) {
-			const gamepad = gamepads[i];
-			if (gamepad) {
-				if (this.gamepadIndex !== i) {
-					console.log(`[Gamepad] Detectado via polling: ${gamepad.id}`);
-					this.gamepadIndex = i;
-					this.gamepadPrevButtons = new Array(gamepad.buttons.length).fill(false);
-				}
-				return gamepad;
-			}
-		}
-
-		return null;
 	}
 
 	/**
@@ -229,16 +243,15 @@ export default class InputManager {
 		this.lookYawRate = 0;
 		this.lookPitchRate = 0;
 
-		const gamepads = navigator.getGamepads();
-		const gamepad = this.getGamepad(gamepads);
-		if (gamepad) {
-			this.processGamepad(gamepad);
-			if (this.menu) this.menuReader.update(gamepad, performance.now(), this.emitMenuCommand);
-		}
-		const lookGamepad = this.getLookGamepad(gamepads, gamepad);
-		if (lookGamepad) {
-			this.processLookStick(lookGamepad, lookGamepad === gamepad);
-		}
+		this.pads.update();
+		const pad = this.pads.active;
+		// se outro assumiu no lugar do que sumiu, quem ouve sabe das duas coisas
+		if (this.pads.lost) this.device.setPad(null);
+		this.device.setPad(pad);
+		if (pad) this.processPad(pad);
+		// um volante sem mapeamento conhecido dirige, e a câmera fica com outro controle
+		const lookPad = pad?.mapped ? pad : this.pads.otherMapped();
+		if (lookPad) this.processLookStick(lookPad);
 
 		// teclado sobrescreve o gamepad
 		this.processKeyboard();
@@ -281,58 +294,48 @@ export default class InputManager {
 		}
 	}
 
-	private processGamepad(gamepad: Gamepad): void {
-		const buttons = gamepad.buttons;
-		const axes = gamepad.axes;
-		const config = this.bindings.gamepad;
+	private processPad(pad: PadState): void {
+		const { pressed, held, axes } = pad;
+		const { steerAxis, deadzone } = this.bindings.gamepad;
+
+		for (let i = 0; i < pressed.length; i++) {
+			if (!pressed[i] || held[i]) continue;
+			this.onPadPress?.();
+			this.onPadButton?.(i);
+		}
+		if (pad.used) {
+			this.mouseTravel = 0;
+			this.device.use("pad");
+		}
+		if (this.onPadButton) return;
 
 		// ações discretas na borda de subida
-		for (const [action, button] of this.gamepadActions) {
-			if (button >= buttons.length) continue;
-			if (buttons[button].pressed && !this.gamepadPrevButtons[button]) {
-				this.emit(action);
-			}
-		}
+		for (const [action, button] of this.gamepadActions) if (pressed[button] && !held[button]) this.emit(action);
+		if (this.menu) this.menuReader.update(pad, performance.now(), this.emitMenuCommand);
 
-		for (let i = 0; i < buttons.length; i++) {
-			this.gamepadPrevButtons[i] = buttons[i].pressed;
-		}
+		const steer = this.shapeSteering(axes[steerAxis]);
+		if (steer < 0) this.left = -steer;
+		else if (steer > 0) this.right = steer;
 
-		if (axes.length > config.steerAxis) {
-			const steer = this.shapeSteering(axes[config.steerAxis]);
-			if (steer < 0) {
-				this.left = -steer;
-			} else if (steer > 0) {
-				this.right = steer;
-			}
-		}
-
-		if (buttons.length > Math.max(config.throttleButton, config.brakeButton)) {
-			const throttle = buttons[config.throttleButton].value;
-			const brake = buttons[config.brakeButton].value;
-			if (throttle > config.deadzone) this.throttle = throttle;
-			if (brake > config.deadzone) this.brake = brake;
-		}
+		const throttle = this.padValue(pad, "throttle");
+		const brake = this.padValue(pad, "brake");
+		if (throttle > deadzone) this.throttle = throttle;
+		if (brake > deadzone) this.brake = brake;
 	}
 
-	/** Controle da câmera: o da direção se servir; senão o primeiro com mapeamento padrão */
-	private getLookGamepad(gamepads: readonly (Gamepad | null)[], driving: Gamepad | null): Gamepad | null {
-		if (!this.bindings.gamepad.lookStandardMappingOnly) return driving;
-		if (driving?.mapping === "standard") return driving;
-		for (let i = 0; i < gamepads.length; i++) {
-			const gamepad = gamepads[i];
-			if (gamepad?.mapping === "standard") return gamepad;
-		}
-		return null;
+	/** Quanto o botão de um comando está apertado (0–1); nos botões simples, tudo ou nada */
+	private padValue(pad: PadState, control: PadControl): number {
+		const button = this.bindings.gamepadButtons[control];
+		if (button === undefined) return 0;
+		const analog = button === PAD.l2 || button === PAD.r2;
+		return analog ? pad.values[button] : pad.pressed[button] ? 1 : 0;
 	}
 
 	/** Analógico da câmera: zona morta radial, curva de resposta e taxa em rad/s */
-	private processLookStick(gamepad: Gamepad, isDrivingGamepad: boolean): void {
+	private processLookStick({ axes }: PadState): void {
 		const config = this.bindings.gamepad;
-		const axes = gamepad.axes;
-		const steerAxis = isDrivingGamepad ? config.steerAxis : -1;
-		const x = config.lookAxisX < axes.length && config.lookAxisX !== steerAxis ? axes[config.lookAxisX] : 0;
-		const y = config.lookAxisY < axes.length && config.lookAxisY !== steerAxis ? axes[config.lookAxisY] : 0;
+		const x = axes[config.lookAxisX];
+		const y = axes[config.lookAxisY];
 
 		const magnitude = Math.hypot(x, y);
 		if (magnitude <= config.lookDeadzone) return;
@@ -368,8 +371,7 @@ export default class InputManager {
 	/** Tecla segurada ou botão do gamepad pressionado no último update */
 	private isControlHeld(control: "handbrake" | "boost"): boolean {
 		if (this.isKeyHeld(control)) return true;
-		const button = this.bindings.gamepadButtons[control];
-		return button !== undefined && this.gamepadPrevButtons[button] === true;
+		return this.pads.active !== null && !this.onPadButton && this.padValue(this.pads.active, control) >= 0.5;
 	}
 
 	private shapeSteering(value: number): number {
@@ -379,14 +381,19 @@ export default class InputManager {
 
 	private handleKeyDown(e: KeyboardEvent): void {
 		const key = e.key.toLowerCase();
+		this.mouseTravel = 0;
+		this.device.use("keys");
 		const command = MENU_KEYS[key];
 		if (this.menu && command && !e.ctrlKey && !e.altKey && !e.metaKey) {
 			// num botão com o foco, Enter e espaço são do navegador
-			if (command === "confirm" && (e.repeat || document.activeElement !== document.body)) return;
+			if (command === "confirm" && document.activeElement !== document.body) {
+				// segurado, ele apertaria também o botão que recebe o foco depois: uma compra sem querer
+				if (e.repeat) e.preventDefault();
+				return;
+			}
 			e.preventDefault();
 			if (!e.repeat) this.staleKey = false;
-			// só as setas repetem
-			if (e.repeat && (this.staleKey || command === "previousTab" || command === "nextTab")) return;
+			if (e.repeat && (this.staleKey || !REPEATING.has(command))) return;
 			this.onMenuCommand?.(command);
 			return;
 		}
@@ -402,6 +409,9 @@ export default class InputManager {
 	private handleMouseMove(e: MouseEvent): void {
 		this.mouseDeltaX += e.movementX;
 		this.mouseDeltaY += e.movementY;
+		// um esbarrão no mouse não tira os botões do controle da tela
+		this.mouseTravel += Math.abs(e.movementX) + Math.abs(e.movementY);
+		if (this.mouseTravel > MOUSE_TRAVEL && this.device.getState().device === "pad") this.device.use("keys");
 		if (this.pointerLocked) {
 			this.lastMoveTime = Date.now();
 		}

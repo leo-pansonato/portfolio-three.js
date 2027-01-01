@@ -63,13 +63,38 @@ export function moveFocus(root: HTMLElement, direction: Direction): HTMLElement 
 	return next;
 }
 
-/** Para quem está prestes a sumir da tela: sem isto, o teclado e o controle recomeçariam da primeira aba */
-export function focusContinue(): void {
-	document.querySelector<HTMLElement>(".menu-continue")?.focus();
+/** O passo seguinte natural, marcado com `data-next`, depois de um botão que some ao ser usado */
+export function focusNext(): void {
+	requestAnimationFrame(() => {
+		const next = document.querySelector<HTMLElement>("[data-next]") ?? document.querySelector(".menu-continue");
+		(next as HTMLElement | null)?.focus();
+	});
+}
+
+/** Aperta o botão da tela que atende por este atalho */
+export function pressShortcut(root: HTMLElement, command: MenuCommand): void {
+	root.querySelector<HTMLElement>(`[data-shortcut="${command}"]:not(:disabled)`)?.click();
+}
+
+/** Desiste de uma confirmação pendente no botão em foco; false se não havia */
+export function disarm(element: Element | null): boolean {
+	if (!(element instanceof HTMLElement) || element.dataset.armed === undefined) return false;
+	element.blur();
+	element.focus();
+	return true;
+}
+
+/** Posição do foco entre os botões de `area`, para voltar a ele depois; −1 = nenhum deles */
+export function focusIndex(area: Element): number {
+	return [...area.querySelectorAll("[data-nav]")].indexOf(document.activeElement!);
 }
 
 /** Ajusta o controle focado para os lados; false se ele não é ajustável */
 export function adjust(element: Element | null, step: -1 | 1): boolean {
+	if (element?.getAttribute("role") === "switch") {
+		if ((element.getAttribute("aria-checked") === "true") !== step > 0) (element as HTMLElement).click();
+		return true;
+	}
 	if (element instanceof HTMLInputElement && element.type === "range") {
 		if (step > 0) element.stepUp();
 		else element.stepDown();

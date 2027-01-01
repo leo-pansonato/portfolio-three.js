@@ -8,7 +8,7 @@ import { canDrive } from "../../../game/economy/dealership";
 import { buildOf, carOf } from "../../../game/progress/progress";
 import { RUN_MODE_IDS, RUN_MODES } from "../../../game/scoring/rules";
 import type ProgressStore from "../../../persistence/ProgressStore";
-import { keyLabel, resolveKeys } from "../../../settings/keys";
+import { useControlName } from "../../prompts/Prompt";
 import { Action, Choice, SkewButton } from "../controls";
 import CarClass from "../garage/CarClass";
 import { carNote } from "../garage/labels";
@@ -28,6 +28,7 @@ interface GameTabProps extends TabProps {
 /** Primeira tela da pausa: trocar de carro e de pista, reposicionar e o progresso */
 export default function GameTab({ settings, state, vehicleId, place, progress, actions, onViewCar }: GameTabProps) {
 	const { progress: saved } = useSyncExternalStore(progress.subscribe, progress.getState);
+	const resetName = useControlName()("resetVehicle");
 	const pickCar = (id: string) => {
 		// na garagem, a câmera pode estar noutra vaga
 		if (id === vehicleId && place !== GARAGE) actions.resume();
@@ -122,7 +123,7 @@ export default function GameTab({ settings, state, vehicleId, place, progress, a
 						)}
 						<Action
 							label="Reposicionar carro"
-							hint={`Volta ao último ponto seguro da pista. Tecla ${keyLabel(resolveKeys(state.keys).resetVehicle[0] ?? "—")}`}
+							hint={`Volta ao último ponto seguro da pista${resetName ? `. Atalho: ${resetName}` : ""}`}
 							button="Reposicionar"
 							onClick={actions.resetVehicle}
 						/>

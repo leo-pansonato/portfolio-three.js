@@ -183,11 +183,11 @@ export default class GarageVisit {
 		if (phase === "tuning") this.store.onCommand?.(command);
 		// no passeio, qualquer tecla só o encerra
 		else if (this.choose()) return;
-		else if (command === "left") this.look(focus - 1);
-		else if (command === "right") this.look(focus + 1);
+		else if (command === "left" || command === "previousTab") this.look(focus - 1);
+		else if (command === "right" || command === "nextTab") this.look(focus + 1);
 		else if (command === "confirm") this.drive();
 		else if (command === "up" || command === "down") this.events.turnDestination(command === "up" ? -1 : 1);
-		else if (command !== "back") this.tune();
+		else if (command === "action") this.tune();
 	};
 
 	/** O jogador vai para outro lugar; chamar com a garagem ainda de pé */

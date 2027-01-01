@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_INPUT_BINDINGS, InputAction } from "../../src/input/InputBindings";
 import InputManager from "../../src/input/InputManager";
+import { createPad, FakePad } from "../support/pads";
 
 type Listener = (e: any) => void;
 
@@ -16,24 +17,6 @@ class FakeTarget {
 	dispatch(type: string, event: object = {}): void {
 		for (const listener of this.listeners.get(type) ?? []) listener({ preventDefault() {}, ...event });
 	}
-}
-
-interface FakePad {
-	index: number;
-	id: string;
-	mapping: string;
-	axes: number[];
-	buttons: { pressed: boolean; value: number }[];
-}
-
-function createPad(): FakePad {
-	return {
-		index: 0,
-		id: "pad",
-		mapping: "standard",
-		axes: [0, 0, 0, 0],
-		buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
-	};
 }
 
 let doc: FakeTarget & { body: object; pointerLockElement: object | null };
@@ -433,5 +416,102 @@ describe("módulo de input desacoplado", () => {
 			const source = readFileSync(join(dir, file), "utf8");
 			expect(source, file).not.toMatch(/from\s+"[^"]*(main|components\/|Player|CameraController)[^"]*"/);
 		}
+	});
+});
+
+describe("InputManager — dispositivo em uso", () => {
+	it("troca com um botão ou com o analógico além da metade, e volta com uma tecla ou com o mouse de verdade", () => {
+		const pad = createPad();
+		pads = [pad];
+		const input = new InputManager();
+		const device = () => input.device.getState().device;
+		pad.axes[0] = 0.3; // folga
+		input.update();
+		expect(device()).toBe("keys");
+		pad.axes[0] = 0.9;
+		input.update();
+		expect(device()).toBe("pad");
+		pad.axes[0] = 0;
+		doc.dispatch("mousemove", { movementX: 5, movementY: 3 });
+		expect(device()).toBe("pad");
+		doc.dispatch("mousemove", { movementX: 60, movementY: 0 });
+		expect(device()).toBe("keys");
+		pad.buttons[2].pressed = true;
+		input.update();
+		press("w");
+		expect(device()).toBe("keys");
+		doc.dispatch("pointerdown", { pointerType: "touch" });
+		expect(device()).toBe("touch");
+	});
+
+	it("avisa quando o controle chega e quando some", () => {
+		const input = new InputManager();
+		const seen: (string | null)[] = [];
+		input.device.subscribe(({ padId }) => seen.push(padId));
+		input.update();
+		pads = [createPad()];
+		input.update();
+		input.update();
+		pads = [null];
+		input.update();
+		expect(seen).toEqual(["pad", null]);
+	});
+
+	it("enquanto o jogador escolhe um botão, ele não dirige nem navega", () => {
+		const pad = createPad();
+		pads = [pad];
+		const input = new InputManager();
+		const pause = vi.fn();
+		input.on("togglePause", pause);
+		input.menuOpen = true;
+		input.onMenuCommand = vi.fn();
+		const chosen: number[] = [];
+		input.capturePadButton((button) => chosen.push(button));
+		pad.buttons[9].pressed = true;
+		pad.buttons[0].pressed = true;
+		input.update();
+		expect(chosen).toEqual([0, 9]);
+		input.capturePadButton(null);
+		input.update(); // ainda apertados
+		expect(pause).not.toHaveBeenCalled();
+		expect(input.onMenuCommand).not.toHaveBeenCalled();
+	});
+
+	it("botões trocados valem na hora, inclusive acelerar num botão simples", () => {
+		const pad = createPad();
+		pads = [pad];
+		const input = new InputManager();
+		const camera = vi.fn();
+		input.on("cycleCamera", camera);
+		input.setPadButtons({ throttle: 0, cycleCamera: 5 });
+		pad.buttons[0] = { pressed: true, value: 1 };
+		pad.buttons[5] = { pressed: true, value: 1 };
+		input.update();
+		expect(input.frame.throttle).toBe(1);
+		expect(input.frame.handbrake).toBe(false);
+		expect(camera).toHaveBeenCalledTimes(1);
+	});
+
+	it("se outro controle assume no lugar do que sumiu, quem ouve sabe das duas coisas", () => {
+		pads = [createPad(), createPad({ index: 1 })]; // o mesmo nome
+		const input = new InputManager();
+		input.update();
+		const seen: (string | null)[] = [];
+		input.device.subscribe(({ padId }) => seen.push(padId));
+		pads = [null, pads[1]];
+		input.update();
+		expect(seen).toEqual([null, "pad"]);
+	});
+
+	it("com a tecla segurada, só as setas valem de novo", () => {
+		const input = new InputManager();
+		input.menuOpen = true;
+		const commands: string[] = [];
+		input.onMenuCommand = (command) => commands.push(command);
+		for (const key of ["t", "z", "arrowdown"]) {
+			press(key);
+			doc.dispatch("keydown", { key, repeat: true, preventDefault: () => {} });
+		}
+		expect(commands).toEqual(["action", "extra", "down", "down"]);
 	});
 });

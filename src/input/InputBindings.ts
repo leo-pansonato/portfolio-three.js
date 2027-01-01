@@ -1,5 +1,10 @@
+import { PAD } from "./padLayout";
+
 /** Controles contínuos do veículo (viram o InputFrame) */
 export type DrivingControl = "throttle" | "brake" | "left" | "right" | "handbrake" | "boost";
+
+/** O que um botão do controle pode fazer; a direção é do analógico */
+export type PadControl = Exclude<DrivingControl, "left" | "right"> | InputAction;
 
 /** Ações discretas, emitidas uma vez ao pressionar (InputManager.on) */
 export type InputAction =
@@ -44,14 +49,12 @@ export const INPUT_ACTIONS: readonly InputAction[] = [
 /** Mapeamento de dispositivos como dados. Teclas em minúsculas, como `KeyboardEvent.key`. */
 export interface InputBindings {
 	readonly keys: Readonly<Record<DrivingControl | InputAction, readonly string[]>>;
-	/** Índices de botão no mapeamento padrão do Gamepad API */
-	readonly gamepadButtons: Readonly<Partial<Record<"handbrake" | "boost" | InputAction, number>>>;
+	/** Índices de botão no mapeamento padrão da Gamepad API (`PAD`) */
+	readonly gamepadButtons: Readonly<Partial<Record<PadControl, number>>>;
 	/** Botões do mouse (`MouseEvent.button`) que emitem ações */
 	readonly mouseButtons: Readonly<Partial<Record<InputAction, number>>>;
 	readonly gamepad: {
 		readonly steerAxis: number;
-		readonly throttleButton: number;
-		readonly brakeButton: number;
 		/** Limiar dos gatilhos (0–1) */
 		readonly deadzone: number;
 		/** Eixos do analógico da câmera (horizontal: +1 direita; vertical: +1 baixo) */
@@ -63,8 +66,6 @@ export interface InputBindings {
 		readonly lookExponent: number;
 		/** Taxa com o analógico no fim de curso (rad/s) */
 		readonly lookMaxRate: number;
-		/** Câmera só de controles com `mapping === "standard"` (volantes como o G29 ficam de fora) */
-		readonly lookStandardMappingOnly: boolean;
 	};
 }
 
@@ -95,32 +96,31 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 		boost: ["shift"],
 	},
 	gamepadButtons: {
-		togglePause: 9, // Start / Options
-		handbrake: 0, // A / X
-		boost: 5, // RB / R1
-		shiftUp: 1, // B / Círculo
-		shiftDown: 2, // X / Quadrado
-		cycleCamera: 3, // Y / Triângulo
-		resetCamera: 11, // R3
-		resetVehicle: 8, // Back / Share
-		nextTelemetryPage: 12, // D-Pad cima
-		toggleTelemetry: 13, // D-Pad baixo
-		selectVehicle1: 14, // D-Pad esquerda
-		selectVehicle2: 15, // D-Pad direita
+		throttle: PAD.r2,
+		brake: PAD.l2,
+		togglePause: PAD.start,
+		handbrake: PAD.south,
+		boost: PAD.r1,
+		shiftUp: PAD.east,
+		shiftDown: PAD.west,
+		cycleCamera: PAD.north,
+		resetCamera: PAD.r3,
+		resetVehicle: PAD.select,
+		nextTelemetryPage: PAD.up,
+		toggleTelemetry: PAD.down,
+		selectVehicle1: PAD.left,
+		selectVehicle2: PAD.right,
 	},
 	mouseButtons: {
 		resetCamera: 1, // clique da roda
 	},
 	gamepad: {
 		steerAxis: 0, // analógico esquerdo, horizontal
-		throttleButton: 7, // RT
-		brakeButton: 6, // LT
 		deadzone: 0.15,
 		lookAxisX: 2, // analógico direito, horizontal
 		lookAxisY: 3, // analógico direito, vertical
 		lookDeadzone: 0.15,
 		lookExponent: 2,
 		lookMaxRate: 3,
-		lookStandardMappingOnly: true,
 	},
 };
