@@ -10,7 +10,7 @@ import GroundTextures, { TextureDetail } from "../render/GroundTextures";
 import BiomeAssets from "../render/BiomeAssets";
 import NightStage from "../render/NightStage";
 import Sky from "../render/Sky";
-import { sunDirection } from "../render/sunDirection";
+import { airLight, sunDirection } from "../render/sunDirection";
 import type { VegetationDetail } from "../render/Vegetation";
 import { createBiomeBlend } from "../world/biomes/BiomeMap";
 import type RoadWorld from "../world/RoadWorld";
@@ -61,6 +61,8 @@ export interface Sun {
 }
 
 const HOME_SKY: SkyId = "amanhecer";
+/** Parte da luz do sol que fumaça e poeira devolvem */
+const SCATTERED_SUN = 0.26;
 
 /** Barreira de testes: metades do comprimento, da altura e da espessura (m); entra no piso para servir em relevo */
 const BARRIER = { x: 30, y: 2, z: 0.3 };
@@ -93,6 +95,7 @@ export default class Environment extends GameComponent {
 	private skyReady: Promise<unknown> = Promise.resolve();
 	private readonly blend = createBiomeBlend();
 	private readonly sunTo = new THREE.Color();
+	private readonly airTo = new THREE.Color();
 	private fallbackLight: THREE.HemisphereLight | null = null;
 	private readonly renderer: THREE.WebGLRenderer | null;
 	private detail: SceneryDetail | null;
@@ -271,6 +274,8 @@ export default class Environment extends GameComponent {
 		sun.color.setRGB(...SKIES[before].sun.color).lerp(this.sunTo.setRGB(...SKIES[after].sun.color), turned);
 		sun.direction.set(...SKIES[before].sun.from).normalize();
 		sun.intensity = THREE.MathUtils.lerp(SKIES[before].sun.intensity, SKIES[after].sun.intensity, turned);
+		airLight.sun.copy(sun.color).multiplyScalar(sun.intensity * SCATTERED_SUN);
+		airLight.sky.setRGB(...SKIES[before].air).lerp(this.airTo.setRGB(...SKIES[after].air), turned);
 	}
 
 	/** Sem céu não há luz ambiente, e as sombras ficariam pretas */
