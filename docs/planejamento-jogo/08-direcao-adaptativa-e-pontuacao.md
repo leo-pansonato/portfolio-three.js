@@ -30,7 +30,7 @@ Em 2026-12-31 o usuário pediu o modelo do No Hesi. Estas regras valem no jogo; 
 | Fim | Sem vidas (3), 8 s abaixo de 80 km/h, fim do tempo, troca de carro ou de pista. Os pontos ficam |
 | Tecla R | Zera o combo, a corrida segue |
 | Bônus | Câmera interna × 1,2; câmbio manual × 1,1 |
-| Modos | Livre, 3 minutos e 10 minutos, cada um com as suas três melhores corridas |
+| Modos | Livre, 3 minutos e 10 minutos, cada um com as três melhores corridas de cada [classe](10-progressao-e-economia.md#classes) |
 
 Piloto simulado, 10 minutos: ritmo médio a 180 km/h fez 1,2 a 1,8 milhão; ousado a 230 km/h, 1,4 a 6,7 milhões.
 

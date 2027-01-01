@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import "./styles/main.css";
 
+import { createRest } from "./app/restBetweenSlices";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
 import Environment, { Place } from "./components/Environment";
@@ -40,7 +41,9 @@ import LoadingRing from "./ui/LoadingRing";
 import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProcessing";
 import { canDrive, drivableCar } from "./game/economy/dealership";
 import FiguresCache from "./game/garage/FiguresCache";
-import { carOf, finishRun } from "./game/progress/progress";
+import { classOf, performanceIndex } from "./game/garage/performance";
+import { carOf, EMPTY_PROGRESS, finishRun, runsOfClass } from "./game/progress/progress";
+import { RUN_MODE_IDS } from "./game/scoring/rules";
 import type { RunResult } from "./game/scoring/ScoreRun";
 import { summarize } from "./ui/score/scoreView";
 import { claimWriter } from "./persistence/claimWriter";
@@ -121,8 +124,12 @@ class Game {
 	private readonly progressStore = new ProgressStore(new IndexedDbStorage(), claimWriter);
 	private readonly figures = new FiguresCache(
 		() => RapierPhysicsWorld.create(null),
-		() => new Promise((resolve) => setTimeout(resolve)),
+		createRest(() => this.paused),
 	);
+	/** Índice do carro na pista com as peças dele; null se a medição falhar */
+	private carIndex: Promise<number | null> = Promise.resolve(null);
+	/** O mesmo, depois de medido */
+	private measuredIndex: number | null = null;
 	private worldReady: Promise<void> = Promise.resolve();
 	/** Ferramentas de desenvolvimento no menu (`?dev`) */
 	private readonly developer = this.url.has("dev");
@@ -266,7 +273,7 @@ class Game {
 			() => this.player.physics.chassisBody,
 		);
 		this.scoreKeeper = new ScoreKeeper(this.physicsManager, this.player, this.trafficLayer);
-		this.scoreKeeper.onEnd = (result) => this.onRunEnd(result);
+		this.scoreKeeper.onEnd = (result) => void this.onRunEnd(result);
 		this.scoreKeeper.onCruisePay = (credits) => void this.onCruisePay(credits);
 		this.cameraController = new CameraController(
 			this.camera,
@@ -279,11 +286,9 @@ class Game {
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
 		this.ui.mountRaceHud();
-		const showBestRuns = () => this.ui.setBestRuns(this.progressStore.getState().progress.runs);
-		// o progresso já pode ter chegado, e então o aviso não vem
-		showBestRuns();
+		void firstCar.then(() => this.measureCar(this.player.vehicleId));
 		this.progressStore.subscribe(() => {
-			showBestRuns();
+			this.showBestRuns();
 			// o progresso chegou depois do carro; com o menu aberto, carro e peças entram na volta
 			if (!this.paused) this.syncGarage();
 		});
@@ -504,7 +509,10 @@ class Game {
 		const { vehicleId } = this.player;
 		const allowed = drivableCar(this.progressStore.getState().progress, vehicleId);
 		if (allowed !== vehicleId) this.selectVehicle(allowed);
-		else if (this.player.refit()) this.scoreKeeper.finish("saida");
+		else if (this.player.refit()) {
+			this.scoreKeeper.finish("saida");
+			this.measureCar(vehicleId);
+		}
 	}
 
 	/** O veículo apareceu por inteiro: parado, o conta-giros faz a varredura da partida */
@@ -527,6 +535,7 @@ class Game {
 		this.menuStore?.set({ vehicleId: id });
 		if (this.canPlayDawn()) this.vehicleDawn = this.playVehicleDawn();
 		void this.player.changeVehicle(id);
+		this.measureCar(id);
 		this.opening.frameVehicle();
 	}
 
@@ -557,11 +566,41 @@ class Game {
 		this.scoreKeeper.setRoad(this.environment.road);
 	}
 
-	private onRunEnd(result: RunResult): void {
-		const summary = summarize(result, this.progressStore.getState().progress.runs[result.mode]);
+	/** Mede a classe do carro em segundo plano; uma corrida que acabar antes espera por ela */
+	private measureCar(vehicleId: string): void {
+		const { installed } = carOf(this.progressStore.getState().progress, vehicleId);
+		const index = this.figures.get(vehicleId, getVehicleDefinition(vehicleId)!, installed).then(
+			({ lap }) => performanceIndex(lap),
+			() => null,
+		);
+		this.carIndex = index;
+		this.measuredIndex = null;
+		this.showBestRuns();
+		void index.then((value) => {
+			if (this.carIndex !== index) return;
+			this.measuredIndex = value;
+			this.showBestRuns();
+		});
+	}
+
+	/** Leva ao placar as melhores corridas na classe do carro */
+	private showBestRuns(): void {
+		const index = this.measuredIndex;
+		const { runs } = this.progressStore.getState().progress;
+		const best = { ...EMPTY_PROGRESS.runs };
+		if (index !== null) for (const mode of RUN_MODE_IDS) best[mode] = runsOfClass(runs[mode], classOf(index));
+		this.ui.setBestRuns(best, index);
+	}
+
+	private async onRunEnd(result: RunResult): Promise<void> {
+		const { vehicleId } = this.player;
+		const index = await this.carIndex;
+		const { runs } = this.progressStore.getState().progress;
+		const name = index === null ? null : classOf(index);
+		const summary = summarize(result, runsOfClass(runs[result.mode], name), index);
 		// uma passada rápida acima da velocidade mínima não é uma corrida
 		if (summary.credits === 0) return;
-		const run = { points: result.points, vehicleId: this.player.vehicleId };
+		const run = { points: result.points, vehicleId, index };
 		this.ui.showSummary(summary);
 		void this.progressStore.commit(`corrida:${Date.now()}`, (progress) => finishRun(progress, result.mode, run));
 	}

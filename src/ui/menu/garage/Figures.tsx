@@ -1,7 +1,7 @@
+import ClassBadge from "../../ClassBadge";
 import type { VehicleFigures } from "../../../game/garage/figures";
 import { nextClass, performanceIndex } from "../../../game/garage/performance";
 import { decimal, formatLength, formatQuantity, UnitSettings } from "../../../settings/units";
-import ClassBadge from "./ClassBadge";
 
 const seconds = (value: number) => `${decimal(value, 1)}\u00a0s`;
 
@@ -80,11 +80,11 @@ export function Figures({ now, next, units, names }: FiguresProps) {
 					<div>
 						<dt>Classe</dt>
 						<dd>
-							<ClassBadge figures={now} />
+							<ClassBadge index={indexOf(now)} />
 						</dd>
 						{next !== undefined && (
 							<dd>
-								<ClassBadge figures={next} />
+								<ClassBadge index={indexOf(next)} />
 							</dd>
 						)}
 					</div>
@@ -105,14 +105,16 @@ export function Figures({ now, next, units, names }: FiguresProps) {
 	);
 }
 
+const indexOf = (figures: VehicleFigures | null) => figures && performanceIndex(figures.lap);
+
 /** Classe do carro, a que ele passa a ter e quanto falta para a seguinte */
 export function ClassSummary({ now, next }: Pick<FiguresProps, "now" | "next">) {
 	const shown = next === undefined ? now : next;
 	const goal = shown && nextClass(performanceIndex(shown.lap));
 	return (
 		<div className="menu-class" aria-live="polite">
-			<ClassBadge figures={now} />
-			{next !== undefined && <ClassBadge figures={next} />}
+			<ClassBadge index={indexOf(now)} />
+			{next !== undefined && <ClassBadge index={indexOf(next)} />}
 			<small>
 				{goal &&
 					`${goal.missing === 1 ? "Falta 1 ponto" : `Faltam ${goal.missing} pontos`} para a classe ${goal.name}`}

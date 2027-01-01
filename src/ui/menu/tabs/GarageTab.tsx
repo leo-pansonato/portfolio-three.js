@@ -10,7 +10,7 @@ import type ProgressStore from "../../../persistence/ProgressStore";
 import type { UnitSettings } from "../../../settings/units";
 import { ConfirmButton, SkewButton } from "../controls";
 import { focusContinue } from "../focusNavigation";
-import { CarClass } from "../garage/ClassBadge";
+import CarClass from "../garage/CarClass";
 import { ClassSummary, Figures } from "../garage/Figures";
 import PartsList from "../garage/PartsList";
 import { carNote, price } from "../garage/labels";

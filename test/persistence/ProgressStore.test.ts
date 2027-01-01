@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { earn, EMPTY_PROGRESS, finishRun, NEW_CAR, parseProgress, Progress } from "../../src/game/progress/progress";
+import {
+	earn,
+	EMPTY_PROGRESS,
+	finishRun,
+	NEW_CAR,
+	parseProgress,
+	Progress,
+	runsOfClass,
+} from "../../src/game/progress/progress";
 import { ClaimWriter } from "../../src/persistence/claimWriter";
 import MemoryStorage from "../../src/persistence/MemoryStorage";
 import { createRecord, openFile, openRecord } from "../../src/persistence/progressRecord";
@@ -67,15 +75,32 @@ describe("corrida terminada", () => {
 	it("paga os créditos e guarda só as três melhores do modo", () => {
 		let progress = EMPTY_PROGRESS;
 		for (const points of [5_000, 90_400, 1_200, 30_000])
-			progress = finishRun(progress, "sprint", { points, vehicleId: "bmw_f82" });
+			progress = finishRun(progress, "sprint", { points, vehicleId: "bmw_f82", index: 560 });
 		expect(progress.credits).toBe(5 + 90 + 1 + 30);
 		expect(progress.runs.sprint.map(({ points }) => points)).toEqual([90_400, 30_000, 5_000]);
 		expect(progress.runs.livre).toEqual([]);
+		// outra classe tem a própria lista, mesmo com menos pontos
+		for (const points of [900, 800, 700, 600])
+			progress = finishRun(progress, "sprint", { points, vehicleId: "mercedes_g63", index: 394 });
+		const points = (name: "B" | "D") => runsOfClass(progress.runs.sprint, name).map((run) => run.points);
+		expect([points("B"), points("D")]).toEqual([
+			[90_400, 30_000, 5_000],
+			[900, 800, 700],
+		]);
 		expect(parseProgress(JSON.parse(JSON.stringify(progress)))).toEqual(progress);
 	});
 });
 
 describe("ProgressStore", () => {
+	it("corridas de antes das classes continuam guardadas, à parte", () => {
+		const old = { credits: 5, garage: [], cars: {}, runs: { livre: [{ points: 9000, vehicleId: "bmw_f82" }] } };
+		const opened = openRecord({ version: 4, savedAt: "", progress: old });
+		if (opened.state !== "bom") throw new Error(opened.state);
+		expect(runsOfClass(opened.progress.runs.livre, null).map(({ points }) => points)).toEqual([9000]);
+		const run = { points: 50, vehicleId: "bmw_f82", index: 560 };
+		expect(finishRun(opened.progress, "livre", run).runs.livre).toHaveLength(2);
+	});
+
 	it("repetir a mesma transação dez vezes, junto ou depois de reabrir, não altera o saldo", async () => {
 		const disk = new MemoryStorage();
 		const store = await open(disk);

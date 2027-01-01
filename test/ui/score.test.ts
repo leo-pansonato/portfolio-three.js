@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import ScoreRun from "../../src/game/scoring/ScoreRun";
 import { formatClock, formatMultiplier, formatPoints, summarize, viewScore } from "../../src/ui/score/scoreView";
 
-const best = [90_000, 20_000].map((points) => ({ points, vehicleId: "bmw_f82" }));
+const best = [90_000, 20_000].map((points) => ({ points, vehicleId: "bmw_f82", index: 560 }));
 
 function running(points: number): ScoreRun {
 	const run = new ScoreRun();
@@ -29,8 +29,8 @@ describe("placar da corrida", () => {
 
 	it("o resultado diz os créditos e se é recorde", () => {
 		const result = { mode: "livre", points: 90_001, passes: 3, bestCombo: 2, distance: 900, end: "vidas" } as const;
-		expect(summarize(result, best)).toMatchObject({ credits: 90, record: true });
-		expect(summarize({ ...result, points: 90_000 }, best).record).toBe(false);
+		expect(summarize(result, best, 560)).toMatchObject({ credits: 90, record: true, index: 560 });
+		expect(summarize({ ...result, points: 90_000 }, best, 560).record).toBe(false);
 	});
 
 	it("números em português, como na barra e nas colunas", () => {

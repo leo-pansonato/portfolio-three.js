@@ -83,8 +83,9 @@ export default class UIManager extends GameComponent {
 		this.raceHud?.store.setSummary(summary);
 	}
 
-	setBestRuns(runs: Progress["runs"]): void {
-		this.raceHud?.store.setBestRuns(runs);
+	/** @param index do carro na pista; null enquanto é medido */
+	setBestRuns(runs: Progress["runs"], index: number | null): void {
+		this.raceHud?.store.setBestRuns(runs, index);
 	}
 
 	/** Abre uma página de telemetria no lugar do conta-giros; null fecha */

@@ -36,7 +36,10 @@ export interface HudState {
 	readonly score: ScoreView | null;
 	/** Resultado da corrida que acabou de terminar */
 	readonly summary: RunSummary | null;
+	/** Melhores corridas na classe do carro na pista */
 	readonly bestRuns: Progress["runs"];
+	/** Índice do carro na pista; null enquanto é medido */
+	readonly carIndex: number | null;
 	/** Dica curta no rodapé; null = nenhuma */
 	readonly hint: string | null;
 	readonly gear: number;
@@ -72,6 +75,7 @@ export default class HudStore {
 			score: null,
 			summary: null,
 			bestRuns: EMPTY_PROGRESS.runs,
+			carIndex: null,
 			hint: null,
 			gear: 1,
 			previousGear: 1,
@@ -133,9 +137,8 @@ export default class HudStore {
 		this.update({ ...this.state, score: null, summary });
 	}
 
-	setBestRuns(bestRuns: Progress["runs"]): void {
-		if (this.state.bestRuns === bestRuns) return;
-		this.update({ ...this.state, bestRuns });
+	setBestRuns(bestRuns: Progress["runs"], carIndex: number | null): void {
+		this.update({ ...this.state, bestRuns, carIndex });
 	}
 
 	setHint(hint: string | null): void {

@@ -1,0 +1,54 @@
+/* Selo da classe: letra na cor dela e número ao lado; a inclinação também deita o texto */
+.class-badge {
+	--class-color: #77716b;
+	display: inline-flex;
+	flex: none;
+	border: 0.12em solid #0d0c0b;
+	border-radius: 0.3em;
+	overflow: hidden;
+	background: #0d0c0b;
+	color: var(--class-color);
+	font-style: normal;
+	font-weight: 800;
+	font-stretch: 112%;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	white-space: nowrap;
+	transform: skewX(-12deg);
+}
+
+.class-badge > * {
+	min-width: 2.5em;
+	min-height: 1.5em;
+	padding: 0.25em 0.3em;
+	text-align: center;
+	transition: background-color 200ms;
+}
+
+.class-badge b {
+	min-width: 1.75em;
+	background: var(--class-color);
+	color: #0d0c0b;
+}
+
+.class-badge[data-class="D"] {
+	--class-color: #4fc3f7;
+}
+.class-badge[data-class="C"] {
+	--class-color: #ffd23f;
+}
+.class-badge[data-class="B"] {
+	--class-color: #ff8a2b;
+}
+.class-badge[data-class="A"] {
+	--class-color: #ff4d5a;
+}
+.class-badge[data-class="S1"] {
+	--class-color: #c06bff;
+}
+.class-badge[data-class="S2"] {
+	--class-color: #4a8cff;
+}
+.class-badge[data-class="R"] {
+	--class-color: #3ddc84;
+}

@@ -1,8 +1,9 @@
 import { deepFreeze } from "../../core/deepFreeze";
 import { isPartLevel, PART_KINDS, PartKind, PartLevel, STOCK_PARTS, VehicleParts } from "../../data/vehicles/parts";
+import { classOf, isIndex, PerformanceClass } from "../garage/performance";
 import { creditsFor, RUN_MODE_IDS, RunMode } from "../scoring/rules";
 
-/** Quantas corridas de cada modo ficam na lista das melhores */
+/** Quantas corridas de cada classe, em cada modo, ficam na lista das melhores */
 const BEST_RUNS = 3;
 
 /** O que o jogador conquistou. Cada mudança gera um objeto novo; não altere no lugar. */
@@ -13,7 +14,7 @@ export interface Progress {
 	readonly garage: readonly string[];
 	/** Por id do carro; um carro ainda sem nada guardado não aparece */
 	readonly cars: Readonly<Record<string, CarProgress>>;
-	/** Melhores corridas de cada modo, da maior para a menor */
+	/** Melhores corridas de cada modo, de todas as classes, da maior para a menor */
 	readonly runs: Readonly<Record<RunMode, readonly RunRecord[]>>;
 }
 
@@ -21,6 +22,8 @@ export interface RunRecord {
 	/** Inteiro, > 0 */
 	readonly points: number;
 	readonly vehicleId: string;
+	/** Índice de desempenho do carro na corrida; null nas de antes das classes */
+	readonly index: number | null;
 }
 
 export interface CarProgress {
@@ -50,9 +53,17 @@ export function earn(progress: Progress, credits: number): Progress {
 	return { ...progress, credits: progress.credits + credits };
 }
 
-/** Guarda a corrida, se estiver entre as melhores do modo, e paga os créditos dela */
+/** As melhores de uma classe, da maior para a menor; null = as de antes das classes */
+export function runsOfClass(runs: readonly RunRecord[], name: PerformanceClass | null): readonly RunRecord[] {
+	return runs.filter(({ index }) => (index === null ? null : classOf(index)) === name);
+}
+
+/** Guarda a corrida, se estiver entre as melhores do modo na classe dela, e paga os créditos dela */
 export function finishRun(progress: Progress, mode: RunMode, run: RunRecord): Progress {
-	const best = [...progress.runs[mode], run].sort((a, b) => b.points - a.points).slice(0, BEST_RUNS);
+	const name = run.index === null ? null : classOf(run.index);
+	const ranked = [...progress.runs[mode], run].sort((a, b) => b.points - a.points);
+	const dropped = runsOfClass(ranked, name).slice(BEST_RUNS);
+	const best = ranked.filter((other) => !dropped.includes(other));
 	return { ...earn(progress, creditsFor(run.points)), runs: { ...progress.runs, [mode]: best } };
 }
 
@@ -79,7 +90,7 @@ export function parseProgress(value: unknown): Progress | null {
 	for (const mode of RUN_MODE_IDS) {
 		const best = value.runs[mode] ?? [];
 		if (!Array.isArray(best) || !best.every(isRun)) return null;
-		runs[mode] = best.map(({ points, vehicleId }) => ({ points, vehicleId }));
+		runs[mode] = best.map(({ points, vehicleId, index }) => ({ points, vehicleId, index }));
 	}
 	return { credits: credits as number, garage, cars, runs };
 }
@@ -103,6 +114,7 @@ function parseCar(value: unknown): CarProgress | null {
 
 function isRun(value: unknown): value is RunRecord {
 	if (!isObject(value) || typeof value.vehicleId !== "string") return false;
+	if (value.index !== null && !isIndex(value.index)) return false;
 	return Number.isSafeInteger(value.points) && (value.points as number) > 0;
 }
 

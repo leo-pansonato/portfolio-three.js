@@ -1,7 +1,7 @@
 import { EMPTY_PROGRESS, NEW_CAR, parseProgress, Progress } from "../game/progress/progress";
 
 /** Formato atual do que é guardado e exportado; ao mudá-lo, some 1 e acrescente a conversão */
-export const PROGRESS_VERSION = 4;
+export const PROGRESS_VERSION = 5;
 
 /** Leva o progresso da versão do índice + 1 para a seguinte: a posição 0 converte da 1 para a 2 */
 export type Conversion = (old: unknown) => unknown;
@@ -18,6 +18,12 @@ const CONVERSIONS: readonly Conversion[] = [
 	(old) => {
 		const { cars } = old as { cars: Record<string, { distance: number }> };
 		return { ...(old as object), garage: Object.keys(cars).sort((a, b) => cars[b].distance - cars[a].distance) };
+	},
+	// 5: corridas separadas por classe. Não se sabe com que peças as antigas foram feitas: ficam à parte
+	(old) => {
+		const { runs } = old as { runs: Record<string, object[]> };
+		const marked = Object.entries(runs).map(([mode, best]) => [mode, best.map((run) => ({ ...run, index: null }))]);
+		return { ...(old as object), runs: Object.fromEntries(marked) as unknown };
 	},
 ];
 
