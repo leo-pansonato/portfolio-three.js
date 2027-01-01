@@ -1,5 +1,4 @@
 import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
-import { parseParts, STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, InputAction } from "../input/InputBindings";
 import { DEFAULT_STEERING, SteeringSettings } from "../input/steering";
 import { TRAFFIC_LEVEL_IDS, TrafficLevel } from "../data/traffic/trafficCars";
@@ -35,8 +34,6 @@ export interface GameSettings {
 	};
 	/** Aba Testes: experimentos que não fazem parte do progresso */
 	readonly tests: {
-		/** Peças montadas em cada carro do catálogo, por id */
-		readonly parts: Readonly<Record<string, VehicleParts>>;
 		/** Colisores e cascatas de sombra em linhas */
 		readonly debugLines: boolean;
 	};
@@ -81,7 +78,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 	game: { vehicleId: "bmw_f82", trackId: "patio", roadSeed: 1, traffic: "normal", scoring: "livre" },
 	units: METRIC_UNITS,
 	telemetry: { open: false, page: "geral" },
-	tests: { parts: perVehicle(() => STOCK_PARTS), debugLines: false },
+	tests: { debugLines: false },
 	camera: {
 		mode: CameraMode.THIRD_PERSON,
 		sensitivity: 1,
@@ -110,7 +107,6 @@ export function parseSettings(value: unknown): GameSettings {
 	const game = section(raw.game);
 	const telemetry = section(raw.telemetry);
 	const tests = section(raw.tests);
-	const testParts = section(tests.parts);
 	const camera = section(raw.camera);
 	const steering = section(raw.steering);
 	const counterSteer = section(raw.counterSteer);
@@ -137,7 +133,6 @@ export function parseSettings(value: unknown): GameSettings {
 			),
 		},
 		tests: {
-			parts: perVehicle((id) => parseParts(testParts[id])),
 			debugLines: flag(tests.debugLines, base.tests.debugLines),
 		},
 		camera: {

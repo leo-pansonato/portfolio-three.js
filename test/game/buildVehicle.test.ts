@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
-import {
-	parseParts,
-	PART_KINDS,
-	PART_LEVELS,
-	STOCK_PARTS,
-	uniformParts,
-	VehicleParts,
-} from "../../src/data/vehicles/parts";
+import { PART_KINDS, PART_LEVELS, STOCK_PARTS, uniformParts, VehicleParts } from "../../src/data/vehicles/parts";
 import { VehicleDefinition } from "../../src/data/vehicles/types";
 import { buildVehicle } from "../../src/game/garage/buildVehicle";
 
@@ -77,18 +70,5 @@ describe.each(Object.entries(VEHICLE_DEFINITIONS))("carro montado (%s)", (_id, s
 		const built = buildVehicle(stock, { ...STOCK_PARTS, engine: 3 });
 		expect(built.physics.mass).toBeGreaterThan(stock.physics.mass);
 		expect(built.physics.centerOfMass.x).toBeGreaterThan(stock.physics.centerOfMass.x);
-	});
-});
-
-describe("peças guardadas", () => {
-	it("mantém o que é válido e volta ao de fábrica no resto", () => {
-		const saved = { tires: 2, engine: 4, brakes: "3", weight: 1.5, inventada: 3 };
-		expect(parseParts(saved)).toEqual({ ...STOCK_PARTS, tires: 2 });
-		for (const broken of [null, undefined, 7, "pista", []]) expect(parseParts(broken)).toEqual(STOCK_PARTS);
-	});
-
-	it("sobrevive à ida e volta em JSON", () => {
-		const parts: VehicleParts = { ...STOCK_PARTS, engine: 3, tires: 1 };
-		expect(parseParts(JSON.parse(JSON.stringify(parts)))).toEqual(parts);
 	});
 });

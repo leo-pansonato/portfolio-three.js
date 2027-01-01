@@ -4,6 +4,7 @@ import { PhysicsWorld } from "../../src/physics/PhysicsWorld";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import DriverAssists, { createAssistSettings } from "../../src/vehicle/assists/DriverAssists";
 import { CounterSteerSettings, DEFAULT_COUNTER_STEER } from "../../src/vehicle/assists/counterSteer";
+import { driveStep } from "../../src/vehicle/driveStep";
 import VehicleControl from "../../src/vehicle/VehicleControl";
 import VehiclePhysics from "../../src/vehicle/VehiclePhysics";
 import { createVehicleState, VehicleState } from "../../src/vehicle/VehicleState";
@@ -57,20 +58,7 @@ export async function createVehicleRig(
 	physicsWorld.addPreStepCallback((dt) => {
 		physics.updateTelemetry(dt, state);
 		physics.savePreviousWheelStates();
-		control.steeringHelp = assists.settings.steering;
-		control.counterSteer = assists.settings.counterSteer ? counterSteer : null;
-		const commands = control.step(
-			scripted,
-			physics.forwardSpeed(),
-			dt,
-			physics.drivenWheelSpeed(),
-			physics.engineRpm(),
-			physics.frontTravelAngle(),
-			physics.rearTravelAngle(),
-		);
-		physics.fadeBrakes(commands);
-		assists.step(commands, physics.telemetry, dt);
-		physics.applyCommands(commands, dt);
+		driveStep(physics, control, assists, scripted, counterSteer, dt);
 		physics.updateVehicle(dt);
 	});
 

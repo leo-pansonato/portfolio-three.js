@@ -2,7 +2,9 @@ import { createRoot } from "react-dom/client";
 
 import "./menu.css";
 
+import type { VehicleParts } from "../../data/vehicles/parts";
 import type { TrackId } from "../../data/world/tracks";
+import type { VehicleFigures } from "../../game/garage/figures";
 import type ProgressStore from "../../persistence/ProgressStore";
 import type SettingsStore from "../../settings/SettingsStore";
 import MenuStore from "./MenuStore";
@@ -16,6 +18,10 @@ export interface MenuActions {
 	selectTrack(id: TrackId): void;
 	/** Sorteia outra estrada sem fim e vai para ela */
 	newRoad(): void;
+	/** Compra o que faltar e instala estas peças; responde false se não deu */
+	buildCar(vehicleId: string, parts: VehicleParts): Promise<boolean>;
+	/** Mede o carro montado com estas peças, sem mexer no que está na pista */
+	measure(vehicleId: string, parts: VehicleParts): Promise<VehicleFigures>;
 	/** Superaquece os discos de freio e volta ao jogo */
 	heatBrakes(): void;
 	/** Põe um muro ao lado do carro e volta ao jogo */

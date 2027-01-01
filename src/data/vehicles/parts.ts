@@ -114,10 +114,10 @@ export function uniformParts(level: PartLevel): VehicleParts {
 
 export const STOCK_PARTS: VehicleParts = deepFreeze(uniformParts(0));
 
-/** Peças válidas a partir de um dado guardado: o que faltar ou for estranho volta ao de fábrica */
-export function parseParts(value: unknown): VehicleParts {
-	const raw = (typeof value === "object" && value !== null ? value : {}) as Partial<Record<PartKind, unknown>>;
-	return Object.fromEntries(
-		PART_KINDS.map((kind) => [kind, PART_LEVELS.find((level) => level === raw[kind]) ?? 0]),
-	) as VehicleParts;
+export function sameParts(a: VehicleParts, b: VehicleParts): boolean {
+	return PART_KINDS.every((kind) => a[kind] === b[kind]);
+}
+
+export function isPartLevel(value: unknown): value is PartLevel {
+	return (PART_LEVELS as readonly unknown[]).includes(value);
 }

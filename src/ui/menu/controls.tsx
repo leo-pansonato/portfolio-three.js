@@ -3,17 +3,20 @@ import { CSSProperties, KeyboardEvent, ReactNode, useId } from "react";
 interface RowProps {
 	label: string;
 	hint?: string;
+	/** Texto curto ao lado do controle */
+	note?: string;
 	labelId: string;
 	children: ReactNode;
 }
 
-function Row({ label, hint, labelId, children }: RowProps) {
+function Row({ label, hint, note, labelId, children }: RowProps) {
 	return (
 		<div className="menu-row">
 			<span className="menu-row__text">
 				<b id={labelId}>{label}</b>
 				{hint && <small>{hint}</small>}
 			</span>
+			{note && <span className="menu-row__note">{note}</span>}
 			{children}
 		</div>
 	);
@@ -46,6 +49,7 @@ export function Toggle({ value, onChange, ...row }: FieldProps<boolean>) {
 
 interface ChoiceProps<T extends string> extends FieldProps<T> {
 	options: readonly { value: T; label: string }[];
+	note?: string;
 }
 
 /** Seletor com setas; para os lados troca a opção, e confirmar avança */

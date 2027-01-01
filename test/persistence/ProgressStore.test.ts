@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { earn, EMPTY_PROGRESS, finishRun, parseProgress, Progress } from "../../src/game/progress/progress";
+import { earn, EMPTY_PROGRESS, finishRun, NEW_CAR, parseProgress, Progress } from "../../src/game/progress/progress";
 import { ClaimWriter } from "../../src/persistence/claimWriter";
 import MemoryStorage from "../../src/persistence/MemoryStorage";
 import { createRecord, openFile, openRecord } from "../../src/persistence/progressRecord";
@@ -8,7 +8,7 @@ import ProgressStore from "../../src/persistence/ProgressStore";
 
 const alone: ClaimWriter = () => Promise.resolve(true);
 const { runs } = EMPTY_PROGRESS;
-const RICH: Progress = { credits: 500, cars: { bmw_f82: { distance: 1000 } }, runs };
+const RICH: Progress = { credits: 500, cars: { bmw_f82: { ...NEW_CAR, distance: 1000 } }, runs };
 
 async function open(disk = new MemoryStorage(), claim = alone) {
 	const store = new ProgressStore(disk, claim);
@@ -23,7 +23,7 @@ describe("formato do progresso", () => {
 			state: "bom",
 			progress: {
 				credits: 4200,
-				cars: { bmw_f82: { distance: 15300.5 }, mercedes_g63: { distance: 820 } },
+				cars: { bmw_f82: { ...NEW_CAR, distance: 15300.5 }, mercedes_g63: { ...NEW_CAR, distance: 820 } },
 				runs,
 			},
 		});
@@ -45,7 +45,7 @@ describe("formato do progresso", () => {
 		for (const credits of [-1, 1.5, NaN, "9", undefined])
 			expect(parseProgress({ credits, cars: {}, runs: {} })).toBeNull();
 		for (const distance of [-1, Infinity, null])
-			expect(parseProgress({ credits: 0, cars: { a: { distance } }, runs: {} })).toBeNull();
+			expect(parseProgress({ credits: 0, cars: { a: { ...NEW_CAR, distance } }, runs: {} })).toBeNull();
 		for (const points of [0, -5, 1.5, null])
 			expect(parseProgress({ credits: 0, cars: {}, runs: { livre: [{ points, vehicleId: "a" }] } })).toBeNull();
 		expect(openFile("{oi").state).toBe("danificado");
@@ -94,9 +94,18 @@ describe("ProgressStore", () => {
 		const { progress } = (await open(disk)).getState();
 		expect(progress).toEqual({
 			credits: 5,
-			cars: { bmw_f82: { distance: 601 }, mercedes_g63: { distance: 7 } },
+			cars: { bmw_f82: { ...NEW_CAR, distance: 601 }, mercedes_g63: { ...NEW_CAR, distance: 7 } },
 			runs,
 		});
+	});
+
+	it("mudança recusada não grava, e a mesma compra pode ser tentada depois", async () => {
+		const disk = new MemoryStorage(createRecord(RICH));
+		const write = vi.spyOn(disk, "write");
+		const store = await open(disk);
+		expect(await store.commit("compra:1", (progress) => progress)).toBe(false);
+		expect(write).not.toHaveBeenCalled();
+		expect(await store.commit("compra:1", (progress) => earn(progress, -500))).toBe(true);
 	});
 
 	it("parado, salvar não grava nada", async () => {
@@ -146,7 +155,7 @@ describe("ProgressStore", () => {
 		expect(store.getState().status).toBe("salvo");
 		expect((await open(disk)).getState().progress).toEqual({
 			credits: 500,
-			cars: { bmw_f82: { distance: 1050 } },
+			cars: { bmw_f82: { ...NEW_CAR, distance: 1050 } },
 			runs,
 		});
 	});
