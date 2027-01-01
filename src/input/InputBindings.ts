@@ -5,6 +5,7 @@ export type DrivingControl = "throttle" | "brake" | "left" | "right" | "handbrak
 export type InputAction =
 	| "togglePause"
 	| "toggleTelemetry"
+	| "cycleHud"
 	| "previousTelemetryPage"
 	| "nextTelemetryPage"
 	| "cycleCamera"
@@ -23,6 +24,7 @@ export type InputAction =
 export const INPUT_ACTIONS: readonly InputAction[] = [
 	"togglePause",
 	"toggleTelemetry",
+	"cycleHud",
 	"previousTelemetryPage",
 	"nextTelemetryPage",
 	"cycleCamera",
@@ -70,6 +72,7 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 	keys: {
 		togglePause: ["escape"],
 		toggleTelemetry: ["f2"],
+		cycleHud: ["h"],
 		previousTelemetryPage: ["pageup"],
 		nextTelemetryPage: ["pagedown"],
 		cycleCamera: ["c", "v"],

@@ -37,6 +37,27 @@
 	contain: layout style;
 }
 
+/* No passeio o conta-giros se recolhe devagar e volta na hora */
+.hud-tach,
+.hud-speed,
+.score {
+	transition: opacity 150ms var(--hud-ease-out);
+}
+
+.hud[data-display="calm"] .hud-tach {
+	opacity: 0;
+	transition: opacity 500ms var(--hud-ease-in-out);
+}
+
+.hud[data-display="calm"] .hud-speed {
+	opacity: 0.8;
+	transition: opacity 500ms var(--hud-ease-in-out);
+}
+
+.hud[data-display="off"] :is(.hud-cluster, .score) {
+	visibility: hidden;
+}
+
 /* Dica */
 .hud-hint {
 	position: absolute;

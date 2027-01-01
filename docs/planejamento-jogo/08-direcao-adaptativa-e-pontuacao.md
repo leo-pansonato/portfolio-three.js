@@ -132,6 +132,8 @@ Classe Rua, com os valores acima.
 
 ## Interface adaptativa
 
+**Em parte (2027-01-01):** passeio e corrida já trocam de painel (`src/ui/HudPresence.ts`). O conta-giros some depois de 4 s sem acelerar, frear ou virar forte (0,3 g e 0,45 g), sem troca manual, giro alto nem assistência agindo; volta em 0,15 s e na corrida fica sempre inteiro. A preferência é Automático, Completo ou Oculto, na tecla H. O ritmo `u` e o nome do lugar dependem das rotas.
+
 ```mermaid
 stateDiagram-v2
     [*] --> Passeio

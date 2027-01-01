@@ -20,9 +20,13 @@ export interface HudFrame {
 	refusedShifts: number;
 }
 
+export type HudDisplay = "full" | "calm" | "off";
+
 /** Estado discreto: cada mudança gera um objeto novo e um render do React */
 export interface HudState {
 	readonly visible: boolean;
+	/** Painel inteiro, só a velocidade ou nada */
+	readonly display: HudDisplay;
 	readonly reducedMotion: boolean;
 	readonly units: UnitSettings;
 	readonly spec: HudVehicleSpec | null;
@@ -66,6 +70,7 @@ export default class HudStore {
 	constructor(reducedMotion = false) {
 		this.state = {
 			visible: true,
+			display: "full",
 			reducedMotion,
 			units: METRIC_UNITS,
 			spec: null,
@@ -107,6 +112,11 @@ export default class HudStore {
 	setVisible(visible: boolean): void {
 		if (this.state.visible === visible) return;
 		this.update({ ...this.state, visible });
+	}
+
+	setDisplay(display: HudDisplay): void {
+		if (this.state.display === display) return;
+		this.update({ ...this.state, display });
 	}
 
 	setUnits(units: UnitSettings): void {

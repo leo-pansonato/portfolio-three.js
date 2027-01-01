@@ -1,5 +1,7 @@
 import type { VehicleDefinition } from "../../../data/vehicles";
 import { formatQuantity, IMPERIAL_UNITS, METRIC_UNITS, UNITS, UnitSettings } from "../../../settings/units";
+import { HUD_MODES } from "../../../settings/settings";
+import { HUD_MODE_NAMES } from "../../format";
 import { Choice, SkewButton, Toggle } from "../controls";
 import { TabProps } from "./TabProps";
 
@@ -16,6 +18,8 @@ const QUANTITIES: readonly { kind: keyof UnitSettings; label: string }[] = [
 	{ kind: "weight", label: "Peso" },
 ];
 
+const HUD_OPTIONS = HUD_MODES.map((value) => ({ value, label: HUD_MODE_NAMES[value] }));
+
 const RPM_TO_RADIANS = Math.PI / 30;
 
 interface InterfaceTabProps extends TabProps {
@@ -23,7 +27,7 @@ interface InterfaceTabProps extends TabProps {
 }
 
 export default function InterfaceTab({ settings, state, vehicle }: InterfaceTabProps) {
-	const { units, telemetry } = state;
+	const { units, telemetry, hud } = state;
 	const { torqueCurve, topSpeed } = vehicle.powertrain;
 	const facts = [
 		[
@@ -68,6 +72,13 @@ export default function InterfaceTab({ settings, state, vehicle }: InterfaceTabP
 								onChange={(unit) => settings.set("units", { [kind]: unit })}
 							/>
 						))}
+						<Choice
+							label="Painel"
+							hint="No automático, só a velocidade fica quando você passeia. Tecla H"
+							value={hud.mode}
+							options={HUD_OPTIONS}
+							onChange={(mode) => settings.set("hud", { mode })}
+						/>
 						<Toggle
 							label="Telemetria"
 							hint="Dados do carro em tempo real, no lugar do conta-giros. Tecla F2"
