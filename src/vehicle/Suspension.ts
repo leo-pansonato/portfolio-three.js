@@ -3,6 +3,8 @@ import { VehicleSuspensionConfig } from "../data/vehicles/types";
 /** Resultado de uma roda no último `computeForces`; forças ao longo da normal de contato (N) */
 export interface SuspensionWheel {
 	inContact: boolean;
+	/** Comprimento livre, também a extensão máxima (m) */
+	readonly restLength: number;
 	/** Comprimento da suspensão, da fixação ao centro da roda (m) */
 	length: number;
 	/** Compressão a partir do comprimento livre (m; positiva comprimida) */
@@ -61,18 +63,30 @@ export function bumpStopForce(config: Readonly<VehicleSuspensionConfig>, compres
  */
 export default class Suspension {
 	readonly wheels: SuspensionWheel[] = [];
+	/** Valores já com as diferenças de cada eixo: [dianteiro, traseiro] */
+	private readonly axles: readonly Readonly<VehicleSuspensionConfig>[];
 
 	/**
-	 * @param restLength comprimento livre (m), também a extensão máxima
+	 * @param carRestLength comprimento livre (m), antes da diferença de cada eixo
 	 */
 	constructor(
 		private readonly config: Readonly<VehicleSuspensionConfig>,
-		readonly restLength: number,
+		carRestLength: number,
 		wheelCount = 4,
 	) {
+		const { front, rear } = config.axles;
+		this.axles = [front, rear].map(({ spring, compression, rebound, drop }) => ({
+			...config,
+			springRate: config.springRate * spring,
+			compressionDamping: config.compressionDamping * compression,
+			reboundDamping: config.reboundDamping * rebound,
+			maxCompression: config.maxCompression - drop,
+		}));
 		for (let i = 0; i < wheelCount; i++) {
+			const restLength = carRestLength - (i < 2 ? front : rear).drop;
 			this.wheels.push({
 				inContact: false,
+				restLength,
 				length: restLength,
 				compression: 0,
 				compressionRate: 0,
@@ -87,23 +101,24 @@ export default class Suspension {
 
 	/**
 	 * Medição de uma roda no estado atual; sem contato a roda fica estendida
-	 * @param length comprimento (m), limitado a [0, restLength]
+	 * @param length comprimento (m), limitado ao comprimento livre
 	 * @param compressionRate velocidade de compressão (m/s; positiva comprimindo)
 	 */
 	setContact(index: number, inContact: boolean, length: number, compressionRate: number): void {
 		const wheel = this.wheels[index];
 		wheel.inContact = inContact;
-		wheel.length = inContact ? Math.min(this.restLength, Math.max(0, length)) : this.restLength;
-		wheel.compression = this.restLength - wheel.length;
+		wheel.length = inContact ? Math.min(wheel.restLength, Math.max(0, length)) : wheel.restLength;
+		wheel.compression = wheel.restLength - wheel.length;
 		wheel.compressionRate = inContact ? compressionRate : 0;
 	}
 
 	/** Forças de todas as rodas a partir das medições atuais */
 	computeForces(): void {
-		const config = this.config;
-		const wheels = this.wheels;
+		const { wheels, axles } = this;
+		const { antiRollStiffness } = this.config;
 		for (let i = 0; i < wheels.length; i++) {
 			const wheel = wheels[i];
+			const config = axles[i < 2 ? 0 : 1];
 			wheel.springForce = config.springRate * wheel.compression;
 			wheel.damperForce = damperForce(config, wheel.compressionRate);
 			const returning = Math.min(1, Math.max(0, -wheel.compressionRate / BUMP_STOP_RETURN_SPEED));
@@ -111,8 +126,8 @@ export default class Suspension {
 			wheel.antiRollForce = 0;
 		}
 
-		if (wheels.length >= 2) this.applyAntiRoll(0, 1, config.antiRollStiffness.front);
-		if (wheels.length >= 4) this.applyAntiRoll(2, 3, config.antiRollStiffness.rear);
+		if (wheels.length >= 2) this.applyAntiRoll(0, 1, antiRollStiffness.front);
+		if (wheels.length >= 4) this.applyAntiRoll(2, 3, antiRollStiffness.rear);
 
 		for (let i = 0; i < wheels.length; i++) {
 			const wheel = wheels[i];

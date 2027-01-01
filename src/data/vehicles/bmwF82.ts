@@ -1,6 +1,15 @@
 import hulls from "./hulls.json";
 import { CameraMode, VehicleDefinition } from "./types";
 
+const DEGREE = Math.PI / 180;
+/** Estimativa */
+const ALIGNMENT = {
+	camber: { front: -1 * DEGREE, rear: -1.7 * DEGREE },
+	toe: { front: 0, rear: 0 },
+	caster: 7 * DEGREE,
+};
+const STOCK_AXLE = { spring: 1, compression: 1, rebound: 1, drop: 0 };
+
 export const bmwF82: VehicleDefinition = {
 	name: "BMW M4",
 	body: {
@@ -34,6 +43,7 @@ export const bmwF82: VehicleDefinition = {
 		bumpStopStiffness: 1e7,
 		tireStiffness: 270000,
 		antiRollStiffness: { front: 25000, rear: 12000 },
+		axles: { front: STOCK_AXLE, rear: STOCK_AXLE },
 	},
 	tire: {
 		longitudinal: { stiffness: 16, shape: 1.5, peakFriction: 1.16, curvature: 0 },
@@ -44,7 +54,10 @@ export const bmwF82: VehicleDefinition = {
 		// 255 mm na frente, 275 mm atrás
 		axleGrip: { front: 1, rear: 1.12 },
 		looseGrip: 1,
+		// estimativa
+		pressure: { front: 2.2, rear: 2.4 },
 	},
+	alignment: { factory: ALIGNMENT, current: ALIGNMENT },
 	powertrain: {
 		torqueCurve: [
 			{ rpm: 750, torque: 320 },

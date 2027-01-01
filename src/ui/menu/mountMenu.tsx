@@ -23,6 +23,8 @@ export interface MenuActions {
 	selectVehicle(id: string): void;
 	selectTrack(id: TrackId): void;
 	goToGarage(): void;
+	/** Abre a tunagem de um carro do jogador, na garagem */
+	tuneCar(vehicleId: string): void;
 	selectLandscape(id: LandscapeId): void;
 	/** Sorteia outra estrada sem fim e vai para ela */
 	newRoad(): void;

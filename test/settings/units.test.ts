@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decimal, formatLength, formatQuantity, IMPERIAL_UNITS, METRIC_UNITS } from "../../src/settings/units";
+import {
+	decimal,
+	formatLength,
+	formatPressure,
+	formatQuantity,
+	IMPERIAL_UNITS,
+	METRIC_UNITS,
+} from "../../src/settings/units";
 
 /** Os textos usam espaço que não quebra a linha */
 const plain = (text: string) => {
@@ -28,5 +35,7 @@ describe("unidades de medida", () => {
 		expect(plain(formatLength("road", 1609.344, METRIC_UNITS))).toBe("1,6 km");
 		expect(plain(formatLength("road", 1609.344, IMPERIAL_UNITS))).toBe("1,0 mi");
 		expect(plain(formatLength("travel", 0.0508, IMPERIAL_UNITS))).toBe("2,0 pol");
+		expect(plain(formatPressure(2.2, METRIC_UNITS))).toBe("2,2 bar");
+		expect(plain(formatPressure(2.2, IMPERIAL_UNITS))).toBe("31,9 psi");
 	});
 });

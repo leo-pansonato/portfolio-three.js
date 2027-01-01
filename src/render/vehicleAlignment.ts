@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { Vec3 } from "../data/vehicles/types";
+import { Vec3, VehicleDefinition } from "../data/vehicles/types";
 
 const offset = new THREE.Vector3();
+const FORWARD = new THREE.Vector3(1, 0, 0);
 
 /** Põe a carroceria na pose do chassi mais o ajuste do modelo (posição em eixos locais, rotação em rad) */
 export function alignBody(
@@ -29,6 +30,12 @@ export function alignWheel(
 	wheel.quaternion.copy(rotation);
 	if (index % 2 === 1) wheel.rotateY(Math.PI);
 	if (adjustments) rotate(wheel, adjustments.rotation);
+}
+
+/** Giro que inclina a roda `index` pela cambagem, em torno da frente do carro */
+export function camberTilt(index: number, { alignment }: VehicleDefinition): THREE.Quaternion {
+	const { front, rear } = alignment.current.camber;
+	return new THREE.Quaternion().setFromAxisAngle(FORWARD, (index % 2 === 1 ? 1 : -1) * (index < 2 ? front : rear));
 }
 
 function rotate(object: THREE.Object3D, { x, y, z }: Vec3): void {

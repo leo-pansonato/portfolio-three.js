@@ -53,7 +53,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const press = (key: string) => doc.dispatch("keydown", { key });
+const press = (key: string, repeat = false) => doc.dispatch("keydown", { key, repeat });
 const release = (key: string) => doc.dispatch("keyup", { key });
 
 describe("InputManager — InputFrame", () => {
@@ -312,6 +312,20 @@ describe("InputManager — menu e ponteiro", () => {
 		expect(input.frame.throttle).toBe(0);
 		// o botão que já estava apertado no menu não dispara ao voltar
 		expect(camera).not.toHaveBeenCalled();
+	});
+
+	it("quando a tela muda, a seta segurada só volta a valer depois de solta", () => {
+		const input = new InputManager();
+		const commands: string[] = [];
+		input.onMenuCommand = (command) => commands.push(command);
+		input.menuOpen = true;
+		press("ArrowUp");
+		input.awaitRelease();
+		press("ArrowUp", true);
+		expect(commands).toEqual(["up"]);
+		press("ArrowUp");
+		press("ArrowUp", true);
+		expect(commands).toEqual(["up", "up", "up"]);
 	});
 
 	it("setas, Q e E navegam no menu, com repetição, e não dirigem", () => {

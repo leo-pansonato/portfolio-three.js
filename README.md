@@ -53,7 +53,8 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 | Ação | Teclado | Gamepad |
 |---|---|---|
 | Garagem: vaga / destino | ←, → / ↑, ↓ | D-pad |
-| Garagem: dirigir / ver detalhes | Enter ou W / E | A / X ou RT / RB |
+| Garagem: dirigir / tunagem | Enter ou W / E | A / X ou RT / RB |
+| Tunagem: trocar de área / voltar | Q, E / Esc | LB, RB / B |
 | Acelerar / frear e ré | W, ↑ / S, ↓ | RT / LT (analógico) |
 | Direção | A, ← / D, → | Analógico esquerdo |
 | Freio de mão | Espaço | A / X |

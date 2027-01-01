@@ -13,7 +13,7 @@ import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
 import TireMarks from "./TireMarks";
 import TireSmoke from "./TireSmoke";
 import { placeTunnelCar } from "./tunnelLight";
-import { alignBody, alignWheel } from "./vehicleAlignment";
+import { alignBody, alignWheel, camberTilt } from "./vehicleAlignment";
 import VehicleDetails from "./VehicleDetails";
 
 /** Deslize da borracha em que a marca começa e fica plena (m/s) */
@@ -50,6 +50,8 @@ export interface WheelPose {
 	worldQuaternion: THREE.Quaternion;
 	/** Esterço (rad) */
 	steering: number;
+	/** Cambagem, depois do esterço */
+	tilt: THREE.Quaternion;
 	/** Giro (rad) */
 	rotation: number;
 	isInContact: boolean;
@@ -170,24 +172,28 @@ export default class VehicleView {
 		if (this.mesh) this.retireObjects([this.mesh, ...this.wheelMeshes]);
 		this.hideLight();
 
-		this.definition = definition;
-		this.physics = physics;
 		this.details = null;
 		this.brakes = null;
 		this.shadowCaster = null;
-		this.wheelPoses = definition.wheels.adjustments.map((wheel) => ({
+		this.mesh = new THREE.Object3D();
+		this.wheelMeshes = Array.from({ length: VehicleView.WHEEL_COUNT }, () => new THREE.Object3D());
+		this.refit(definition, physics);
+	}
+
+	/** O mesmo carro com outras peças ou ajustes: o modelo continua, e só as rodas e a altura mudam */
+	refit(definition: VehicleDefinition, physics: VehiclePhysics): void {
+		this.definition = definition;
+		this.physics = physics;
+		this.wheelPoses = definition.wheels.adjustments.map((wheel, i) => ({
 			connectionPoint: new THREE.Vector3(wheel.position.x, wheel.position.y, wheel.position.z),
 			worldPosition: new THREE.Vector3(),
 			worldQuaternion: new THREE.Quaternion(),
 			steering: 0,
+			tilt: camberTilt(i, definition),
 			rotation: 0,
 			isInContact: false,
 			suspensionLength: definition.physics.suspensionRestLength,
 		}));
-
-		this.mesh = new THREE.Object3D();
-		this.wheelMeshes = Array.from({ length: VehicleView.WHEEL_COUNT }, () => new THREE.Object3D());
-
 		// o PhysicsWorld sincroniza o placeholder com o chassi
 		this.physicsWorld.addEntity(physics.chassisBody, this.mesh);
 	}
@@ -333,7 +339,8 @@ export default class VehicleView {
 		this.updateScan(deltaTime);
 		if (this.details) this.details.seenFromInside = this.interior;
 		placeTunnelCar(this.renderPosition, this.renderQuaternion, this.definition.physics.size);
-		this.details?.update(this.physics.telemetry, this.wheelPoses[0].steering, deltaTime);
+		const steering = 0.5 * (this.wheelPoses[0].steering + this.wheelPoses[1].steering);
+		this.details?.update(this.physics.telemetry, steering, deltaTime);
 		this.brakes?.update(this.physics.telemetry.wheels, deltaTime);
 		this.updateTireEffects(deltaTime);
 		this.updateBrakeSparks(deltaTime);
@@ -479,7 +486,7 @@ export default class VehicleView {
 		this.tempSpinQuat.setFromAxisAngle(VehicleView.AXIS_Z, -pose.rotation);
 
 		pose.worldQuaternion.copy(this.tempQuaternion);
-		pose.worldQuaternion.multiply(this.tempSteeringQuat);
+		pose.worldQuaternion.multiply(this.tempSteeringQuat).multiply(pose.tilt);
 		pose.worldQuaternion.multiply(this.tempSpinQuat);
 	}
 

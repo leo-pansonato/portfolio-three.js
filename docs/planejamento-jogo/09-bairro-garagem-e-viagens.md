@@ -57,7 +57,7 @@ O mínimo para provar a ligação: praça, pedestal, placas, uma garagem de visi
 - O carro em foco só entra em uso ao confirmar, e o destino é escolhido na própria tela da garagem até o bairro existir.
 - O arco leva cerca de 0,9 s e pode ser interrompido. Com menos movimento, vira corte.
 - Os carros parados usam o modelo completo: com três vagas, cabe no orçamento. O modelo simplificado fica para os andares.
-- A inspeção usa as tomadas da abertura; a câmera livre em volta do carro não foi feita.
+- As tomadas de detalhe ficaram só na abertura; no lugar da inspeção, entrou a tunagem ([10](10-progressao-e-economia.md#tunagem)), com vistas de cada parte do carro. A câmera livre não foi feita.
 - Medido na RTX 3050 em 1080p, qualidade Média: 3,4 ms de placa de vídeo por quadro, e nenhum quadro acima de 20 ms ao trocar de vaga, entrar no carro e abrir o portão, com os dois carros.
 
 ### Para cima

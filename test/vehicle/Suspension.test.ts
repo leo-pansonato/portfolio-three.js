@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { VehicleSuspensionConfig } from "../../src/data/vehicles/types";
 import Suspension, { bumpStopForce, damperForce } from "../../src/vehicle/Suspension";
 
+const AXLE = { spring: 1, compression: 1, rebound: 1, drop: 0 };
 const CONFIG: VehicleSuspensionConfig = {
 	springRate: 40000,
 	compressionDamping: 2000,
@@ -11,6 +12,7 @@ const CONFIG: VehicleSuspensionConfig = {
 	bumpStopStiffness: 1e7,
 	tireStiffness: 250000,
 	antiRollStiffness: { front: 10000, rear: 5000 },
+	axles: { front: AXLE, rear: AXLE },
 };
 const REST = 0.5;
 
@@ -43,6 +45,18 @@ describe("Suspension — forças por roda", () => {
 
 		expect(suspension.wheels[0].springForce + suspension.wheels[0].damperForce).toBeLessThan(0);
 		expect(suspension.wheels[0].force).toBe(0);
+	});
+
+	it("cada eixo tem a mola, o amortecedor e o comprimento dele", () => {
+		const front = { spring: 2, compression: 3, rebound: 1, drop: 0.02 };
+		const suspension = new Suspension({ ...CONFIG, axles: { front, rear: AXLE } }, REST);
+		for (const i of [0, 2]) suspension.setContact(i, true, 0.4, 0.1);
+		suspension.computeForces();
+		const [wheel, , rear] = suspension.wheels;
+		expect(wheel.restLength).toBeCloseTo(0.48, 12);
+		expect(wheel.springForce).toBeCloseTo(2 * 40000 * 0.08, 6);
+		expect(wheel.damperForce).toBeCloseTo(3 * rear.damperForce, 6);
+		expect(rear.springForce).toBeCloseTo(4000, 6);
 	});
 
 	it("sem contato: roda estendida e sem força", () => {

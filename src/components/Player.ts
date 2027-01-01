@@ -70,12 +70,14 @@ export default class Player extends Entity {
 
 		this.currentVehicleId = vehicleId;
 		this.initVehicle();
+		this.view.setVehicle(this.vehicleData, this.physics);
+		this.mesh = this.view.mesh;
 		this.addToScene();
 		void this.loadVehicle();
 	}
 
 	/**
-	 * Cria definição, estado, controle, física e placeholders visuais do veículo atual
+	 * Cria definição, estado, controle e física do veículo atual
 	 */
 	private initVehicle(): void {
 		const stock = getVehicleDefinition(this.currentVehicleId);
@@ -100,9 +102,6 @@ export default class Player extends Entity {
 			this.physics.updateVehicle(dt);
 		};
 		this.physicsManager.addPreStepCallback(this.physicsPreStepCallback);
-
-		this.view.setVehicle(definition, this.physics);
-		this.mesh = this.view.mesh;
 	}
 
 	private async loadVehicle(): Promise<void> {
@@ -146,24 +145,34 @@ export default class Player extends Entity {
 			return false;
 		}
 
-		const position = this.physics.chassisBody.getPosition(new THREE.Vector3());
-		const { x, z } = this.physics.forwardDirection();
-		this.cleanupCurrentVehicle();
 		this.currentVehicleId = vehicleId;
-		this.initVehicle();
-		this.physics.placeOnSurface(position, { x, z });
-
+		this.rebuild();
+		this.view.setVehicle(this.vehicleData, this.physics);
+		this.mesh = this.view.mesh;
 		return this.loadVehicle();
 	}
 
 	/**
 	 * Remonta o carro no lugar em que está, parado, se as peças ou os ajustes mudaram
-	 * @returns true se remontou
 	 */
-	refit(): boolean {
-		if (sameBuild(this.buildOf(this.currentVehicleId), this.build)) return false;
-		void this.changeVehicle(this.currentVehicleId);
-		return true;
+	refit(): void {
+		if (!this.isOutdated) return;
+		this.rebuild();
+		this.view.refit(this.vehicleData, this.physics);
+	}
+
+	/** Troca a física do carro, parado no mesmo lugar */
+	private rebuild(): void {
+		const position = this.physics.chassisBody.getPosition(new THREE.Vector3());
+		const { x, z } = this.physics.forwardDirection();
+		this.cleanupCurrentVehicle();
+		this.initVehicle();
+		this.physics.placeOnSurface(position, { x, z });
+	}
+
+	/** As peças ou os ajustes guardados não são os que o carro tem */
+	get isOutdated(): boolean {
+		return !sameBuild(this.buildOf(this.currentVehicleId), this.build);
 	}
 
 	/** Volta parado ao último ponto seguro da via; onde não há via, endireita o carro no lugar */

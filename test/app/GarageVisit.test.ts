@@ -8,7 +8,7 @@ import { createInputFrame } from "../../src/input/InputFrame";
 const [M4, G63] = ["bmw_f82", "mercedes_g63"];
 
 function setup(owned: readonly string[] = [M4, G63]) {
-	const world = { night: false, cars: owned };
+	const world = { night: false, cars: owned, borrowed: false };
 	const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
 	const player = {
 		vehicleId: M4,
@@ -18,7 +18,7 @@ function setup(owned: readonly string[] = [M4, G63]) {
 		arrive: vi.fn(({ x, z }: { x: number; z: number }) => pose.position.set(x, 0, z)),
 		getDefinition: () => VEHICLE_DEFINITIONS[player.vehicleId],
 	};
-	const view = { lookAt: vi.fn() };
+	const view = { lookAt: vi.fn(), show: vi.fn() };
 	const camera = {
 		garage: view,
 		enterGarage: vi.fn(),
@@ -40,6 +40,7 @@ function setup(owned: readonly string[] = [M4, G63]) {
 	const track = { openGate: vi.fn(), castShadows: vi.fn() };
 	const events = {
 		cars: () => world.cars,
+		owns: (id) => world.cars.includes(id) && !world.borrowed,
 		definition: (id) => VEHICLE_DEFINITIONS[id],
 		isNight: () => world.night,
 		takeCar: vi.fn((id: string) => {
@@ -130,7 +131,7 @@ describe("GarageVisit", () => {
 	it("de madrugada, o pedido de dirigir espera o cenário; escolher outra vaga o cancela", () => {
 		const scene = setup();
 		scene.world.night = true;
-		scene.visit.enter("details");
+		scene.visit.enter();
 		scene.visit.command("confirm");
 		scene.step();
 		expect(state(scene).phase).toBe("choosing");
@@ -157,6 +158,75 @@ describe("GarageVisit", () => {
 		expect(state(scene).phase).toBe("choosing");
 		scene.visit.startOpening();
 		expect(scene.opening.start).toHaveBeenCalledOnce();
+	});
+
+	it("do passeio da abertura não se dirige: clique, tecla e acelerador só levam à vaga", () => {
+		const ways: ((scene: ReturnType<typeof setup>) => unknown)[] = [
+			({ visit }) => visit.choose(),
+			({ visit }) => visit.command("confirm"),
+			({ visit }) => visit.command("right"),
+			({ visit }) => visit.back(),
+			({ step }) => (step(0), step(1), step(1)),
+		];
+		for (const skip of ways) {
+			const scene = setup();
+			scene.visit.enter("details");
+			scene.visit.startOpening();
+			scene.visit.drive();
+			expect(state(scene).phase).toBe("details");
+			skip(scene);
+			expect(state(scene)).toMatchObject({ phase: "choosing", focus: 0 });
+			expect(scene.camera.stopInspection).toHaveBeenCalledOnce();
+			expect(scene.events.onStart).not.toHaveBeenCalled();
+		}
+	});
+
+	it("a tunagem põe o carro em foco em uso, não deixa dirigir e volta para a mesma vaga", () => {
+		const scene = setup();
+		const { visit } = scene;
+		visit.enter();
+		visit.command("right");
+		visit.command("nextTab");
+		expect(state(scene)).toMatchObject({ phase: "tuning", focus: 1 });
+		expect(scene.player.vehicleId).toBe(G63);
+		scene.step(0);
+		expect(scene.step(1)).toMatchObject({ throttle: 0, handbrake: true });
+		visit.refresh();
+		expect(state(scene).phase).toBe("tuning");
+
+		// com a tela aberta, as teclas são dela; sem ela, voltar sai da tunagem
+		const onCommand = vi.fn();
+		visit.store.onCommand = onCommand;
+		visit.command("left");
+		expect(visit.back()).toBe(true);
+		expect(onCommand.mock.calls.flat()).toEqual(["left", "back"]);
+		visit.store.onCommand = null;
+		expect(visit.back()).toBe(true);
+		expect(state(scene)).toMatchObject({ phase: "choosing", focus: 1 });
+		expect(scene.view.show).toHaveBeenLastCalledWith("bay");
+		expect(visit.back()).toBe(false);
+	});
+
+	it("pedida de madrugada, a tunagem abre quando o cenário aparece", () => {
+		const scene = setup();
+		scene.world.night = true;
+		scene.visit.enter();
+		scene.visit.lookAtCar(G63);
+		scene.visit.tune();
+		scene.step();
+		expect(state(scene).phase).toBe("choosing");
+		scene.world.night = false;
+		scene.step();
+		expect(state(scene)).toMatchObject({ phase: "tuning", focus: 1 });
+	});
+
+	it("um carro que ainda não é do jogador não abre a tunagem: leva à compra", () => {
+		const scene = setup();
+		scene.world.borrowed = true;
+		scene.visit.enter();
+		scene.visit.tune();
+		expect(state(scene).phase).toBe("choosing");
+		expect(scene.events.openShop).toHaveBeenCalledExactlyOnceWith(M4);
 	});
 
 	it("passar do portão avisa uma vez; voltar a escolher recomeça a visita", () => {

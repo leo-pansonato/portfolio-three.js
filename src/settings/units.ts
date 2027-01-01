@@ -83,6 +83,11 @@ export function formatQuantity<K extends keyof UnitSettings>(kind: K, value: num
 	return withUnit(value, UNITS[kind][units[kind]]);
 }
 
+/** Pressão do pneu: bar com a velocidade em km/h, libras em mph */
+export function formatPressure(bar: number, { speed }: UnitSettings): string {
+	return speed === "mph" ? `${decimal(bar * 14.5038, 1)}\u00a0psi` : `${decimal(bar, 1)}\u00a0bar`;
+}
+
 /** @param meters distância (m): `road` = percurso, `place` = posição e altura, `travel` = curso da suspensão */
 export function formatLength(kind: keyof (typeof LENGTHS)["kmh"], meters: number, units: UnitSettings): string {
 	return withUnit(meters, LENGTHS[units.speed][kind]);

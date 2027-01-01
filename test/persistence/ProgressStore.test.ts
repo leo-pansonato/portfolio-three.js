@@ -107,6 +107,41 @@ describe("ProgressStore", () => {
 		expect(finishRun(opened.progress, "livre", run).runs.livre).toHaveLength(2);
 	});
 
+	it("quem tinha uma peça que foi dividida fica com todas as que saíram dela, sem pagar de novo", () => {
+		const old = {
+			...EMPTY_PROGRESS,
+			garage: ["bmw_f82"],
+			cars: {
+				bmw_f82: {
+					distance: 10,
+					owned: { engine: [1, 3], aerodynamics: [2] },
+					installed: {
+						tires: 0,
+						engine: 3,
+						transmission: 0,
+						brakes: 0,
+						suspension: 0,
+						weight: 0,
+						aerodynamics: 2,
+					},
+					setups: [{ rideHeight: -10, frontBar: 20 }, null, null],
+					setup: 0,
+				},
+			},
+		};
+		const opened = openRecord({ version: 6, savedAt: "", progress: old });
+		const car = opened.state === "bom" ? opened.progress.cars.bmw_f82 : null;
+		expect(car?.owned).toEqual({
+			engine: [1, 3],
+			exhaust: [1, 3],
+			turbo: [1, 3],
+			frontAero: [2],
+			rearAero: [2],
+		});
+		expect(car?.installed).toMatchObject({ exhaust: 3, turbo: 3, engine: 3, rearAero: 2, frontBar: 0 });
+		expect(car?.setups[0]).toMatchObject({ frontHeight: -10, rearHeight: -10, frontBar: 20 });
+	});
+
 	it("repetir a mesma transação dez vezes, junto ou depois de reabrir, não altera o saldo", async () => {
 		const disk = new MemoryStorage();
 		const store = await open(disk);
