@@ -1,0 +1,69 @@
+/* Símbolos de teclas e botões, no tamanho do texto em volta */
+.prompt-legend {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em 1.5em;
+	margin: 0;
+}
+
+.prompt {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+	white-space: nowrap;
+}
+
+.prompt-glyph {
+	flex: none;
+	width: 1.75em;
+	height: 1.75em;
+	vertical-align: middle;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.prompt-ring {
+	stroke-opacity: 0.55;
+}
+
+.prompt-dot,
+.prompt-arm {
+	fill: currentColor;
+}
+
+.prompt-cross {
+	stroke-opacity: 0.55;
+}
+
+.prompt-letter {
+	fill: currentColor;
+	stroke: none;
+	font-size: 12.5px;
+	font-weight: 800;
+	text-anchor: middle;
+	dominant-baseline: central;
+}
+
+.prompt-letter--on {
+	fill: #14110f;
+	font-size: 9px;
+}
+
+.prompt-cap,
+.prompt kbd {
+	display: inline-block;
+	min-width: 1.7em;
+	padding: 0.1em 0.45em;
+	border: 1px solid;
+	border-color: color-mix(in srgb, currentColor 45%, transparent);
+	border-radius: 0.35em;
+	font-size: 0.88em;
+	font-weight: 700;
+	line-height: 1.35;
+	text-align: center;
+	white-space: nowrap;
+}

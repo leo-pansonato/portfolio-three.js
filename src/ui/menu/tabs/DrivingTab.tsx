@@ -1,9 +1,9 @@
 import type { VehicleDefinition } from "../../../data/vehicles";
-import { keyLabel, resolveKeys } from "../../../settings/keys";
 import { COUNTER_STEER_RANGES, STEERING_RANGES } from "../../../settings/settings";
 import type { StabilityLevel } from "../../../vehicle/assists/DriverAssists";
 import { TRANSMISSION_MODES } from "../../../vehicle/GearSelector";
 import { TRANSMISSION_NAMES } from "../../format";
+import { useControlName } from "../../prompts/Prompt";
 import { Choice, Range, SkewButton, Toggle } from "../controls";
 import { CUSTOM_SUMMARY, DRIVE_PRESETS, findPreset } from "../drivePresets";
 import { TabProps } from "./TabProps";
@@ -46,8 +46,9 @@ interface DrivingTabProps extends TabProps {
 export default function DrivingTab({ settings, state, vehicleId, vehicle }: DrivingTabProps) {
 	const assists = state.vehicles[vehicleId];
 	const preset = findPreset(assists);
-	const { shiftUp, shiftDown } = resolveKeys(state.keys);
-	const shiftKeys = `${keyLabel(shiftUp[0] ?? "—")} sobe e ${keyLabel(shiftDown[0] ?? "—")} reduz`;
+	const controlName = useControlName();
+	const [shiftUp, shiftDown] = [controlName("shiftUp"), controlName("shiftDown")];
+	const shiftKeys = shiftUp ? `${shiftUp} sobe e ${shiftDown} reduz` : "Você troca as marchas";
 	return (
 		<>
 			<h2>Direção do {vehicle.name}</h2>

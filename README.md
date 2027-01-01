@@ -52,8 +52,10 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 
 | Ação | Teclado | Gamepad |
 |---|---|---|
-| Garagem: vaga / destino | ←, → / ↑, ↓ | D-pad |
-| Garagem: dirigir / tunagem | Enter ou W / E | A / X ou RT / RB |
+| Menus: escolher / voltar / trocar de aba | Enter / Esc / Q, E | A / B / LB, RB (Cruz / Círculo / L1, R1) |
+| Menus: atalhos do botão marcado / rolar | T, Z / roda | X, Y / analógico direito |
+| Garagem: vaga / destino | ←, → ou Q, E / ↑, ↓ | D-pad ou LB, RB / D-pad |
+| Garagem: dirigir / tunagem | Enter ou W / T | A ou RT / X (Cruz / Quadrado) |
 | Tunagem: trocar de área / voltar | Q, E / Esc | LB, RB / B |
 | Acelerar / frear e ré | W, ↑ / S, ↓ | RT / LT (analógico) |
 | Direção | A, ← / D, → | Analógico esquerdo |
@@ -73,6 +75,8 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 | Estabilidade: ligada, modo esportivo, desligada | T | — |
 | Controle de tração liga/desliga | Y | — |
 | ABS liga/desliga | B | — |
+
+Funciona com controles de PS5, PS4, Xbox e Nintendo, e com genéricos. A tela troca sozinha entre teclas e botões conforme o que está em uso, com os símbolos do controle ligado. Em Esc > Controles dá para trocar teclas e botões, escolher um esquema, os símbolos e a força da vibração, e ensinar os botões de um controle que o navegador não reconhece. A vibração depende do navegador: Firefox e Safari no iPhone não a oferecem.
 
 ## Build e verificações
 

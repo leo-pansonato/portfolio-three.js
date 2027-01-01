@@ -197,12 +197,6 @@
 	outline-color: var(--menu-ink);
 }
 
-/* Teclas */
-.garage-keys {
-	margin: 0;
-	word-spacing: calc(var(--u) * 3);
-}
-
 /* Passeio da abertura: a tela inteira é o botão */
 .garage-tour {
 	position: absolute;
@@ -212,23 +206,6 @@
 	cursor: pointer;
 	outline: none;
 	pointer-events: auto;
-}
-
-.garage-keys kbd {
-	display: inline-block;
-	min-width: calc(var(--u) * 26);
-	margin-left: calc(var(--u) * 14);
-	padding: calc(var(--u) * 2) calc(var(--u) * 7);
-	border: 1px solid rgba(255, 255, 255, 0.4);
-	border-radius: calc(var(--u) * 5);
-	font-size: calc(var(--u) * 15);
-	font-weight: 700;
-	text-align: center;
-}
-
-.garage-keys kbd:first-child,
-.garage-keys kbd + kbd {
-	margin-left: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

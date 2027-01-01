@@ -4,6 +4,7 @@ import "./hud.css";
 
 import Hud from "./components/Hud";
 import HudStore from "./HudStore";
+import { PromptContext, PromptSource } from "./prompts/Prompt";
 import { hudCssVariables } from "./tokens";
 
 /** HUD montado: o jogo escreve `store.frame` e chama `store.publish(dt)` uma vez por quadro */
@@ -15,7 +16,7 @@ export interface MountedHud {
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 /** Monta o HUD de corrida em `container` (camada DOM sobre o canvas) */
-export function mountHud(container: HTMLElement): MountedHud {
+export function mountHud(container: HTMLElement, prompts: PromptSource): MountedHud {
 	for (const [name, value] of Object.entries(hudCssVariables())) container.style.setProperty(name, value);
 
 	const media = window.matchMedia?.(REDUCED_MOTION_QUERY);
@@ -24,7 +25,11 @@ export function mountHud(container: HTMLElement): MountedHud {
 	media?.addEventListener("change", onMotionChange);
 
 	const root = createRoot(container);
-	root.render(<Hud store={store} />);
+	root.render(
+		<PromptContext value={prompts}>
+			<Hud store={store} />
+		</PromptContext>,
+	);
 
 	return {
 		store,

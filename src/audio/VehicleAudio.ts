@@ -95,6 +95,8 @@ export default class VehicleAudio {
 	private definition: Readonly<VehicleDefinition> | null = null;
 	private readonly stage = new SoundStage();
 	private readonly hearing: Hearing = { gain: 0, cutoff: 0, pan: 0 };
+	/** Batida nova neste quadro (0–1), com ou sem som */
+	impact = 0;
 	private readonly impacts = new ContactImpactDetector();
 	private readonly engineEvents = new EngineEventDetector();
 
@@ -152,8 +154,8 @@ export default class VehicleAudio {
 
 	update(deltaTime: number): void {
 		const context = this.context;
+		const impact = (this.impact = this.impacts.update(this.contacts, this.vehicle.physics.chassisBody, deltaTime));
 		if (!context || context.state !== "running") return;
-		const impact = this.impacts.update(this.contacts, this.vehicle.physics.chassisBody, deltaTime);
 
 		const definition = this.vehicle.getDefinition();
 		const telemetry = this.vehicle.getTelemetry();
@@ -211,9 +213,11 @@ export default class VehicleAudio {
 		this.device ??= new AudioContext(CONTEXT_OPTIONS);
 	}
 
-	private start(): void {
+	/** Liga o som; só vale dentro de um toque, tecla ou botão do jogador */
+	start(): void {
 		if (this.context) {
-			this.applySuspension();
+			// o navegador também o interrompe sozinho: uma ligação, outro aplicativo
+			if (this.context.state !== "running") this.applySuspension();
 			return;
 		}
 		this.prepare();
@@ -221,7 +225,6 @@ export default class VehicleAudio {
 		this.context = context;
 		// só dentro do toque do jogador o navegador deixa o som começar
 		void context.resume();
-		window.removeEventListener("pointerdown", this.startBound);
 		this.build(context);
 		this.applySuspension();
 	}
