@@ -1,10 +1,14 @@
 import { VehicleDefinition } from "../data/vehicles/types";
+import { Viewpoint } from "../camera/viewpoint";
 import { PhysicsBody } from "../physics/PhysicsWorld";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
 import BodyContactSampler from "./BodyContactSampler";
+import CabinAcoustics from "./CabinAcoustics";
 import ContactImpactDetector, { ContactEventSource } from "./ContactImpactDetector";
 import EngineEventDetector from "./EngineEventDetector";
 import SampledEngine from "./SampledEngine";
+import SoundSource from "./SoundSource";
+import SoundStage, { Hearing, SoundPose, SourceName } from "./SoundStage";
 import surfaceWorkletUrl from "./surface.worklet.ts?worker&url";
 import { computeVehicleSound, createVehicleSoundParams, VehicleSoundParams } from "./vehicleSound";
 
@@ -13,15 +17,24 @@ export interface VehicleAudioSource {
 	getTelemetry(): Readonly<VehicleTelemetry>;
 	getDefinition(): Readonly<VehicleDefinition>;
 	readonly physics: { readonly chassisBody: PhysicsBody };
+	/** Pose do carro no quadro */
+	readonly chassisPose: SoundPose;
 }
 
 const ENGINE_BUS_GAIN = 0.5;
+/** Motor e escapamento somam a mesma gravação: este nível devolve à câmera de trás o volume dela */
+const SPLIT_GAIN = 0.8;
 const SURFACE_BUS_GAIN = 0.4;
 /** Nível do motor por amostras (o banco guarda a dinâmica da gravação: lenta baixa, carga alta) */
 const SAMPLED_ENGINE_GAIN = 1;
-/** Sons de fora ouvidos na cabine: corte dos agudos (Hz) e nível; ao ar livre, sem filtro */
-const CABIN = { cutoff: 1500, gain: 0.6 };
-const OUTSIDE = { cutoff: 20000, gain: 1 };
+/**
+ * A mesma gravação soa em dois lugares: na frente, a parte mecânica e a admissão (médios e agudos); atrás, o
+ * escapamento (graves). Ganhos dos graves e dos agudos (dB) e a frequência em que cada um começa (Hz).
+ */
+const TONES = {
+	engine: { bass: [220, -8], treble: [2200, 3] },
+	exhaust: { bass: [160, 2], treble: [3200, -3] },
+} as const;
 /** Volumes escolhidos pelo jogador (0–1) */
 export interface AudioVolumes {
 	master: number;
@@ -42,13 +55,13 @@ const SUSPEND_DELAY = 150;
 const PREVIEW_TIME = 1200;
 /** Batida que abaixa o motor por um instante: quanto (fração, na mais forte) e constantes de tempo (s) */
 const DUCK = { depth: 0.6, hold: 0.12, attack: 0.008, release: 0.35 };
-/** Constante de tempo da passagem entre cabine e exterior (s) */
-const CABIN_TIME = 0.05;
 
 /**
  * Áudio do veículo em Web Audio, em dois barramentos: o motor (SampledEngine e EngineEventDetector) com o próprio
- * compressor, e os sons de fora (pneus, piso e vento, no SurfaceSynth), abafados na câmera interna. Separados, um pneu
- * cantando não abaixa o motor. As batidas (BodyContactSampler) chegam pela estrutura e soam iguais dentro e fora. A síntese roda na thread de áudio; aqui só se passam parâmetros por quadro.
+ * compressor, e pneus, piso e vento (SurfaceSynth). Separados, um pneu cantando não abaixa o motor. Cada som sai do seu
+ * lugar no carro (SoundStage): motor na frente, escapamento atrás, pneus em cada eixo. A câmera muda o nível, o lado e o
+ * abafamento de cada um, e a cabine tem acústica própria (CabinAcoustics). As batidas (BodyContactSampler) chegam pela
+ * estrutura: só o lado muda. A síntese roda na thread de áudio; aqui só se passam parâmetros por quadro.
  * O `AudioContext` só nasce no primeiro gesto (política de autoplay).
  */
 export default class VehicleAudio {
@@ -59,13 +72,16 @@ export default class VehicleAudio {
 	private previewTimer = 0;
 	private suspendTimer = 0;
 	private readonly volumes: AudioVolumes = { master: 1, engine: 1, surface: 1 };
-	private interior = false;
+	private viewpoint: Viewpoint = "outside";
 	private masterBus!: GainNode;
 	private engineBus!: GainNode;
 	private engineDuck!: GainNode;
-	private surfaceBus!: GainNode;
 	private surfaceVolume!: GainNode;
-	private cabinFilter!: BiquadFilterNode;
+	private bodyVolume!: GainNode;
+	private cabin!: CabinAcoustics;
+	private sources: Record<SourceName, SoundSource> | null = null;
+	/** Vento e piso */
+	private air!: SoundSource;
 	private surface: AudioWorkletNode | null = null;
 	/** Parâmetro do worklet e o campo de `params` que o alimenta */
 	private surfaceParams: { param: AudioParam; name: keyof VehicleSoundParams }[] = [];
@@ -74,6 +90,8 @@ export default class VehicleAudio {
 
 	private readonly params = createVehicleSoundParams();
 	private definition: Readonly<VehicleDefinition> | null = null;
+	private readonly stage = new SoundStage();
+	private readonly hearing: Hearing = { gain: 0, cutoff: 0, pan: 0 };
 	private readonly impacts = new ContactImpactDetector();
 	private readonly engineEvents = new EngineEventDetector();
 
@@ -83,6 +101,8 @@ export default class VehicleAudio {
 	constructor(
 		private readonly vehicle: VehicleAudioSource,
 		private readonly contacts: ContactEventSource,
+		/** A câmera: é dela que se ouve */
+		private readonly listener: SoundPose,
 	) {
 		window.addEventListener("keydown", this.startBound);
 		window.addEventListener("pointerdown", this.startBound);
@@ -122,11 +142,9 @@ export default class VehicleAudio {
 		this.previewTimer = 0;
 	}
 
-	/** Câmera dentro da cabine: abafa os sons de fora */
-	setInterior(interior: boolean): void {
-		if (interior === this.interior) return;
-		this.interior = interior;
-		if (this.context) this.applyCabin(CABIN_TIME);
+	/** De onde o jogador vê o carro: decide a acústica */
+	setViewpoint(viewpoint: Viewpoint): void {
+		this.viewpoint = viewpoint;
 	}
 
 	update(deltaTime: number): void {
@@ -153,8 +171,19 @@ export default class VehicleAudio {
 
 		computeVehicleSound(telemetry, definition, this.params);
 		for (const { param, name } of this.surfaceParams) param.value = this.params[name];
-		if (impact > 0) this.duckEngine(this.body!.hit(impact));
-		this.body!.setScrape(this.impacts.scrape);
+		this.stage.update(this.listener, this.vehicle.chassisPose, definition.physics.size.x, this.viewpoint);
+		this.placeSources();
+		if (impact > 0) this.duckEngine(this.body!.hit(impact, this.stage.panTo(this.impacts.impactPoint)));
+		this.body!.setScrape(this.impacts.scrape, this.stage.panTo(this.impacts.scrapePoint));
+	}
+
+	private placeSources(): void {
+		const { stage, hearing, sources } = this;
+		for (const name in sources) {
+			sources[name as SourceName].place(stage.hear(name as SourceName, hearing));
+		}
+		this.air.place(stage.hearAir(hearing));
+		this.cabin.enclosed = this.viewpoint === "cabin";
 	}
 
 	dispose(): void {
@@ -208,38 +237,65 @@ export default class VehicleAudio {
 		const now = this.context!.currentTime;
 		const { master, engine, surface } = this.volumes;
 		if (!this.silent) this.masterBus.gain.setTargetAtTime(master * master, now, FADE_TIME);
-		this.engineBus.gain.setTargetAtTime(engine * engine, now, FADE_TIME);
-		this.surfaceVolume.gain.setTargetAtTime(surface * surface, now, FADE_TIME);
+		this.engineBus.gain.setTargetAtTime(engine * engine * SPLIT_GAIN, now, FADE_TIME);
+		this.surfaceVolume.gain.setTargetAtTime(surface * surface * SURFACE_BUS_GAIN, now, FADE_TIME);
+		this.bodyVolume.gain.setTargetAtTime(surface * surface, now, FADE_TIME);
 	}
 
 	private build(context: AudioContext): void {
 		this.masterBus = context.createGain();
 		this.masterBus.gain.value = 0;
 		this.masterBus.connect(context.destination);
+		this.cabin = new CabinAcoustics(context, this.masterBus);
 		// o volume do motor vem depois do compressor, para não mudar o timbre
 		this.engineBus = context.createGain();
 		this.engineDuck = context.createGain();
-		this.engineBus.connect(this.engineDuck).connect(this.masterBus);
+		this.engineBus.connect(this.engineDuck).connect(this.cabin.input);
 		const compressor = context.createDynamicsCompressor();
-		compressor.connect(this.engineBus);
 		const engineInput = context.createGain();
 		engineInput.gain.value = ENGINE_BUS_GAIN;
 		engineInput.connect(compressor);
 		this.sampledEngine = new SampledEngine(context, engineInput);
 
 		this.surfaceVolume = context.createGain();
-		this.surfaceVolume.connect(this.masterBus);
-		this.body = new BodyContactSampler(context, this.surfaceVolume);
-		this.surfaceBus = context.createGain();
-		this.surfaceBus.connect(this.surfaceVolume);
-		this.cabinFilter = context.createBiquadFilter();
-		this.cabinFilter.type = "lowpass";
-		this.cabinFilter.Q.value = 0;
-		this.cabinFilter.connect(this.surfaceBus);
-		this.applyCabin(0.001);
+		this.surfaceVolume.connect(this.cabin.input);
+		this.bodyVolume = context.createGain();
+		this.bodyVolume.connect(this.masterBus);
+		this.body = new BodyContactSampler(context, this.bodyVolume);
+
+		this.sources = {
+			engine: new SoundSource(context, this.engineBus),
+			exhaust: new SoundSource(context, this.engineBus),
+			frontTires: new SoundSource(context, this.surfaceVolume),
+			rearTires: new SoundSource(context, this.surfaceVolume),
+		};
+		this.air = new SoundSource(context, this.surfaceVolume);
+		// os estalos, no segundo canal, só saem pelo escapamento
+		const channels = context.createChannelSplitter(2);
+		compressor.connect(channels);
+		const exhaust = this.createTone(context, TONES.exhaust, this.sources.exhaust);
+		channels.connect(this.createTone(context, TONES.engine, this.sources.engine), 0);
+		channels.connect(exhaust, 0);
+		channels.connect(exhaust, 1);
 		this.createSurface(context).catch((error: unknown) => {
 			console.warn("Sons de pneus e vento indisponíveis", error);
 		});
+	}
+
+	/** Reforço de graves e agudos diante de uma fonte; devolve a entrada */
+	private createTone(
+		context: AudioContext,
+		tone: (typeof TONES)[keyof typeof TONES],
+		source: SoundSource,
+	): AudioNode {
+		const bass = context.createBiquadFilter();
+		bass.type = "lowshelf";
+		[bass.frequency.value, bass.gain.value] = tone.bass;
+		const treble = context.createBiquadFilter();
+		treble.type = "highshelf";
+		[treble.frequency.value, treble.gain.value] = tone.treble;
+		bass.connect(treble).connect(source.input);
+		return bass;
 	}
 
 	/** @param level nível da batida (cerca de 0–1) */
@@ -255,18 +311,17 @@ export default class VehicleAudio {
 	private async createSurface(context: AudioContext): Promise<void> {
 		await context.audioWorklet.addModule(surfaceWorkletUrl);
 		if (context !== this.context) return;
-		const node = new AudioWorkletNode(context, "surface", { numberOfInputs: 0, outputChannelCount: [1] });
-		node.connect(this.cabinFilter);
+		const node = new AudioWorkletNode(context, "surface", {
+			numberOfInputs: 0,
+			numberOfOutputs: 3,
+			outputChannelCount: [1, 1, 1],
+		});
+		[this.sources!.frontTires, this.sources!.rearTires, this.air].forEach(({ input }, output) =>
+			node.connect(input, output),
+		);
 		this.surface = node;
 		for (const name of Object.keys(this.params) as (keyof VehicleSoundParams)[]) {
 			this.surfaceParams.push({ param: node.parameters.get(name)!, name });
 		}
-	}
-
-	private applyCabin(time: number): void {
-		const { cutoff, gain } = this.interior ? CABIN : OUTSIDE;
-		const now = this.context!.currentTime;
-		this.cabinFilter.frequency.setTargetAtTime(cutoff, now, time);
-		this.surfaceBus.gain.setTargetAtTime(gain * SURFACE_BUS_GAIN, now, time);
 	}
 }

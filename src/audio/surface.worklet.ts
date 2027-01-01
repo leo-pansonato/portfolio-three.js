@@ -8,7 +8,7 @@ declare function registerProcessor(name: string, processor: new () => AudioWorkl
 
 const PARAMETERS = Object.keys(createVehicleSoundParams()) as (keyof VehicleSoundParams)[];
 
-/** Roda o `SurfaceSynth` na thread de áudio */
+/** Roda o `SurfaceSynth` na thread de áudio, em três saídas: pneus dianteiros, traseiros e ar */
 class SurfaceProcessor extends AudioWorkletProcessor {
 	static readonly parameterDescriptors = PARAMETERS.map((name) => ({
 		name,
@@ -17,9 +17,13 @@ class SurfaceProcessor extends AudioWorkletProcessor {
 	}));
 	private readonly synth = new SurfaceSynth(sampleRate, 1 + Math.floor(Math.random() * 1e9));
 
-	process(_inputs: Float32Array[][], [output]: Float32Array[][], parameters: Record<string, Float32Array>): boolean {
+	process(
+		_inputs: Float32Array[][],
+		[[front], [rear], [air]]: Float32Array[][],
+		parameters: Record<string, Float32Array>,
+	): boolean {
 		for (const name of PARAMETERS) this.synth.target[name] = parameters[name][0];
-		this.synth.process(output[0]);
+		this.synth.process(front, rear, air);
 		return true;
 	}
 }

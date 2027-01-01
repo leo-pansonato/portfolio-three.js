@@ -21,6 +21,7 @@ interface Loop {
 export default class BodyContactSampler {
 	private readonly output: GainNode;
 	private readonly scrapeFilter: BiquadFilterNode;
+	private readonly scrapePanner: StereoPannerNode;
 	private readonly scrape: ScrapeSound = { rub: 0, gouge: 0, rate: 1, cutoff: 3500 };
 	private bank: ImpactBank | null = null;
 	private buffer: AudioBuffer | null = null;
@@ -38,15 +39,17 @@ export default class BodyContactSampler {
 		this.scrapeFilter = context.createBiquadFilter();
 		this.scrapeFilter.type = "lowpass";
 		this.scrapeFilter.Q.value = 0;
-		this.scrapeFilter.connect(this.output);
+		this.scrapePanner = context.createStereoPanner();
+		this.scrapeFilter.connect(this.scrapePanner).connect(this.output);
 		this.load().catch((error: unknown) => console.warn("Sons de batida indisponíveis", error));
 	}
 
 	/**
 	 * @param intensity força da batida (0–1)
+	 * @param pan lado do contato: −1 (esquerda) a 1 (direita)
 	 * @returns nível tocado; 0 se o banco ainda não chegou
 	 */
-	hit(intensity: number): number {
+	hit(intensity: number, pan: number): number {
 		if (!this.bank || !this.buffer) return 0;
 		const { context } = this;
 		const { kind, gain } = impactSound(intensity);
@@ -61,14 +64,19 @@ export default class BodyContactSampler {
 		source.playbackRate.value = 1 + PITCH_SPREAD * (2 * Math.random() - 1);
 		const level = context.createGain();
 		level.gain.value = LEVEL.impact * gain;
-		source.connect(level).connect(this.output);
-		source.onended = () => level.disconnect();
+		const panner = context.createStereoPanner();
+		panner.pan.value = pan;
+		source.connect(level).connect(panner).connect(this.output);
+		source.onended = () => panner.disconnect();
 		source.start(0, span.start, span.end - span.start);
 		return gain;
 	}
 
-	/** Contato deslizando neste quadro; chamado por quadro */
-	setScrape(contact: Readonly<ScrapeContact>): void {
+	/**
+	 * Contato deslizando neste quadro; chamado por quadro
+	 * @param pan lado do contato: −1 (esquerda) a 1 (direita)
+	 */
+	setScrape(contact: Readonly<ScrapeContact>, pan: number): void {
 		if (!this.loops) return;
 		const now = this.context.currentTime;
 		const { rate, cutoff } = scrapeSound(contact, this.scrape);
@@ -78,7 +86,10 @@ export default class BodyContactSampler {
 			// calado, o tom fica onde está: mudá-lo no fim soaria como um motor parando
 			if (this.scrape[name] > 0) source.playbackRate.setTargetAtTime(rate, now, SCRAPE_TIME);
 		}
-		if (this.scrape.rub > 0) this.scrapeFilter.frequency.setTargetAtTime(cutoff, now, SCRAPE_TIME);
+		if (this.scrape.rub > 0) {
+			this.scrapeFilter.frequency.setTargetAtTime(cutoff, now, SCRAPE_TIME);
+			this.scrapePanner.pan.setTargetAtTime(pan, now, SCRAPE_TIME);
+		}
 	}
 
 	dispose(): void {

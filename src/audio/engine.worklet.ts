@@ -37,7 +37,7 @@ class EngineProcessor extends AudioWorkletProcessor {
 		if (!this.synth) return true;
 		this.synth.rpm = parameters.rpm[0];
 		this.synth.load = parameters.load[0];
-		this.synth.process(output[0]);
+		this.synth.process(output[0], output[1]);
 		return true;
 	}
 }

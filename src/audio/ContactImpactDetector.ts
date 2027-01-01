@@ -31,10 +31,18 @@ interface PairSlot {
 	impulse: number;
 	/** Deslize entre os dois corpos no ponto de contato (m/s) */
 	slide: number;
+	/** Último ponto de contato no mundo (m) */
+	readonly point: Vec3Like;
 	/** Quadro em que o par teve evento */
 	frame: number;
 	/** O contato em curso já soou (ou foi descartado pela velocidade ou pelo intervalo mínimo) */
 	triggered: boolean;
+}
+
+function copyPoint(from: Readonly<Vec3Like>, to: Vec3Like): void {
+	to.x = from.x;
+	to.y = from.y;
+	to.z = from.z;
 }
 
 /** Intensidade (0–1) de um impulso de contato (N·s); 0 abaixo do mínimo */
@@ -53,6 +61,9 @@ export function impactIntensityFromImpulse(impulse: number): number {
 export default class ContactImpactDetector {
 	/** Contato deslizando com mais força neste quadro; zerado se não há */
 	readonly scrape: ScrapeContact = { impulse: 0, slide: 0 };
+	/** Onde o último impacto soou e onde o carro raspa, no mundo (m) */
+	readonly impactPoint = { x: 0, y: 0, z: 0 };
+	readonly scrapePoint = { x: 0, y: 0, z: 0 };
 	private readonly slots: PairSlot[] = [];
 	private readonly velocity = { x: 0, y: 0, z: 0 };
 	private readonly otherVelocity = { x: 0, y: 0, z: 0 };
@@ -71,6 +82,7 @@ export default class ContactImpactDetector {
 				lastTrigger: -Infinity,
 				impulse: 0,
 				slide: 0,
+				point: { x: 0, y: 0, z: 0 },
 				frame: -1,
 				triggered: false,
 			});
@@ -103,6 +115,7 @@ export default class ContactImpactDetector {
 				slot.impulse = 0;
 				slot.slide = 0;
 			}
+			copyPoint(event.point, slot.point);
 			slot.impulse += event.impulse;
 			slot.slide = Math.max(slot.slide, this.slideAt(event.point, body, other));
 		}
@@ -114,6 +127,7 @@ export default class ContactImpactDetector {
 			if (!touching || slot.impulse <= this.scrape.impulse) continue;
 			this.scrape.impulse = slot.impulse;
 			this.scrape.slide = slot.slide;
+			copyPoint(slot.point, this.scrapePoint);
 		}
 
 		let intensity = 0;
@@ -125,7 +139,9 @@ export default class ContactImpactDetector {
 			if (Math.max(this.lastSpeed, slot.slide) <= MIN_SPEED) continue;
 			if (this.time - slot.lastTrigger < MIN_INTERVAL) continue;
 			slot.lastTrigger = this.time;
-			intensity = Math.max(intensity, level);
+			if (level <= intensity) continue;
+			intensity = level;
+			copyPoint(slot.point, this.impactPoint);
 		}
 		const v = body.getLinearVelocity(this.velocity);
 		this.lastSpeed = Math.hypot(v.x, v.y, v.z);

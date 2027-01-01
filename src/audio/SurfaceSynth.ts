@@ -107,22 +107,36 @@ export default class SurfaceSynth {
 		this.current = { ...this.target };
 	}
 
-	/** Preenche `out` com o próximo trecho */
-	process(out: Float32Array): void {
-		for (let start = 0; start < out.length; start += BLOCK) {
-			this.processBlock(out, start, Math.min(BLOCK, out.length - start));
+	/**
+	 * Preenche as saídas com o próximo trecho: pneus dianteiros, traseiros e o que cerca o carro (vento, rolamento e
+	 * grãos)
+	 */
+	process(front: Float32Array, rear: Float32Array, air: Float32Array): void {
+		for (let start = 0; start < air.length; start += BLOCK) {
+			const count = Math.min(BLOCK, air.length - start);
+			this.updateParams();
+			const { current } = this;
+			front.fill(0, start, start + count);
+			rear.fill(0, start, start + count);
+			this.addAxle(front, start, count, 0, current.frontSlide, current.frontLoad, current.frontLooseness);
+			this.addAxle(rear, start, count, 1, current.rearSlide, current.rearLoad, current.rearLooseness);
+			this.fillAir(air, start, count);
+			for (let i = start; i < start + count; i++) {
+				front[i] = Math.tanh(front[i]);
+				rear[i] = Math.tanh(rear[i]);
+				air[i] = Math.tanh(air[i]);
+			}
 		}
 	}
 
-	private processBlock(out: Float32Array, start: number, count: number): void {
-		const { current, target, sampleRate, step } = this;
+	private updateParams(): void {
+		const { current, target, step } = this;
 		for (const name of PARAMETERS) current[name] += (target[name] - current[name]) * step;
+	}
 
-		out.fill(0, start, start + count);
-		this.addAxle(out, start, count, 0, current.frontSlide, current.frontLoad, current.frontLooseness);
-		this.addAxle(out, start, count, 1, current.rearSlide, current.rearLoad, current.rearLooseness);
-
-		const { looseness, rolling, roughness, speed } = current;
+	private fillAir(out: Float32Array, start: number, count: number): void {
+		const { sampleRate } = this;
+		const { looseness, rolling, roughness, speed } = this.current;
 		const windTo = LEVEL.wind * Math.min(1, speed / 75) ** 2;
 		const roadTo = LEVEL.road * rolling * (1 + ROUGH_ROAD * roughness) * Math.min(1, speed / 60) ** 0.9;
 		this.wind.tune(180 + 16 * speed, sampleRate);
@@ -134,15 +148,13 @@ export default class SurfaceSynth {
 			const t = (i + 1) / count;
 			this.wind.step(this.noise());
 			this.road.step(this.noise());
-			out[start + i] +=
+			out[start + i] =
 				this.wind.low * (this.windGain + (windTo * gust - this.windGain) * t) +
 				this.road.low * (this.roadGain + (roadTo - this.roadGain) * t);
 		}
 		this.windGain = windTo * gust;
 		this.roadGain = roadTo;
 		this.addGrit(out, start, count, LEVEL.grit * rolling * looseness * Math.min(1, speed / 30));
-
-		for (let i = start; i < start + count; i++) out[i] = Math.tanh(out[i]);
 	}
 
 	/** Piso solto rolando: estalos esparsos, não um chiado contínuo */

@@ -61,6 +61,18 @@ describe("impactos por eventos de contato", () => {
 		for (let i = 0; i < 30; i++) expect(detector.update(frameEvents([box, 5000]), chassis, FRAME)).toBe(0);
 	});
 
+	it("diz onde o carro bateu e onde raspa, pelo contato mais forte", () => {
+		const detector = new ContactImpactDetector();
+		const events = frameEvents([box, 500], [wall, 5000]);
+		Object.assign(events.getContactEvent(0).point, { x: 1, y: 0, z: -0.9 });
+		Object.assign(events.getContactEvent(1).point, { x: 2, y: 0, z: 0.9 });
+		detector.update(events, chassis, FRAME);
+		expect(detector.impactPoint).toEqual({ x: 2, y: 0, z: 0.9 });
+		for (let i = 0; i < 5; i++) detector.update(events, chassis, FRAME);
+		expect(detector.scrape.impulse).toBe(5000);
+		expect(detector.scrapePoint).toEqual({ x: 2, y: 0, z: 0.9 });
+	});
+
 	it("contato que começa fraco soa uma vez quando o impulso fica audível", () => {
 		const detector = new ContactImpactDetector();
 		expect(detector.update(frameEvents([box, 18]), chassis, FRAME)).toBe(0);

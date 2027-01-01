@@ -66,6 +66,8 @@ interface EventVoice {
 	length: number;
 	release: number;
 	duck: number;
+	/** Só sai pelo escapamento */
+	exhaustOnly: boolean;
 	/** Nível do motor contínuo quando o evento entrou */
 	duckFrom: number;
 	/** Amostras que faltam da saída rápida, ou −1 se não foi interrompido */
@@ -115,6 +117,9 @@ export default class EngineSynth {
 	private loops = 1;
 	private event: EventVoice | null = null;
 	private cutEvent: EventVoice | null = null;
+	/** Amostra atual dos eventos, pelo motor inteiro e só pelo escapamento */
+	private eventSample = 0;
+	private exhaustSample = 0;
 
 	constructor(
 		private readonly samples: Float32Array,
@@ -166,19 +171,24 @@ export default class EngineSynth {
 			length,
 			release: Math.min(release * this.sampleRate, length / 2),
 			duck,
+			exhaustOnly: name === "pops",
 			duckFrom: this.loops,
 			cutting: -1,
 		};
 	}
 
-	/** Preenche `out` com o próximo trecho */
-	process(out: Float32Array): void {
+	/**
+	 * Preenche as saídas com o próximo trecho
+	 * @param out o motor inteiro, com partida e trocas
+	 * @param exhaust o que só sai pelo escapamento: os estalos
+	 */
+	process(out: Float32Array, exhaust: Float32Array): void {
 		for (let start = 0; start < out.length; start += BLOCK) {
-			this.processBlock(out, start, Math.min(BLOCK, out.length - start));
+			this.processBlock(out, exhaust, start, Math.min(BLOCK, out.length - start));
 		}
 	}
 
-	private processBlock(out: Float32Array, start: number, count: number): void {
+	private processBlock(out: Float32Array, exhaust: Float32Array, start: number, count: number): void {
 		if (this.smoothRpm === 0) this.rpmStage = this.smoothRpm = this.rpm;
 		this.smoothLoad += (this.load - this.smoothLoad) * this.loadStep;
 		this.updateGains();
@@ -190,7 +200,7 @@ export default class EngineSynth {
 			this.smoothRpm += (this.rpmStage - this.smoothRpm) * this.rpmStep;
 			this.phase += Math.max(this.smoothRpm, this.lowestRpm) * cyclesPerSample;
 
-			const eventSample = this.stepEvent();
+			this.stepEvent();
 			let engine = 0;
 			if (this.loops > 0) {
 				const t = (i + 1) / count;
@@ -200,7 +210,8 @@ export default class EngineSynth {
 					engine += this.readVoice(voice) * (voice.gain + (voice.targetGain - voice.gain) * t);
 				}
 			}
-			out[start + i] = engine * this.loops + eventSample;
+			out[start + i] = engine * this.loops + this.eventSample;
+			exhaust[start + i] = this.exhaustSample;
 		}
 		for (let v = 0; v < voices.length; v++) voices[v].gain = voices[v].targetGain;
 	}
@@ -272,15 +283,15 @@ export default class EngineSynth {
 	}
 
 	/** Avança os eventos uma amostra e ajusta o nível do motor contínuo */
-	private stepEvent(): number {
-		let sample = 0;
+	private stepEvent(): void {
+		this.eventSample = this.exhaustSample = 0;
 		if (this.cutEvent) {
-			sample += this.readEvent(this.cutEvent);
+			this.addEvent(this.cutEvent);
 			if (this.cutEvent.cutting <= 0 || this.cutEvent.age >= this.cutEvent.length) this.cutEvent = null;
 		}
 		const event = this.event;
-		if (!event) return sample;
-		sample += this.readEvent(event);
+		if (!event) return;
+		this.addEvent(event);
 		const attack = Math.min(1, event.age / (EVENT_ATTACK * this.sampleRate));
 		const left = event.length - event.age;
 		if (left < event.release) {
@@ -292,7 +303,12 @@ export default class EngineSynth {
 			this.event = null;
 			this.loops = 1;
 		}
-		return sample;
+	}
+
+	private addEvent(event: EventVoice): void {
+		const sample = this.readEvent(event);
+		if (event.exhaustOnly) this.exhaustSample += sample;
+		else this.eventSample += sample;
 	}
 
 	private readEvent(event: EventVoice): number {

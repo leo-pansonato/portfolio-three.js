@@ -2,6 +2,7 @@ import * as THREE from "three";
 import InspectionCamera, { createInspectionShots } from "../camera/InspectionCamera";
 import ChaseCamera, { CameraRaycast, ChaseFraming, GroundHeight } from "../camera/ChaseCamera";
 import { wrapAngle } from "../camera/criticalSpring";
+import { Viewpoint } from "../camera/viewpoint";
 import { CameraConfig, CameraMode } from "../data/vehicles";
 import { LookInput } from "../input/InputFrame";
 import { createRaycastHit, PhysicsWorld } from "../physics/PhysicsWorld";
@@ -129,9 +130,10 @@ export default class CameraController extends GameComponent {
 		return this.currentMode;
 	}
 
-	/** A imagem é vista de dentro da cabine; o passeio da abertura não conta */
-	get isInside(): boolean {
-		return this.currentMode === CameraMode.FIRST_PERSON && !this.isInspecting;
+	/** De onde a imagem é vista; o passeio da abertura conta como de fora */
+	get viewpoint(): Viewpoint {
+		if (this.isInspecting || this.currentMode === CameraMode.THIRD_PERSON) return "outside";
+		return this.currentMode === CameraMode.HOOD ? "hood" : "cabin";
 	}
 
 	/** Luz da imagem (0–1): só a câmera de inspeção escurece, nos cortes entre tomadas */
