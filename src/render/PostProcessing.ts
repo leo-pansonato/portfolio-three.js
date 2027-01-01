@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { Pass } from "three/addons/postprocessing/Pass.js";
@@ -39,11 +38,15 @@ export function readPostSettings(search: string): PostSettings {
 /**
  * Cadeia de pós-processamento WebGL2: cena em alvo HDR linear → bloom (brilho alto e luzes de `lightHalo`) → OutputPass
  * (tone mapping e espaço de cor do renderer, aplicados só aqui), com MSAA no alvo da cena
- * e SMAA/FXAA opcionais.
+ * e SMAA/FXAA opcionais, sobre a imagem pronta. Sem o `EffectComposer`: os dois alvos dele são iguais, e a imagem
+ * pronta ocuparia um HDR com MSAA e profundidade.
  * Acompanha o tamanho do renderer a cada quadro; dono dos alvos e materiais dos passes.
  */
 export default class PostProcessing {
-	private readonly composer: EffectComposer;
+	/** Alvo em que a cena é desenhada (parte da chave dos shaders) */
+	readonly sceneTarget: THREE.WebGLRenderTarget;
+	/** Imagem já na cor da tela, quando ainda falta a correção de bordas */
+	private readonly readyTarget: THREE.WebGLRenderTarget | null = null;
 	private readonly passes: Pass[] = [];
 	private readonly size = new THREE.Vector2();
 	private readonly lastSize = new THREE.Vector2();
@@ -58,31 +61,27 @@ export default class PostProcessing {
 		const { samples, screen } = ANTIALIASING[options.antialiasing];
 		renderer.getDrawingBufferSize(this.size);
 
-		const target = new THREE.WebGLRenderTarget(this.size.x, this.size.y, {
+		this.sceneTarget = new THREE.WebGLRenderTarget(this.size.x, this.size.y, {
 			type: THREE.HalfFloatType,
 			samples,
 			// ninguém lê a profundidade: juntar as amostras dela custava 0,35 ms em 1080p
 			resolveDepthBuffer: false,
 		});
-		target.texture.name = "PostProcessing.cena";
-		this.composer = new EffectComposer(renderer, target);
+		this.sceneTarget.texture.name = "PostProcessing.cena";
 
-		this.addPass(new RenderPass(scene, camera));
+		this.passes.push(new RenderPass(scene, camera));
 		if (options.bloom) {
-			this.addPass(new BloomPass(this.size, BLOOM.strength, BLOOM.radius, BLOOM.threshold));
+			this.passes.push(new BloomPass(this.size, BLOOM.strength, BLOOM.radius, BLOOM.threshold));
 		}
-		this.addPass(createHaloOutput(this.output));
-		if (screen === "smaa") this.addPass(new SMAAPass());
-		else if (screen === "fxaa") this.addPass(new FXAAPass());
-		// o último vai para a tela: trocar os alvos depois dele só faria a cena alternar entre os dois, com o dobro da memória
-		this.passes.at(-1)!.needsSwap = false;
+		this.passes.push(createHaloOutput(this.output));
+		if (screen) {
+			this.passes.push(screen === "smaa" ? createSmaa() : new FXAAPass());
+			this.readyTarget = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { depthBuffer: false });
+			this.readyTarget.texture.name = "PostProcessing.pronta";
+		}
+		for (const pass of this.passes) pass.renderToScreen = pass === this.passes.at(-1);
 
 		this.syncSize();
-	}
-
-	/** Alvo em que a cena é desenhada (parte da chave dos shaders) */
-	get sceneTarget(): THREE.WebGLRenderTarget {
-		return this.composer.readBuffer;
 	}
 
 	/**
@@ -115,7 +114,7 @@ export default class PostProcessing {
 		return compileMaterials(
 			this.renderer,
 			materials,
-			pass === this.passes.at(-1) ? null : this.sceneTarget,
+			pass.renderToScreen ? null : pass === this.output ? this.readyTarget : this.sceneTarget,
 			priority,
 		);
 	}
@@ -129,33 +128,47 @@ export default class PostProcessing {
 		pass.render({ ...idle, render: nothing } as unknown as THREE.WebGLRenderer, target, target, 0, false);
 	}
 
-	private addPass(pass: Pass): void {
-		this.passes.push(pass);
-		this.composer.addPass(pass);
-	}
-
 	/** Ajusta os alvos se o tamanho do canvas mudou (sem alocação quando não mudou) */
 	private syncSize(): void {
-		const pixelRatio = this.renderer.getPixelRatio();
 		this.renderer.getDrawingBufferSize(this.size);
 		if (this.size.equals(this.lastSize)) return;
 		this.lastSize.copy(this.size);
-		this.composer.setPixelRatio(pixelRatio);
-		this.composer.setSize(this.size.x / pixelRatio, this.size.y / pixelRatio);
+		const { x, y } = this.size;
+		this.sceneTarget.setSize(x, y);
+		this.readyTarget?.setSize(x, y);
+		for (const pass of this.passes) pass.setSize(x, y);
 	}
 
 	/** Renderiza a cena com a cadeia de passes na tela */
 	render(): void {
 		this.syncSize();
-		this.composer.render(0);
+		const { renderer, output, sceneTarget } = this;
+		const ready = this.readyTarget ?? sceneTarget;
+		const previous = renderer.getRenderTarget();
+		let source = sceneTarget;
+		for (const pass of this.passes) {
+			if (!pass.enabled) continue;
+			pass.render(renderer, ready, source, 0, false);
+			if (pass === output) source = ready;
+		}
+		renderer.setRenderTarget(previous);
 	}
 
 	/** Libera alvos, materiais e texturas dos passes e do compositor */
 	dispose(): void {
 		for (const pass of this.passes) pass.dispose();
 		this.passes.length = 0;
-		this.composer.dispose();
+		this.sceneTarget.dispose();
+		this.readyTarget?.dispose();
 	}
+}
+
+/** SMAA com as tabelas intermediárias em 8 bits por canal, como na técnica original; o Three.js usa 16 */
+function createSmaa(): SMAAPass {
+	const pass = new SMAAPass();
+	const { _edgesRT, _weightsRT } = pass as unknown as Record<"_edgesRT" | "_weightsRT", THREE.WebGLRenderTarget>;
+	for (const { texture } of [_edgesRT, _weightsRT]) texture.type = THREE.UnsignedByteType;
+	return pass;
 }
 
 /** Faz o passe de saída somar o halo do bloom antes do tone mapping */

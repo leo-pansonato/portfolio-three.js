@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { readPostSettings } from "../../src/render/PostProcessing";
+import * as THREE from "three";
+import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { Pass } from "three/addons/postprocessing/Pass.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import PostProcessing, { PostOptions, readPostSettings } from "../../src/render/PostProcessing";
 
 describe("PostProcessing — parâmetros da URL", () => {
 	it("ligado e sem escolha de qualidade por padrão; ?post=0 desliga; qualidade inválida é ignorada", () => {
@@ -9,5 +14,56 @@ describe("PostProcessing — parâmetros da URL", () => {
 		expect(readPostSettings("?quality=baixa&post=1")).toEqual({ enabled: true, quality: "baixa" });
 		expect(readPostSettings("?quality=ultra")).toEqual({ enabled: true, quality: "ultra" });
 		expect(readPostSettings("?quality=toString")).toEqual({ enabled: true, quality: null });
+	});
+});
+
+describe("PostProcessing — cadeia de passes", () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	/** De onde cada passe lê e onde escreve, num quadro */
+	function trace(options: PostOptions) {
+		const log: string[] = [];
+		const size = new THREE.Vector2(800, 400);
+		const renderer = {
+			getDrawingBufferSize: (target: THREE.Vector2) => target.copy(size),
+			getRenderTarget: () => null,
+			setRenderTarget: () => {},
+		};
+		for (const [name, type] of Object.entries({ cena: RenderPass, saída: OutputPass, bordas: FXAAPass })) {
+			vi.spyOn(type.prototype as Pass, "render").mockImplementation(function (
+				this: Pass,
+				_renderer,
+				write,
+				read,
+			) {
+				log.push(`${name}: ${read.texture.name} → ${this.renderToScreen ? "tela" : write.texture.name}`);
+			});
+		}
+		const camera = new THREE.PerspectiveCamera();
+		const post = new PostProcessing(renderer as never, new THREE.Scene(), camera, options);
+		post.render();
+		return { log, size, post };
+	}
+
+	it("a cena fica sempre no mesmo alvo, e a correção de bordas lê a imagem pronta", () => {
+		const { log, post } = trace({ antialiasing: "fxaa", bloom: false });
+		const frame = [
+			"cena: PostProcessing.cena → PostProcessing.pronta",
+			"saída: PostProcessing.cena → PostProcessing.pronta",
+			"bordas: PostProcessing.pronta → tela",
+		];
+		expect(log).toEqual(frame);
+		post.render();
+		expect(log).toEqual([...frame, ...frame]);
+		post.dispose();
+	});
+
+	it("sem correção de bordas, a saída vai direto para a tela; os alvos acompanham o tamanho dela", () => {
+		const { log, size, post } = trace({ antialiasing: "msaa4", bloom: false });
+		expect(log.at(-1)).toBe("saída: PostProcessing.cena → tela");
+		size.set(400, 200);
+		post.render();
+		expect([post.sceneTarget.width, post.sceneTarget.height]).toEqual([400, 200]);
+		post.dispose();
 	});
 });

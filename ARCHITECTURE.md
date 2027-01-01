@@ -180,6 +180,7 @@ Modelo físico do veículo: todo próprio sobre o corpo rígido (ADR-0003): trem
 - `LightingManager.update` roda depois da câmera (as cascatas usam a pose do quadro atual) e as recalcula quando o campo de visão ou a proporção mudam mais de 2%.
 - `render/gpuWarmup`: fila de compilação de shaders (`compileAsync`, com o alvo do desenho, que faz parte da chave), três por vez: em lotes maiores, o processo gráfico do navegador congela ~0,6 s. Prioridades: `FIRST` (madrugada), `NORMAL` (cenário) e `BACKGROUND` (veículos). Enviar textura ocupa um turno exclusivo, porque com a fila cheia prenderia a thread. O cenário só é desenhado depois de pronto (`Game.prepareWorld`).
 - **Compilação durante o download:** tudo o que entra na chave de um shader já nasce na forma final. `render/EnvironmentFilter` cria o alvo do mapa de iluminação vazio, `Ground.expectTextures` liga asfalto e horizonte, e `Sky` existe sem imagens; os arquivos só preenchem. Se um faltar, `Environment.ready` resolve `false` e a cena é recompilada na forma reduzida. Depois do download, nada novo deve ser pedido à fila.
+- **Cadeia de imagem** (`render/PostProcessing`): cena no alvo HDR com MSAA → bloom → saída (tom e cor da tela) → correção de bordas. A imagem pronta fica num alvo de 8 bits sem MSAA nem profundidade; com o `EffectComposer` ela ocupava outro HDR com MSAA.
 - **Envio de texturas** (`render/gpuWarmup.uploadTextures`): até 4 ms por quadro. Imagens grandes vão em faixas de até 512 mil pixels; inteiras, as de 2048 px paravam o quadro por até 25 ms.
 - **Variantes comuns** (`render/shaderVariants`): `ModelLoader` completa cada material com texturas neutras de 1×1 e dupla face nos opacos, e os dois carros cabem em quatro shaders, mais dois das rodas (eram 13 e 10). `createVehicleShaderSamples` compila um exemplar de cada antes de os modelos chegarem e os mantém vivos: a troca de veículo não compila nada. Um material de veículo com recurso novo (transmissão, mapa de rugosidade…) exige outra amostra. Vidro de face única continua assim: por dentro ele não aparece.
 - **Oclusão dos veículos** (`render/vertexOcclusion`): o shader comum aplica o `_AO` assado por vértice à luz indireta dos materiais opacos, com um piso de 0,35 para a luz rebatida e sem apagar o reflexo de espelhos e cromados. `?ao=0` desliga para comparar. `clone()` perde o gancho do shader: use `cloneVehicleMaterial`.
@@ -337,7 +338,7 @@ Decisão já implícita no código e mantida: **Three.js imperativo** como camad
 ## 7. Questões pendentes [Investigar]
 
 1. Efeito visual de os materiais dos veículos não passarem por `csm.setupMaterial`.
-2. ~~WebGL × `WebGPURenderer`~~ — WebGL2 com `EffectComposer` (ADR-0006); reavaliar no P3-1.
+2. ~~WebGL × `WebGPURenderer`~~ — WebGL2 com a cadeia própria de `render/PostProcessing`, feita com os passes do Three.js (ADR-0006); reavaliar no P3-1.
 3. Tamanho do bundle com Rapier: pacote não-`compat` com `.wasm` separado.
 4. Orçamentos de desempenho (FPS-alvo, hardware-alvo, memória) — não existem medições.
 5. Pipeline de assets: compressão (KTX2/Basis, Draco/Meshopt), limites por veículo; os modelos atuais somam ~49 MB.
