@@ -1,8 +1,8 @@
 /**
  * Compila os carros do trânsito: `public/assets/models/<modelo>.glb` → `<modelo>.traffic.glb`.
  *
- * Versão leve do próprio modelo do jogo, para dezenas de cópias na tela: sem interior nem texturas, em dois níveis de
- * detalhe (`near_*` e `far_*`) e junta em poucas primitivas (`paint`, `trim`, `glass`, `light`), cada uma desenhada de uma vez para todos os carros.
+ * Versão leve do próprio modelo do jogo, para dezenas de cópias na tela: sem interior nem texturas, em três níveis de
+ * detalhe (`near_*`, `far_*` e `mini_*`) e junta em poucas primitivas (`paint`, `trim`, `glass`, `light`), cada uma desenhada de uma vez para todos os carros.
  * A cor do material e a oclusão ambiente vão nas cores dos vértices. `shadow` é a silhueta que projeta sombra.
  *
  * Uso: cd tools/assets && node build_traffic.mjs (depois de build_models.mjs)
@@ -20,12 +20,15 @@ const MODELS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..
 /** Oclusão média abaixo da qual um triângulo está dentro do carro e não se vê */
 const HIDDEN_AO = 0.1;
 const LAMP_GLASS = new Set(["ARm4_glass_head_tinted", "G-class_glass.004"]);
-/** Triângulos por primitiva e erro máximo em relação ao tamanho do modelo: `near` ao lado do jogador, `far` ao longe */
+/** Triângulos por primitiva e erro máximo em relação ao tamanho do modelo: `near` ao lado do jogador, `mini` além de 120 m */
 const CARS = {
 	near: { paint: [9000, 0.003], trim: [7000, 0.004], glass: [900, 0.004], light: [900, 0.004] },
 	far: { paint: [1300, 0.02], trim: [900, 0.03], glass: [160, 0.03], light: [120, 0.03], shadow: [500, 0.05] },
+	mini: { paint: [240, 0.06], trim: [200, 0.08], light: [120, 0.03] },
 };
-const WHEEL = { near: { trim: [1500, 0.01] }, far: { trim: [260, 0.08] } };
+/** No nível mais simples, os vidros vão junto com o resto */
+const sourcesOf = (detail, kind) => (detail === "mini" && kind === "trim" ? ["trim", "glass"] : [kind]);
+const WHEEL = { near: { trim: [1500, 0.01] }, far: { trim: [260, 0.08] }, mini: { trim: [48, 0.15] } };
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
@@ -78,6 +81,19 @@ function simplify({ positions, normals, index }, triangles, error) {
 	return out;
 }
 
+/** Junta malhas numa só */
+function merge(sources) {
+	const out = { positions: [], normals: [], colors: [], index: [] };
+	for (const { positions, normals, colors, index } of sources) {
+		const base = out.positions.length / 3;
+		out.positions = out.positions.concat(positions);
+		out.normals = out.normals.concat(normals);
+		out.colors = out.colors.concat(colors);
+		out.index = out.index.concat(index.map((i) => i + base));
+	}
+	return out;
+}
+
 async function build(name, budgets) {
 	const source = await io.read(path.join(MODELS, `${name}.glb`));
 	const wanted = new Set(Object.values(budgets).flatMap((parts) => Object.keys(parts)));
@@ -117,8 +133,9 @@ async function build(name, budgets) {
 	const summary = [];
 	for (const [detail, parts] of Object.entries(budgets)) {
 		for (const [kind, budget] of Object.entries(parts)) {
-			const index = simplify(kinds.get(kind), ...budget);
-			const { positions, normals, colors } = kinds.get(kind);
+			const source = merge(sourcesOf(detail, kind).flatMap((name) => kinds.get(name) ?? []));
+			const index = simplify(source, ...budget);
+			const { positions, normals, colors } = source;
 			const used = new Map();
 			for (const i of index) if (!used.has(i)) used.set(i, used.size);
 			const take = (values) => new Float32Array([...used.keys()].flatMap((i) => values.slice(3 * i, 3 * i + 3)));

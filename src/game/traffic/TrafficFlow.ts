@@ -31,9 +31,9 @@ const LANE_CHANGE_SPEED = 1.1;
 const LANE_CHANGE_WAIT = 8;
 
 /** Onde os carros existem em relação ao jogador (m): somem atrás de `behind` e além de `ahead`, longe dos olhos */
-const WINDOW = { behind: 170, ahead: 760 };
-/** Trechos onde um carro entra: à frente de quem corre, atrás de quem anda mais devagar que o trânsito */
-const ENTRY = { ahead: [520, 740], behind: [165, 140] } as const;
+const WINDOW = { behind: 170, ahead: 580 };
+/** Trechos onde um carro entra, além de onde o desenho some (`TRAFFIC_FADE`): à frente de quem corre, atrás de quem anda mais devagar que o trânsito */
+const ENTRY = { ahead: [525, 570], behind: [165, 140] } as const;
 /** Espaço livre em volta de quem entra, e do jogador quando a pista é montada (m) */
 const ENTRY_GAP = 26;
 const START_CLEAR = { behind: 40, ahead: 110 };

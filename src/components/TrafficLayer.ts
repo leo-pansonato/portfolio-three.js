@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { TRAFFIC_LEVELS, TrafficLevel } from "../data/traffic/trafficCars";
 import Traffic from "../game/traffic/Traffic";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
-import TrafficView, { createTrafficMaterials } from "../render/TrafficView";
+import { createTrafficMaterials } from "../render/trafficMaterial";
+import TrafficView from "../render/TrafficView";
 import type RoadWorld from "../world/RoadWorld";
 import GameComponent from "./GameComponent";
 
@@ -26,7 +27,7 @@ export default class TrafficLayer extends GameComponent {
 		const geometry = new THREE.PlaneGeometry();
 		const white = new Float32Array(3 * geometry.attributes.position.count).fill(1);
 		geometry.setAttribute("color", new THREE.BufferAttribute(white, 3));
-		for (const [part, material] of Object.entries(this.materials)) {
+		for (const [part, material] of Object.values(this.materials).flatMap(Object.entries<THREE.Material>)) {
 			const sample = new THREE.InstancedMesh(geometry, material, 1);
 			if (part === "paint" || part === "light") sample.setColorAt(0, new THREE.Color());
 			sample.receiveShadow = part !== "light" && part !== "shadow";

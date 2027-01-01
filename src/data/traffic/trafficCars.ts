@@ -19,9 +19,9 @@ export const TRAFFIC_COLORS = [0x7d8184, 0x54585c, 0x2c2f32, 0x101113, 0x1f3a63,
 /** Quantos carros há em volta do jogador */
 export const TRAFFIC_LEVELS = {
 	off: { name: "Sem trânsito", cars: 0 },
-	leve: { name: "Leve", cars: 22 },
-	normal: { name: "Normal", cars: 36 },
-	intenso: { name: "Intenso", cars: 52 },
+	leve: { name: "Leve", cars: 17 },
+	normal: { name: "Normal", cars: 28 },
+	intenso: { name: "Intenso", cars: 40 },
 } as const;
 
 export type TrafficLevel = keyof typeof TRAFFIC_LEVELS;
