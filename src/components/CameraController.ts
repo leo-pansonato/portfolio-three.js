@@ -129,6 +129,11 @@ export default class CameraController extends GameComponent {
 		return this.currentMode;
 	}
 
+	/** A imagem é vista de dentro da cabine; o passeio da abertura não conta */
+	get isInside(): boolean {
+		return this.currentMode === CameraMode.FIRST_PERSON && !this.isInspecting;
+	}
+
 	/** Luz da imagem (0–1): só a câmera de inspeção escurece, nos cortes entre tomadas */
 	get fade(): number {
 		return this.inspection?.fade ?? 1;

@@ -41,6 +41,7 @@ export default class VehicleDetails {
 	private readonly brakeCenter: THREE.MeshStandardMaterial | null;
 	private readonly reverse: THREE.MeshStandardMaterial | null;
 	private readonly daytime: THREE.MeshStandardMaterial | null;
+	private readonly glass: THREE.Mesh[] = [];
 	/** Luzes de freio acesas para o close da abertura, com o pedal solto (0–1) */
 	brakeLightShow = 0;
 	private readonly tailHalo: LightHalo = { value: 0 };
@@ -62,6 +63,14 @@ export default class VehicleDetails {
 		this.brakeCenter = ownLight(model, "brake_light_center", 0xff0010, this.brakeCenterHalo);
 		this.reverse = ownLight(model, "reverse_light", 0xfff2e0);
 		this.daytime = ownLight(model, "daytime_light", 0xffffff);
+		model.traverse((object) => {
+			if (object instanceof THREE.Mesh && isGlass(object.material)) this.glass.push(object);
+		});
+	}
+
+	/** Some com os vidros para quem olha de dentro: espelhados, eles cobririam a pista com o reflexo do céu */
+	set seenFromInside(inside: boolean) {
+		for (const mesh of this.glass) mesh.visible = !inside;
 	}
 
 	/** Partida: os faróis diurnos piscam e acendem */
@@ -116,6 +125,16 @@ export function needleAngle(scale: GaugeScale, value: number): number {
 function findPart(model: THREE.Object3D, name: string): MovingPart | null {
 	const node = model.getObjectByName(name);
 	return node ? { node, rest: node.quaternion.clone() } : null;
+}
+
+/** Vidro dos modelos: película transparente, metálica e lisa como um espelho */
+function isGlass(material: THREE.Material): boolean {
+	return (
+		material instanceof THREE.MeshStandardMaterial &&
+		material.transparent &&
+		material.metalness === 1 &&
+		material.roughness === 0
+	);
 }
 
 /** Troca o material `name` por uma cópia emissiva própria desta instância do modelo */
