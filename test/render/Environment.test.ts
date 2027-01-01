@@ -95,9 +95,11 @@ describe("Environment", () => {
 		const environment = new Environment(scene, physics);
 		await wait(10);
 		expect(airLight.sky.toArray()).toEqual(SKIES.amanhecer.air);
-		environment.setPlace({ trackId: "estrada", roadSeed: 1, landscape: "campo" });
-		await environment.trackReady;
-		expect(airLight.sky.toArray()).toEqual(SKIES.nuvens.air);
+		environment.setPlace({ trackId: "garagem", roadSeed: 1, landscape: "campo" });
+		await wait(30);
+		environment.follow({ x: 0, y: 0, z: 0 });
+		expect(airLight.sky.toArray()).toEqual(SKIES.garagem.air);
+		expect(airLight.sun.toArray()).toEqual([0, 0, 0]);
 		environment.dispose();
 		physics.dispose();
 	});
