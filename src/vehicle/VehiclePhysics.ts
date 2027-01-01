@@ -4,6 +4,7 @@ import { copyMaterial, MutableMaterial, SURFACES } from "../data/surfaces";
 import { VehicleDefinition } from "../data/vehicles/types";
 import { createRaycastHit, PhysicsBody, PhysicsWorld, QuatLike, RaycastHit, Vec3Like } from "../physics/PhysicsWorld";
 import { createSurfaceSample, SurfaceProbe } from "../world/SurfaceProbe";
+import { alignmentGrip } from "./alignment";
 import { aerodynamicDownforce, aerodynamicDragImpulse } from "./aerodynamics";
 import BrakeHeat from "./BrakeHeat";
 import Driveline, { DrivelineCommands } from "./Driveline";
@@ -60,6 +61,9 @@ export interface ChassisState {
 	angularVelocity: Vec3Like;
 }
 
+/** 1 nas rodas da direita, −1 nas da esquerda */
+const sideOf = (wheel: number) => (wheel % 2 === 1 ? 1 : -1);
+
 /**
  * Física de um veículo sobre o corpo rígido (ADR-0003): chassi (corpo dinâmico + cuboid), suspensão por roda
  * (piso pelo SurfaceProbe e objetos por raio no PhysicsWorld, impulso no ponto de fixação) e pneus próprios (WheelDynamics: roda com inércia e
@@ -83,7 +87,6 @@ export default class VehiclePhysics {
 	private readonly wheelDynamics: WheelDynamics;
 	/** Passo de cada roda (preparado e resolvido a cada passo de física) */
 	private readonly wheelSteps: WheelStep[] = [];
-	private readonly suspensionRestLength: number;
 	/** Pontos de fixação da suspensão (m, eixos locais do chassi) */
 	private readonly connectionPoints: THREE.Vector3[] = [];
 	private readonly hits: RaycastHit[] = [];
@@ -157,7 +160,6 @@ export default class VehiclePhysics {
 	) {
 		const physicsData = definition.physics;
 		const chassisSize = physicsData.size;
-		this.suspensionRestLength = physicsData.suspensionRestLength;
 		this.suspension = new Suspension(
 			definition.suspension,
 			physicsData.suspensionRestLength,
@@ -217,11 +219,11 @@ export default class VehiclePhysics {
 			this.steering.push(0);
 			this.brakeTorques.push(0);
 			this.wheels.push({
-				previousSuspensionLength: physicsData.suspensionRestLength,
+				previousSuspensionLength: this.suspension.wheels[index].restLength,
 				previousSteering: 0,
 				previousRotation: 0,
 			});
-			this.telemetry.wheels.push(createWheelTelemetry(physicsData.suspensionRestLength));
+			this.telemetry.wheels.push(createWheelTelemetry(this.suspension.wheels[index].restLength));
 		});
 	}
 
@@ -256,7 +258,8 @@ export default class VehiclePhysics {
 	 */
 	applyCommands(commands: VehicleCommands, dt: number): void {
 		for (let i = 0; i < this.steering.length; i++) {
-			this.steering[i] = i < 2 ? commands.steeringAngle : 0;
+			const { front, rear } = this.definition.alignment.current.toe;
+			this.steering[i] = i < 2 ? commands.steeringAngle + sideOf(i) * front : sideOf(i) * rear;
 			this.brakeTorques[i] = commands.wheelBrakeTorques[i];
 		}
 		this.telemetry.brake = commands.brake;
@@ -344,19 +347,19 @@ export default class VehiclePhysics {
 		const rotation = chassis.getRotation(this.tempQuaternion);
 		const direction = this.tempDirection.copy(VehiclePhysics.LOCAL_DOWN).applyQuaternion(rotation);
 		const radius = this.definition.physics.wheelRadius;
-		const rayLength = this.suspensionRestLength + radius;
 
 		for (let i = 0; i < this.connectionPoints.length; i++) {
 			const hardPoint = this.tempHardPoint.copy(this.connectionPoints[i]).applyQuaternion(rotation).add(position);
 			const hit = this.hits[i];
-			if (this.findContact(i, hardPoint, direction, rayLength, hit)) {
-				const length = Math.min(this.suspensionRestLength, Math.max(0, hit.distance - radius));
+			const { restLength } = this.suspension.wheels[i];
+			if (this.findContact(i, hardPoint, direction, restLength + radius, hit)) {
+				const length = Math.min(restLength, Math.max(0, hit.distance - radius));
 				const compressionRate = this.suspensionLengthsValid
 					? (this.suspension.wheels[i].length - length) / dt
 					: this.compressionRateFromVelocity(hardPoint, direction, hit);
 				this.suspension.setContact(i, true, length, compressionRate);
 			} else {
-				this.suspension.setContact(i, false, this.suspensionRestLength, 0);
+				this.suspension.setContact(i, false, restLength, 0);
 			}
 		}
 		this.suspensionLengthsValid = true;
@@ -453,6 +456,8 @@ export default class VehiclePhysics {
 		const up = this.tempDirection.set(0, 1, 0).applyQuaternion(rotation);
 		const wheelInertia = this.definition.physics.wheelInertia;
 		const { axleGrip, looseGrip } = this.definition.tire;
+		const { alignment } = this.definition;
+		this.tempRight.copy(VehiclePhysics.LOCAL_RIGHT).applyQuaternion(rotation);
 		const input = this.stepInput;
 
 		const position = chassis.getPosition(this.tempPosition);
@@ -501,6 +506,16 @@ export default class VehiclePhysics {
 			input.lateralContactMass = share / (1 / mass + (height * height) / this.rollInertia);
 			const normal = this.tempNormal.set(hit.normal.x, hit.normal.y, hit.normal.z);
 			const steer = this.steering[i];
+			// seno do ângulo entre o eixo lateral do chassi e o piso: em poucos graus, a própria inclinação (rad)
+			const lean = -this.tempRight.dot(normal);
+			input.grip *= alignmentGrip(
+				alignment,
+				i < 2,
+				sideOf(i),
+				lean,
+				this.wheelStates[i].lateralForce / load,
+				i < 2 ? steer : 0,
+			);
 			const forward = this.wheelForward[i].set(cos(steer), 0, -sin(steer)).applyQuaternion(rotation);
 			forward.addScaledVector(normal, -forward.dot(normal)).normalize();
 			const right = this.wheelRight[i].crossVectors(forward, normal);
@@ -583,7 +598,8 @@ export default class VehiclePhysics {
 		this.previousVelocity.copy(velocity);
 		this.hasPreviousVelocity = true;
 
-		telemetry.steeringAngle = this.wheelSteering(0);
+		// a média das duas: a convergência, oposta em cada uma, não é volante virado
+		telemetry.steeringAngle = 0.5 * (this.wheelSteering(0) + this.wheelSteering(1));
 		for (let i = 0; i < telemetry.wheels.length; i++) {
 			const wheel = telemetry.wheels[i];
 			const suspension = this.suspension.wheels[i];
@@ -674,7 +690,7 @@ export default class VehiclePhysics {
 
 	/** Comprimento atual da suspensão (m) */
 	wheelSuspensionLength(index: number): number {
-		return this.suspension.wheels[index]?.length ?? this.suspensionRestLength;
+		return this.suspension.wheels[index].length;
 	}
 
 	/** Esterço atual (rad) */
@@ -713,7 +729,9 @@ export default class VehiclePhysics {
 		forward.addScaledVector(up, -forward.dot(up)).normalize();
 		const right = new THREE.Vector3().crossVectors(forward, up);
 		// suspensão esticada, com as rodas encostando no piso
-		const height = this.suspensionRestLength + this.definition.physics.wheelRadius - this.connectionPoints[0].y;
+		const { wheels } = this.suspension;
+		const reach = Math.max(wheels[0].restLength, wheels[2].restLength);
+		const height = reach + this.definition.physics.wheelRadius - this.connectionPoints[0].y;
 		this.restoreChassisState({
 			position: new THREE.Vector3(position.x, ground.height, position.z).addScaledVector(up, height),
 			rotation: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(forward, up, right)),

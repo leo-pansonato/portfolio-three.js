@@ -72,14 +72,14 @@ describe("oficina", () => {
 });
 
 describe("ajustes", () => {
-	const low = withTuning({ rideHeight: -15, finalDrive: 8 });
+	const low = withTuning({ frontHeight: -15, finalDrive: 8 }, STOCK_PARTS);
 
 	it("são grátis, e cada um dos três lugares guarda o seu", () => {
 		const first = buildCar(rich, M4, low);
 		expect(first.credits).toBe(rich.credits);
 		const second = selectSetup(first, M4, 1);
 		expect(buildOf(carOf(second, M4))).toEqual(STOCK_BUILD);
-		const back = selectSetup(buildCar(second, M4, withTuning({ rearBar: 30 })), M4, 0);
+		const back = selectSetup(buildCar(second, M4, withTuning({ rearBar: 30 }, STOCK_PARTS)), M4, 0);
 		expect(buildOf(carOf(back, M4))).toEqual(low);
 		expect(carOf(back, M4).setups[1].rearBar).toBe(30);
 		expect(selectSetup(back, M4, 3)).toBe(back);
@@ -87,9 +87,9 @@ describe("ajustes", () => {
 	});
 
 	it("um valor estranho guardado volta ao original, sem condenar o progresso", () => {
-		const setups = [{ rideHeight: 500, frontBar: 1.5, rearBar: 20 }, null];
+		const setups = [{ frontHeight: 500, frontBar: 1.5, rearBar: 20 }, null];
 		const read = parseProgress({ ...rich, cars: { [M4]: { ...NEW_CAR, setups, setup: 9 } } })!;
-		expect(buildOf(carOf(read, M4))).toEqual(withTuning({ rearBar: 20 }));
+		expect(buildOf(carOf(read, M4))).toEqual(withTuning({ rearBar: 20 }, STOCK_PARTS));
 		expect(carOf(read, M4).setups).toHaveLength(3);
 	});
 });

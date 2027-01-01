@@ -66,6 +66,28 @@ export interface VehicleSuspensionConfig {
 	tireStiffness: number;
 	/** Barra estabilizadora por eixo: força por diferença de compressão entre as rodas do eixo (N/m) */
 	antiRollStiffness: { front: number; rear: number };
+	/** O que cada eixo tem de diferente dos valores acima */
+	axles: { front: AxleSuspensionConfig; rear: AxleSuspensionConfig };
+}
+
+/** Suspensão de um eixo em relação à do carro */
+export interface AxleSuspensionConfig {
+	/** Fatores da mola e do amortecedor, na ida e na volta (adimensionais) */
+	spring: number;
+	compression: number;
+	rebound: number;
+	/** Quanto a suspensão é mais curta, no comprimento livre e no curso (m) */
+	drop: number;
+}
+
+/** Geometria das rodas (rad) */
+export interface WheelAlignment {
+	/** Cambagem: negativa inclina o topo da roda para dentro */
+	camber: { front: number; rear: number };
+	/** Convergência de cada roda: positiva a aponta para dentro */
+	toe: { front: number; rear: number };
+	/** Cáster: ao esterçar, inclina as rodas dianteiras para dentro da curva */
+	caster: number;
 }
 
 /**
@@ -102,6 +124,8 @@ export interface VehicleTireConfig {
 	axleGrip: { front: number; rear: number };
 	/** Aderência em piso solto, além do que o piso já tira (adimensional; 1 = pneu de rua) */
 	looseGrip: number;
+	/** Pressão a frio, de fábrica (bar) */
+	pressure: { front: number; rear: number };
 }
 
 export type TractionDisplacement = "rear" | "front" | "all";
@@ -313,6 +337,8 @@ export interface VehicleDefinition {
 	physics: VehiclePhysicsConfig;
 	suspension: VehicleSuspensionConfig;
 	tire: VehicleTireConfig;
+	/** A aderência em `tire` já conta com a geometria de fábrica: só a diferença entre as duas a muda */
+	alignment: { factory: WheelAlignment; current: WheelAlignment };
 	powertrain: VehiclePowertrainConfig;
 	aerodynamics: VehicleAerodynamicsConfig;
 	sound: VehicleSoundConfig;

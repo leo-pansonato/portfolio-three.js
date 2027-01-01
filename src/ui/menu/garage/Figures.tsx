@@ -9,11 +9,24 @@ const FIGURES: readonly {
 	name: keyof VehicleFigures;
 	label(units: UnitSettings): string;
 	format(value: number, units: UnitSettings): string;
-	/** Para onde o número anda quando o carro melhora */
-	better: 1 | -1;
+	/** Para onde o número anda quando o carro melhora; 0 = não é melhor nem pior */
+	better: 1 | -1 | 0;
 }[] = [
 	{ name: "power", label: () => "Potência", format: (w, units) => formatQuantity("power", w, units), better: 1 },
+	{
+		name: "torque",
+		label: () => "Torque",
+		format: (torque, units) => formatQuantity("torque", torque, units),
+		better: 1,
+	},
 	{ name: "mass", label: () => "Peso", format: (kg, units) => formatQuantity("weight", kg, units), better: -1 },
+	{ name: "frontWeight", label: () => "Peso na frente", format: (share) => `${decimal(100 * share, 1)}%`, better: 0 },
+	{
+		name: "topSpeed",
+		label: () => "Velocidade máxima",
+		format: (speed, units) => formatQuantity("speed", speed, units),
+		better: 1,
+	},
 	{ name: "launch", label: (units) => `0 a ${speed(100, units)}`, format: seconds, better: -1 },
 	{
 		name: "overtake",
@@ -62,12 +75,14 @@ interface FiguresProps {
 	/** Como fica, ou outro carro; ausente quando não há o que comparar */
 	next?: VehicleFigures | null;
 	units: UnitSettings;
+	/** Só estes números; todos se ausente */
+	only?: readonly (keyof VehicleFigures)[];
 	/** Nome de cada carro: a tabela fica larga, com a classe de cada um */
 	names?: readonly string[];
 }
 
 /** Números medidos, lado a lado quando há comparação */
-export function Figures({ now, next, units, names }: FiguresProps) {
+export function Figures({ now, next, units, only, names }: FiguresProps) {
 	return (
 		<dl className={`menu-figures ${names ? "menu-figures--wide" : ""}`}>
 			{names && (
@@ -90,7 +105,7 @@ export function Figures({ now, next, units, names }: FiguresProps) {
 					</div>
 				</>
 			)}
-			{FIGURES.map(({ name, label, format, better }) => (
+			{FIGURES.filter(({ name }) => !only || only.includes(name)).map(({ name, label, format, better }) => (
 				<div key={name}>
 					<dt>{label(units)}</dt>
 					<dd>{now ? format(now[name], units) : "…"}</dd>
@@ -124,7 +139,7 @@ export function ClassSummary({ now, next }: Pick<FiguresProps, "now" | "next">) 
 	);
 }
 
-function trend(now: number, next: number, better: 1 | -1): "better" | "worse" | undefined {
+function trend(now: number, next: number, better: 1 | -1 | 0): "better" | "worse" | undefined {
 	const change = (better * (next - now)) / now;
 	if (Math.abs(change) < NOTICEABLE) return undefined;
 	return change > 0 ? "better" : "worse";

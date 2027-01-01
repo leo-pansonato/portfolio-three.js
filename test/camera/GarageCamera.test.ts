@@ -46,6 +46,31 @@ describe("GarageCamera", () => {
 		expect(garageCamera.fade).toBe(1);
 	});
 
+	it("vai de uma vista do carro a qualquer outra sem entrar em carro nenhum nem sair da sala", () => {
+		const views = ["bay", "tuning", "adjust", "front", "wheel", "side", "rear"] as const;
+		for (const bay of garage.bays)
+			for (const from of views)
+				for (const to of views) {
+					const garageCamera = new GarageCamera(bay, true);
+					garageCamera.show(from);
+					// com menos movimento, a vista muda na hora; daqui em diante, desliza
+					Object.assign(garageCamera, { reducedMotion: false });
+					garageCamera.show(to);
+					const camera = new THREE.PerspectiveCamera();
+					const vehicle = { position: new THREE.Vector3(0, 0.8, bay), quaternion: new THREE.Quaternion() };
+					for (let t = 0; t < 2; t += DT) {
+						garageCamera.update(DT, camera, vehicle);
+						const { x, y, z } = camera.position;
+						const inCar = garage.bays.some((other) => Math.abs(x) < 2.6 && Math.abs(z - other) < 1.25);
+						expect(inCar && y < 2.1, `${from} → ${to}, vaga ${bay}, ${x.toFixed(1)} ${z.toFixed(1)}`).toBe(
+							false,
+						);
+						expect(x > garage.room.x[0] + 0.3 && x < garage.room.x[1] - 0.3).toBe(true);
+						expect(z > garage.room.z[0] + 0.3 && z < garage.room.z[1] - 0.3).toBe(true);
+					}
+				}
+	});
+
 	it("na saída, contorna o carro, dentro da sala, até a câmera do jogo", () => {
 		const { garageCamera, camera, vehicle, step, run } = setup();
 		run(1);

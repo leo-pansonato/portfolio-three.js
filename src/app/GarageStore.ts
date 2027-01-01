@@ -1,10 +1,13 @@
+import type { MenuCommand } from "../input/GamepadMenuReader";
+
 /**
  * - `away`: o jogador está em outro lugar;
- * - `details`: a câmera passeia pelo carro em uso;
+ * - `details`: a abertura do jogo, com a câmera passeando pelo carro em uso;
  * - `choosing`: escolhendo carro e saída;
+ * - `tuning`: mudando as peças e os ajustes do carro em uso;
  * - `leaving`: ao volante, a caminho do portão.
  */
-export type GaragePhase = "away" | "details" | "choosing" | "leaving";
+export type GaragePhase = "away" | "details" | "choosing" | "tuning" | "leaving";
 
 export interface GarageState {
 	readonly phase: GaragePhase;
@@ -16,6 +19,9 @@ export interface GarageState {
 
 /** O que a tela da garagem mostra */
 export default class GarageStore {
+	/** Comandos do teclado e do controle na tela de tunagem; null com ela fechada */
+	onCommand: ((command: MenuCommand) => void) | null = null;
+
 	private state: GarageState = { phase: "away", bays: [], focus: 0 };
 	private listeners: (() => void)[] = [];
 

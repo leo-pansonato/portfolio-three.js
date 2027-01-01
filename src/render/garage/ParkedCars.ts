@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { VehicleDefinition } from "../../data/vehicles/types";
+import { AxleSuspensionConfig, VehicleDefinition } from "../../data/vehicles/types";
 import VehicleManager, { LoadedVehicle } from "../../managers/VehicleManager";
 import { PhysicsBody, PhysicsWorld } from "../../physics/PhysicsWorld";
 import { STANDARD_GRAVITY } from "../../vehicle/VehicleTelemetry";
 import BrakeGlow from "../BrakeGlow";
-import { alignBody, alignWheel } from "../vehicleAlignment";
+import { alignBody, alignWheel, camberTilt } from "../vehicleAlignment";
 import VehicleDetails from "../VehicleDetails";
 import type { Pose } from "../VehicleView";
 import type { ShadowCaster } from "./CarShadows";
@@ -12,8 +12,10 @@ import type { ShadowCaster } from "./CarShadows";
 /** Altura do centro do chassi com o carro parado sobre as quatro molas (m) */
 export function restHeight({ physics, suspension }: VehicleDefinition): number {
 	const { mass, wheelRadius, suspensionRestLength } = physics;
-	const sag = (mass * STANDARD_GRAVITY) / (4 * suspension.springRate);
-	return wheelRadius + suspensionRestLength - sag;
+	// a média dos dois eixos
+	const axle = ({ spring, drop }: AxleSuspensionConfig) =>
+		suspensionRestLength - drop - (mass * STANDARD_GRAVITY) / (4 * suspension.springRate * spring);
+	return wheelRadius + (axle(suspension.axles.front) + axle(suspension.axles.rear)) / 2;
 }
 
 /** Carro parado numa vaga: só a aparência e um corpo que não se move */
@@ -56,7 +58,7 @@ export default class ParkedCars {
 			const next = definitions[bay] ?? null;
 			const car = this.cars[bay];
 			if (car && car.id === next?.id) {
-				// peças novas mudam no máximo a altura
+				// peças novas mudam no máximo a altura e a inclinação das rodas
 				car.definition = next.definition;
 				this.place(car, bay);
 				continue;
@@ -100,7 +102,8 @@ export default class ParkedCars {
 			const adjustments = definition.wheels.adjustments[i];
 			const { x, z } = adjustments.position;
 			const center = new THREE.Vector3(x, definition.physics.wheelRadius, this.bays[bay] + z);
-			alignWheel(i, wheel, center, pose.quaternion, adjustments);
+			// parado e sem girar, a vaga tem a orientação do mundo
+			alignWheel(i, wheel, center, camberTilt(i, definition), adjustments);
 		});
 	}
 

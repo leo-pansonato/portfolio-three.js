@@ -5,13 +5,19 @@ import { carOf, CarProgress, Progress } from "../progress/progress";
 
 /** Preço dos níveis 1, 2 e 3 de cada peça (créditos); iguais para todos os carros */
 export const PART_PRICES: Readonly<Record<PartKind, readonly [number, number, number]>> = deepFreeze({
-	tires: [1_200, 3_200, 8_000],
-	engine: [3_500, 9_000, 24_000],
-	transmission: [2_500, 5_500, 13_000],
+	exhaust: [700, 1_800, 4_500],
+	turbo: [1_500, 4_000, 11_000],
+	engine: [1_300, 3_200, 8_500],
 	brakes: [1_500, 3_600, 8_500],
-	suspension: [2_200, 5_000, 12_000],
+	suspension: [1_400, 3_200, 7_600],
+	frontBar: [400, 900, 2_200],
+	rearBar: [400, 900, 2_200],
 	weight: [2_000, 5_000, 14_000],
-	aerodynamics: [1_800, 4_500, 12_000],
+	transmission: [1_500, 3_300, 8_000],
+	differential: [1_000, 2_200, 5_000],
+	tires: [1_200, 3_200, 8_000],
+	frontAero: [700, 1_800, 5_000],
+	rearAero: [1_100, 2_700, 7_000],
 });
 
 /** A peça de fábrica é sempre do jogador */

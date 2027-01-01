@@ -1,6 +1,15 @@
 import hulls from "./hulls.json";
 import { CameraMode, VehicleDefinition } from "./types";
 
+const DEGREE = Math.PI / 180;
+/** Estimativa */
+const ALIGNMENT = {
+	camber: { front: -0.5 * DEGREE, rear: -0.5 * DEGREE },
+	toe: { front: 0, rear: 0 },
+	caster: 6 * DEGREE,
+};
+const STOCK_AXLE = { spring: 1, compression: 1, rebound: 1, drop: 0 };
+
 export const mercedesG63: VehicleDefinition = {
 	name: "Mercedes G63",
 	body: {
@@ -34,6 +43,7 @@ export const mercedesG63: VehicleDefinition = {
 		bumpStopStiffness: 1e7,
 		tireStiffness: 320000,
 		antiRollStiffness: { front: 30000, rear: 15000 },
+		axles: { front: STOCK_AXLE, rear: STOCK_AXLE },
 	},
 	tire: {
 		longitudinal: { stiffness: 13.5, shape: 1.5, peakFriction: 1.1, curvature: 0 },
@@ -43,7 +53,10 @@ export const mercedesG63: VehicleDefinition = {
 		loadExponent: 0.85,
 		axleGrip: { front: 1, rear: 1.12 },
 		looseGrip: 1,
+		// estimativa
+		pressure: { front: 2.2, rear: 2.5 },
 	},
+	alignment: { factory: ALIGNMENT, current: ALIGNMENT },
 	powertrain: {
 		torqueCurve: [
 			{ rpm: 650, torque: 450 },

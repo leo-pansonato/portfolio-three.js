@@ -75,7 +75,7 @@ A referência de velocidade de cada classe pertence a [08](08-direcao-adaptativa
 
 Três níveis por peça: Rua, Esporte e Pista. Comprada uma vez, a peça pertence àquele carro e pode ser trocada de graça.
 
-**Implementado (T10.1), 2026-12-31.** Efeitos em `src/data/vehicles/parts.ts`; montagem em `src/game/garage/buildVehicle.ts`. Compra e montagem pela aba Garagem do menu.
+**Implementado (T10.1), 2026-12-31.** Efeitos em `src/data/vehicles/parts.ts`; montagem em `src/game/garage/buildVehicle.ts`. Compra e montagem na [tunagem](#tunagem), que dividiu estas sete peças em 13 sem mudar a soma dos efeitos e dos preços.
 
 | Peça | Muda na simulação | Nível Pista, medido (M4; G63) | Custo além do preço |
 | --- | --- | --- | --- |
@@ -88,14 +88,39 @@ Três níveis por peça: Rua, Esporte e Pista. Comprada uma vez, a peça pertenc
 | Aerodinâmica | Pressão vertical e arrasto | Curva a 160 km/h: +12%; +8% | Retomada até 2% mais lenta |
 
 - **Conjunto completo no nível Pista:** 0–100 em 3,6 s na M4 e 2,9 s no G63 (de fábrica, 4,4 e 4,2 s).
-- **Diferencial fora da lista.** Na M4 ele não muda nada: o de fábrica já trava por completo quando uma roda perde aderência. No G63 só o primeiro nível faria diferença. Pode voltar como ajuste, em T10.5.
+- **Diferencial (voltou em 2027-01-01).** Na M4 ele não muda nada: o de fábrica já trava por completo quando uma roda perde aderência. No G63 só o primeiro nível faria diferença. Como peça, ele corta perdas e libera o ajuste do bloqueio.
 - **Relação curta fora da transmissão.** Encurtar a relação piora o 0–100 da M4, que passa a precisar de mais uma troca. As relações ficam nas configurações salvas.
 - **Ruído do 0–100 na M4:** ela troca da 2ª para a 3ª quase a 100 km/h, então peças pequenas mudam esse tempo em até 0,1 s para qualquer lado. A oficina deve mostrar a retomada de 80 a 160 junto.
 
 - **Especialização:** velocidade, curva ou terra. São sugestões de montagem prontas, não uma trava.
-- **Ajustes (implementado em 2027-01-01):** grátis e reversíveis, três guardados por carro, em `src/data/vehicles/tuning.ts`: relação final ±15%, altura ±20 mm, cada barra ±50%, freio na frente ±12 pontos e força do freio ±20%. Contam no índice, para o recorde por classe ser justo. A eletrônica continua na aba Direção, e a pressão do pneu ficou de fora: o modelo de pneu não a tem.
+- **Ajustes (implementado em 2027-01-01):** grátis e reversíveis, três guardados por carro, em `src/data/vehicles/tuning.ts`. Contam no índice, para o recorde por classe ser justo. A eletrônica continua na aba Direção.
 - **Personalização:** cor, rodas e placa. Nunca muda o índice.
 - **Antes de comprar (implementado):** a tela mostra classe, índice, volta de teste, potência, peso, 0–100, 80–160, frenagem, curva, inclinação e limite do freio, medidos com a física do jogo.
+
+### Tunagem
+
+**Implementada em 2027-01-01**, a pedido do usuário, no modelo do Forza Horizon 6. Na garagem, botão Tunagem ou tecla E.
+
+- **Melhorias:** motor (escape, turbo, comando e pistões), plataforma (freios, suspensão, barra dianteira, barra traseira, peso), transmissão (câmbio, diferencial), pneus e aerodinâmica (dianteira, aerofólio). Cada nível mostra preço e classe antes da compra.
+- **Melhoria automática:** escolhe-se a classe, e o jogo monta o carro o mais perto possível do topo dela. O jogador confere e paga.
+- **Ajuste fino:** grátis. Cada área é liberada pela peça dela, como no Forza:
+
+| Área | Ajusta | Peça que libera |
+| --- | --- | --- |
+| Pneus | Pressão, ±0,6 bar | Nenhuma |
+| Marchas | Relação final, ±15%; cada marcha, ±6% | Câmbio Esportivo; câmbio de Corrida |
+| Alinhamento | Cambagem −3 a +1,5°, convergência ±0,5°, cáster −2 a +3° | Suspensão de Corrida |
+| Barras | ±50% em cada eixo | A barra de Corrida de cada eixo |
+| Molas | Rigidez ±30% e altura ±20 mm em cada eixo | Suspensão de Corrida |
+| Amortecedores | Compressão e volta, ±40% em cada eixo | Suspensão de Corrida |
+| Aerodinâmica | −60 a +40% em cada ponta | A peça de Corrida de cada ponta |
+| Freio | Parte na frente ±12 pontos; pressão ±20% | Freios de Corrida |
+| Diferencial | Bloqueio acelerando e sem acelerar; divisão entre eixos | Diferencial Esportivo |
+
+- **Ajustes feitos antes desta versão:** eram todos livres. Os que hoje pedem uma peça continuam guardados, aparecem em Guardados como "sem a peça" e voltam a valer quando ela for instalada.
+- **Nem toda peça sobe o índice.** Barra dianteira e aerofólio trocam curva por estabilidade, e uma peça pequena de motor pode tirar 1 ponto da M4, que já patina na saída. É a mesma física da pista; o texto da peça avisa da troca.
+- **Estimativas a conferir:** cambagem, cáster e pressão de fábrica dos dois carros, e quanto o pneu perde ao se inclinar.
+- **Referências:** [guia de ajustes](https://github.com/connorf25/forza-horizon-6-mechanic/blob/main/guides/ForzaFire-TuningUpgradeGuide.md) e [lista de melhorias](https://forzagarage.com/cars/ford-gt-2016/garage/), sites de fãs; não houve acesso a capturas de tela do jogo.
 
 ## Preços
 
@@ -200,7 +225,7 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 | T10.2 | **Concluída.** Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
 | T10.3 | **Concluída.** Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
 | T10.4 | **Em parte:** passeio, pontos de corrida, compra de peças, compra e venda de carros. Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
-| T10.5 | **Em parte:** oficina, compra de carros e ajustes por carro no menu. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
+| T10.5 | **Em parte:** tunagem na garagem e compra de carros no menu; falta a concessionária no bairro. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
 | T10.6 | **Em parte:** contas refeitas com os ganhos do jogo; falta confirmar com jogadores. Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
 | T10.7 | Primeiro carro novo completo, o popular: licença, modelo, som e calibração | T01.3, T10.2 | G | `assets-src/`, `src/data/vehicles/` |
 
