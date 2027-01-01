@@ -170,17 +170,7 @@ export default class UIManager extends GameComponent {
 		input.stabilityActing = assists.stabilityActive;
 		input.tractionActing = assists.tractionActive;
 		input.absActing = assists.absActive;
-		const calm = this.presence.update(
-			{
-				longitudinalG: telemetry.longitudinalAccelerationG,
-				lateralG: telemetry.lateralAccelerationG,
-				revs: telemetry.engineRpm / definition.powertrain.revLimitRpm,
-				manual: player.settings.transmission === "manual",
-				gear: telemetry.gear,
-				assisting: input.absActing || input.tractionActing || input.stabilityActing,
-			},
-			deltaTime,
-		);
+		const calm = this.presence.update(Math.abs(telemetry.forwardSpeed), player.getInput().throttle, deltaTime);
 		const racing = hud.store.getState().score !== null;
 		if (this.hudMode !== "auto") hud.store.setDisplay(this.hudMode);
 		else hud.store.setDisplay(calm && !racing ? "calm" : "full");
