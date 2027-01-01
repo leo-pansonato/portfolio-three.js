@@ -8,7 +8,7 @@ type ActionHandler = () => void;
 /** Janela em que o Esc que soltou o ponteiro ainda pode chegar como tecla (ms) */
 const POINTER_ESCAPE_TIME = 200;
 
-/** Navegação do menu pelo teclado; Enter e espaço são do próprio navegador */
+/** Navegação do menu pelo teclado */
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = {
 	arrowup: "up",
 	arrowdown: "down",
@@ -16,6 +16,8 @@ const MENU_KEYS: Readonly<Record<string, MenuCommand>> = {
 	arrowright: "right",
 	q: "previousTab",
 	e: "nextTab",
+	enter: "confirm",
+	" ": "confirm",
 };
 
 /**
@@ -109,10 +111,13 @@ export default class InputManager {
 	}
 
 	set menuOpen(open: boolean) {
+		// quem chega dirigindo não perde o acelerador
+		if (open === this.menu) return;
 		this.menu = open;
 		this.menuReader.reset();
+		if (!open) return;
 		this.heldKeys.clear();
-		if (open) this.releasePointer();
+		this.releasePointer();
 	}
 
 	lockPointer(): void {
@@ -160,6 +165,8 @@ export default class InputManager {
 				this.onPointerLost?.();
 			}
 			this.releasing = false;
+			// a trava pedida antes de o menu abrir chega depois dele
+			if (this.pointerLocked && this.menu) this.releasePointer();
 		});
 		// as teclas soltas fora da janela não chegam aqui
 		window.addEventListener("blur", () => this.heldKeys.clear());
@@ -366,7 +373,11 @@ export default class InputManager {
 		const key = e.key.toLowerCase();
 		const command = MENU_KEYS[key];
 		if (this.menu && command && !e.ctrlKey && !e.altKey && !e.metaKey) {
+			// num botão com o foco, Enter e espaço são do navegador
+			if (command === "confirm" && (e.repeat || document.activeElement !== document.body)) return;
 			e.preventDefault();
+			// só as setas repetem
+			if (e.repeat && (command === "previousTab" || command === "nextTab")) return;
 			this.onMenuCommand?.(command);
 			return;
 		}

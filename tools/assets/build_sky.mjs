@@ -65,7 +65,9 @@ for (let y = 0; y < gainHeight; y++) {
 	}
 }
 const gain = new Uint8Array(stops.length);
-for (let i = 0; i < gain.length; i++) gain[i] = Math.ceil(((stops[i] - minStops) / (maxStops - minStops)) * 255);
+// o maior valor pode passar de 255 por arredondamento, e viraria 0
+for (let i = 0; i < gain.length; i++)
+	gain[i] = Math.min(255, Math.ceil(((stops[i] - minStops) / (maxStops - minStops)) * 255));
 
 /** Mesma interpolação bilinear da GPU (centros de texel, repetição só na horizontal) */
 function gainAt(u, v) {

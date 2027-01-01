@@ -11,6 +11,7 @@ import type ProgressStore from "../../persistence/ProgressStore";
 import type { ImageCost } from "../../managers/PerformanceManager";
 import type { StructureKind } from "../../world/structures/Structures";
 import type SettingsStore from "../../settings/SettingsStore";
+import GarageScreen, { GarageControls } from "../garage/GarageScreen";
 import MenuStore from "./MenuStore";
 import PauseMenu from "./PauseMenu";
 
@@ -20,6 +21,7 @@ export interface MenuActions {
 	resetVehicle(): void;
 	selectVehicle(id: string): void;
 	selectTrack(id: TrackId): void;
+	goToGarage(): void;
 	selectLandscape(id: LandscapeId): void;
 	/** Sorteia outra estrada sem fim e vai para ela */
 	newRoad(): void;
@@ -50,12 +52,13 @@ function preloadFonts(): void {
 	for (const style of ["italic 800", "500"]) void document.fonts.load(`${style} 20px Archivo`);
 }
 
-/** Monta o menu de pausa em `container`; fechado, não desenha nada */
+/** Monta o menu de pausa e a tela da garagem em `container`; fora de uso, não desenham nada */
 export function mountMenu(
 	container: HTMLElement,
 	settings: SettingsStore,
 	progress: ProgressStore,
 	actions: MenuActions,
+	garage: GarageControls,
 	vehicleId: string,
 ): MountedMenu {
 	const store = new MenuStore(vehicleId);
@@ -65,7 +68,13 @@ export function mountMenu(
 	// só depois da página pronta: a primeira abertura não espera a fonte nem ela atrasa o jogo
 	window.addEventListener("load", preloadFonts, { once: true });
 	const root = createRoot(container);
-	root.render(<PauseMenu store={store} settings={settings} progress={progress} actions={actions} />);
+	const props = { store, settings, progress, actions };
+	root.render(
+		<>
+			<GarageScreen {...props} garage={garage} />
+			<PauseMenu {...props} />
+		</>,
+	);
 	return {
 		store,
 		dispose() {

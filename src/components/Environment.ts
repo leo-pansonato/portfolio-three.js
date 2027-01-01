@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { BIOMES, LandscapeId } from "../data/biomes/biomes";
 import { SkyId, SKIES } from "../data/biomes/skies";
 import { HIGHWAY } from "../data/world/roads";
-import { TrackId } from "../data/world/tracks";
+import { GARAGE, PlaceId } from "../data/world/tracks";
 import { PhysicsBody, PhysicsWorld, Vec3Like } from "../physics/PhysicsWorld";
 import { disposeObjects } from "../render/disposeObjects";
 import Ground from "../render/Ground";
@@ -16,12 +16,14 @@ import { createBiomeBlend } from "../world/biomes/BiomeMap";
 import type RoadWorld from "../world/RoadWorld";
 import { SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
+import GarageTrack from "./tracks/GarageTrack";
 import RoadTrack from "./tracks/RoadTrack";
 import TestTrack from "./tracks/TestTrack";
 import { OriginShift, Scenery, Track, TrackContext } from "./tracks/Track";
 import YardTrack from "./tracks/YardTrack";
 
-const TRACK_TYPES: Readonly<Record<TrackId, (context: TrackContext) => Track>> = {
+const TRACK_TYPES: Readonly<Record<PlaceId, (context: TrackContext) => Track>> = {
+	garagem: (context) => new GarageTrack(context),
 	patio: (context) => new YardTrack(context),
 	estrada: (context) => new RoadTrack(context),
 	rodovia: (context) => new RoadTrack(context, HIGHWAY),
@@ -30,7 +32,7 @@ const TRACK_TYPES: Readonly<Record<TrackId, (context: TrackContext) => Track>> =
 
 /** Pista e, nas estradas sem fim, qual delas e por onde passa */
 export interface Place {
-	readonly trackId: TrackId;
+	readonly trackId: PlaceId;
 	readonly roadSeed: number;
 	readonly landscape: LandscapeId;
 }
@@ -126,7 +128,7 @@ export default class Environment extends GameComponent {
 
 	private createScenery({ textures, vegetation }: SceneryDetail): Scenery {
 		const { renderer, prepare } = this.drawing!;
-		return { assets: new BiomeAssets(renderer, textures), vegetation, prepare };
+		return { renderer, textures, assets: new BiomeAssets(renderer, textures), vegetation, prepare };
 	}
 
 	private createTrack(): Track {
@@ -149,6 +151,11 @@ export default class Environment extends GameComponent {
 	/** Via da pista em uso, nas estradas sem fim */
 	get road(): RoadWorld | null {
 		return this.track.world ?? null;
+	}
+
+	/** A garagem, quando é o lugar em uso */
+	get garage(): GarageTrack | null {
+		return this.track instanceof GarageTrack ? this.track : null;
 	}
 
 	/** Resolve quando a pista em uso está montada até onde a vista alcança, com o céu dela */
@@ -226,10 +233,13 @@ export default class Environment extends GameComponent {
 		await this.loadGround();
 	}
 
-	/** Céus do lugar: o da paisagem de trás e o da frente da transição mais próxima; fora das estradas, o de casa */
+	/** Céus do lugar: o da paisagem de trás e o da frente da transição mais próxima; fora das estradas, o do lugar */
 	private skiesAt(x: number): readonly [SkyId, SkyId] {
 		const { world } = this.track;
-		if (!world) return [HOME_SKY, HOME_SKY];
+		if (!world) {
+			const sky = this.place.trackId === GARAGE ? GARAGE : HOME_SKY;
+			return [sky, sky];
+		}
 		const { from, to } = world.biomes.nearest(x + world.origin.x);
 		return [BIOMES[from].sky, BIOMES[to].sky];
 	}

@@ -50,6 +50,16 @@ O mínimo para provar a ligação: praça, pedestal, placas, uma garagem de visi
 - **Sair:** confirmar o carro liga o motor, abre o portão e entrega o controle. A câmera desce para a externa no mesmo movimento.
 - **Vaga vazia** mostra marcas no chão e o convite para comprar, sem insistir.
 
+### Andamento
+
+**T09.1 e T09.2 implementadas em 2027-01-01** (ARCHITECTURE §3.5). Diferenças em relação ao plano:
+
+- O carro em foco só entra em uso ao confirmar, e o destino é escolhido na própria tela da garagem até o bairro existir.
+- O arco leva cerca de 0,9 s e pode ser interrompido. Com menos movimento, vira corte.
+- Os carros parados usam o modelo completo: com três vagas, cabe no orçamento. O modelo simplificado fica para os andares.
+- A inspeção usa as tomadas da abertura; a câmera livre em volta do carro não foi feita.
+- Medido na RTX 3050 em 1080p, qualidade Média: 3,4 ms de placa de vídeo por quadro, e nenhum quadro acima de 20 ms ao trocar de vaga, entrar no carro e abrir o portão, com os dois carros.
+
 ### Para cima
 
 - Cada andar acrescenta três vagas. O elevador leva o carro escolhido até a rua: a plataforma sobe ou desce em 3 s e esconde a carga do outro andar.
@@ -109,8 +119,8 @@ Viagem rápida não paga chegada. Dirigir até lá paga.
 
 | Id | Tarefa | Depende de | Esforço | Áreas |
 | --- | --- | --- | --- | --- |
-| T09.1 | Estados garagem, bairro, viagem e destino no fluxo do jogo | T02.7 | M | `src/app/` (novo) |
-| T09.2 | Garagem com três vagas, câmera entre carros e saída | T09.1 | G | `src/opening/`, `src/camera/`, `src/render/garage/` (novo) |
+| T09.1 | **Feita.** Estados garagem, bairro, viagem e destino no fluxo do jogo | T02.7 | M | `src/app/` (novo) |
+| T09.2 | **Feita.** Garagem com três vagas, câmera entre carros e saída | T09.1 | G | `src/opening/`, `src/camera/`, `src/render/garage/` (novo) |
 | T09.3 | Bairro inicial com peças, colisão e marcação de via | T05.5, T07.2 | G | `src/world/places/` (novo), `assets-src/` |
 | T09.4 | Saídas temáticas ligadas a trechos gerados | T09.3, T07.3, T04.3 | M | `src/world/places/` (novo) |
 | T09.5 | Publicar a rota e montar Sunset Hills mínimo | T04.6, T09.4, T07.4 | M | `tools/world/`, `src/data/world/` (novos) |

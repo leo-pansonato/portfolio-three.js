@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import GarageCamera from "../camera/GarageCamera";
 import InspectionCamera, { createInspectionShots } from "../camera/InspectionCamera";
 import ChaseCamera, { CameraRaycast, ChaseFraming, GroundHeight } from "../camera/ChaseCamera";
 import { wrapAngle } from "../camera/criticalSpring";
@@ -35,6 +36,8 @@ export default class CameraController extends GameComponent {
 	invertY = false;
 	/** O campo de visão abre com a velocidade */
 	dynamicFov = true;
+	/** Menos movimento: a câmera da garagem corta em vez de deslizar */
+	reducedMotion = false;
 	/** Força do tremor em piso áspero e alta velocidade (0–1) */
 	shake = 0;
 	/** Nas câmeras presas, o horizonte não inclina nem mergulha com a carroceria */
@@ -69,6 +72,7 @@ export default class CameraController extends GameComponent {
 	private zoom = 1;
 
 	private inspection: InspectionCamera | null = null;
+	private garageCamera: GarageCamera | null = null;
 	private readonly chase = new ChaseCamera();
 	private readonly chaseTarget = {
 		position: new THREE.Vector3(),
@@ -132,13 +136,14 @@ export default class CameraController extends GameComponent {
 
 	/** De onde a imagem é vista; o passeio da abertura conta como de fora */
 	get viewpoint(): Viewpoint {
-		if (this.isInspecting || this.currentMode === CameraMode.THIRD_PERSON) return "outside";
+		const inGarage = this.garageCamera !== null && !this.garageCamera.handedOver;
+		if (this.isInspecting || inGarage || this.currentMode === CameraMode.THIRD_PERSON) return "outside";
 		return this.currentMode === CameraMode.HOOD ? "hood" : "cabin";
 	}
 
-	/** Luz da imagem (0–1): só a câmera de inspeção escurece, nos cortes entre tomadas */
+	/** Luz da imagem (0–1): as câmeras de inspeção e da garagem escurecem nos cortes */
 	get fade(): number {
-		return this.inspection?.fade ?? 1;
+		return this.inspection?.fade ?? this.garageCamera?.fade ?? 1;
 	}
 
 	get isInspecting(): boolean {
@@ -167,9 +172,34 @@ export default class CameraController extends GameComponent {
 		return this.inspection?.revealTime() ?? Promise.resolve(false);
 	}
 
-	/** Volta à câmera do jogo com uma transição */
+	/** Volta à câmera do jogo com uma transição; na garagem, com um corte: o caminho passaria pelos outros carros */
 	stopInspection(): void {
 		this.inspection?.leave();
+		if (!this.garageCamera || !this.inspection) return;
+		this.inspection = null;
+		this.garageCamera.cut();
+	}
+
+	/** A câmera da garagem, enquanto é ela que se vê */
+	get garage(): GarageCamera | null {
+		return this.garageCamera;
+	}
+
+	/** Passa à câmera da garagem, diante da vaga com centro em `bay` (m, no eixo Z) */
+	enterGarage(bay: number): void {
+		this.exitGarage();
+		this.garageCamera = new GarageCamera(bay, this.reducedMotion);
+	}
+
+	/** Contorna o carro até a câmera do jogo; para dentro dele, só com um corte */
+	leaveGarage(): void {
+		this.garageCamera?.leave(this.currentMode !== CameraMode.THIRD_PERSON);
+	}
+
+	/** Larga a câmera da garagem onde estiver */
+	exitGarage(): void {
+		this.stopInspection();
+		this.garageCamera = null;
 	}
 
 	cycleCameraMode() {
@@ -221,6 +251,10 @@ export default class CameraController extends GameComponent {
 			this.updateChaseCamera(deltaTime, config);
 		}
 		this.applyShake(deltaTime);
+		if (this.garageCamera) {
+			this.garageCamera.update(deltaTime, this.camera, this.target.chassisPose);
+			if (this.garageCamera.finished) this.garageCamera = null;
+		}
 		if (this.inspection) {
 			this.inspection.update(deltaTime, this.camera, this.target.chassisPose, this.target.isModelComplete);
 			if (this.inspection.finished) this.inspection = null;

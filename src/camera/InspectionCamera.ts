@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
-interface VehiclePose {
+/** Pose do chassi no mundo (+X à frente) */
+export interface VehiclePose {
 	readonly position: Readonly<THREE.Vector3>;
 	readonly quaternion: Readonly<THREE.Quaternion>;
 }

@@ -183,7 +183,7 @@ Um orçamento estourado abre uma tarefa ou uma decisão; não se troca a meta em
 | T02.4 | Usar a matemática própria na simulação e comparar o mesmo roteiro em Chrome, Firefox, Safari ou WebKit e Node | T02.3 | M | `src/vehicle/`, `test/physics/` |
 | T02.5 | Coordenadas globais e conversões | T02.3 | P | `src/core/coordinates.ts` (novo) |
 | T02.6 | Origem que se desloca, com teste de 100 km | T02.1, T02.5 | G | `src/physics/RapierPhysicsWorld.ts`, `src/render/TireMarks.ts`, `src/render/TireSmoke.ts`, câmeras |
-| T02.7 | Extrair o fluxo de `main.ts` para estados de aplicação, sem mudar comportamento | T02.2 | G | `src/main.ts`, `src/app/` (novo) |
+| T02.7 | **Em parte:** a garagem tem estados próprios em `src/app/`; o resto do fluxo segue em `main.ts`. Extrair o fluxo de `main.ts` para estados de aplicação, sem mudar comportamento | T02.2 | G | `src/main.ts`, `src/app/` (novo) |
 
 ## Riscos
 

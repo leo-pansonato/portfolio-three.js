@@ -3,6 +3,7 @@ import { PhysicsBody, PhysicsWorld } from "../../physics/PhysicsWorld";
 import type { LandscapeId } from "../../data/biomes/biomes";
 import type BiomeAssets from "../../render/BiomeAssets";
 import Ground, { GROUND } from "../../render/Ground";
+import type { TextureDetail } from "../../render/GroundTextures";
 import NightStage from "../../render/NightStage";
 import type { VegetationDetail } from "../../render/Vegetation";
 import type RoadWorld from "../../world/RoadWorld";
@@ -10,6 +11,8 @@ import { SurfaceProbe } from "../../world/SurfaceProbe";
 
 /** O que é preciso para desenhar as paisagens */
 export interface Scenery {
+	readonly renderer: THREE.WebGLRenderer;
+	readonly textures: TextureDetail;
 	readonly assets: BiomeAssets;
 	readonly vegetation: VegetationDetail;
 	/** Configura os materiais de um objeto que já está na cena e compila os shaders dele */

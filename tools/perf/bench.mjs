@@ -22,6 +22,7 @@ const SECONDS = 7;
 /** Lugares medidos; `at` é a distância percorrida na estrada (m), ou 20 m antes da primeira ponte ou do primeiro túnel */
 const SCENARIOS = [
 	{ name: "patio", place: { trackId: "patio" } },
+	{ name: "garagem", place: { trackId: "garagem" } },
 	{ name: "campo", place: { trackId: "estrada", landscape: "campo" }, at: 300, drive: true },
 	{ name: "deserto", place: { trackId: "estrada", landscape: "deserto" }, at: 300 },
 	{ name: "floresta", place: { trackId: "estrada", landscape: "floresta" }, at: 300, drive: true },

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { BIOMES, JOURNEY_NAME, LANDSCAPE_IDS } from "../../../data/biomes/biomes";
 import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
 import { TRAFFIC_LEVEL_IDS, TRAFFIC_LEVELS } from "../../../data/traffic/trafficCars";
-import { isEndless, TRACK_IDS, TRACKS } from "../../../data/world/tracks";
+import { GARAGE, isEndless, PlaceId, TRACK_IDS, TRACKS } from "../../../data/world/tracks";
 import { canDrive } from "../../../game/economy/dealership";
 import { buildOf, carOf } from "../../../game/progress/progress";
 import { RUN_MODE_IDS, RUN_MODES } from "../../../game/scoring/rules";
@@ -18,6 +18,7 @@ import { TabProps } from "./TabProps";
 
 interface GameTabProps extends TabProps {
 	vehicleId: string;
+	place: PlaceId;
 	progress: ProgressStore;
 	actions: MenuActions;
 	/** Abre um carro à venda na garagem */
@@ -25,10 +26,11 @@ interface GameTabProps extends TabProps {
 }
 
 /** Primeira tela da pausa: trocar de carro e de pista, reposicionar e o progresso */
-export default function GameTab({ settings, state, vehicleId, progress, actions, onViewCar }: GameTabProps) {
+export default function GameTab({ settings, state, vehicleId, place, progress, actions, onViewCar }: GameTabProps) {
 	const { progress: saved } = useSyncExternalStore(progress.subscribe, progress.getState);
 	const pickCar = (id: string) => {
-		if (id === vehicleId) actions.resume();
+		// na garagem, a câmera pode estar noutra vaga
+		if (id === vehicleId && place !== GARAGE) actions.resume();
 		else if (canDrive(saved, id)) actions.selectVehicle(id);
 		else onViewCar(id);
 	};
@@ -54,7 +56,7 @@ export default function GameTab({ settings, state, vehicleId, progress, actions,
 					<h3 id="menu-tracks">Onde dirigir</h3>
 					<div className="menu-presets menu-presets--grid" role="group" aria-labelledby="menu-tracks">
 						{TRACK_IDS.map((id) => {
-							const current = id === state.game.trackId;
+							const current = id === place;
 							return (
 								<SkewButton
 									key={id}
@@ -69,6 +71,14 @@ export default function GameTab({ settings, state, vehicleId, progress, actions,
 						})}
 					</div>
 					<div className="menu-rows">
+						{place !== GARAGE && (
+							<Action
+								label="Garagem"
+								hint="Seus carros de perto, antes de escolher com qual sair"
+								button="Ir para a garagem"
+								onClick={actions.goToGarage}
+							/>
+						)}
 						{state.game.trackId === "rodovia" && (
 							<Choice
 								label="Trânsito"

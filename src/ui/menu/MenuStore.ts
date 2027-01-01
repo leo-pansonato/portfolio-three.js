@@ -1,3 +1,4 @@
+import { GARAGE, PlaceId } from "../../data/world/tracks";
 import type { MenuCommand } from "../../input/GamepadMenuReader";
 
 export const MENU_TABS = [
@@ -18,6 +19,8 @@ export interface MenuState {
 	readonly tab: MenuTab;
 	/** Veículo em uso, no catálogo */
 	readonly vehicleId: string;
+	/** Lugar em que o jogador está */
+	readonly place: PlaceId;
 }
 
 /** Estado do menu de pausa e o canal por onde chegam os comandos de teclado e controle */
@@ -29,7 +32,7 @@ export default class MenuStore {
 	private listeners: (() => void)[] = [];
 
 	constructor(vehicleId: string) {
-		this.state = { open: false, tab: "Jogo", vehicleId };
+		this.state = { open: false, tab: "Jogo", vehicleId, place: GARAGE };
 	}
 
 	readonly getState = (): MenuState => this.state;
