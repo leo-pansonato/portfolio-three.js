@@ -36,8 +36,11 @@ const TREE: PlantLook = { sway: 0.012, shade: 0.01, tint: [0.9, 1, 0.75] };
 const LOW: PlantLook = { sway: 0.16, shade: 0.3, tint: [1, 1, 1] };
 /** O que cada espécie tem de diferente */
 const LOOKS: Partial<Record<NatureId, Partial<PlantLook>>> = {
-	grass: { shade: 0.12, tint: [0.72, 0.9, 0.42] },
-	shrub: { shade: 0.8, tint: [0.85, 1, 0.65] },
+	fir: { tint: [0.72, 1.08, 0.58] },
+	tree: { tint: [0.8, 1.1, 0.55] },
+	grass: { shade: 0.12, tint: [0.56, 0.95, 0.34] },
+	shrub: { shade: 0.8, tint: [0.75, 1.05, 0.55] },
+	fern: { tint: [0.8, 1.1, 0.6] },
 	rooibos: { tint: [0.85, 0.9, 0.6] },
 };
 

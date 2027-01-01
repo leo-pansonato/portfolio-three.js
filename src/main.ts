@@ -38,6 +38,7 @@ import { vehicleOcclusion } from "./render/vertexOcclusion";
 import ModelWarmup from "./render/ModelWarmup";
 import NightStage from "./render/NightStage";
 import LoadingRing from "./ui/LoadingRing";
+import { applyColorLook } from "./render/colorLook";
 import PostProcessing, { readPostSettings } from "./render/PostProcessing";
 import {
 	GRAPHICS_PRESETS,
@@ -62,6 +63,8 @@ import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
 import { GameSettings, HUD_MODES } from "./settings/settings";
 import { createSurfaceSample } from "./world/SurfaceProbe";
+
+applyColorLook();
 
 /** Configuração do pipeline de cor. A exposição pode ser sobrescrita com `?exposure=<n>` na URL. */
 const RENDER_CONFIG = {

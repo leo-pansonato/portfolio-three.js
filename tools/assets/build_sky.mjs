@@ -23,8 +23,8 @@ const BASE_QUALITY = 90;
 /** Menor radiância que recebe ganho próprio; abaixo dela a base só escurece */
 const FLOOR = 2 ** -8;
 
-/** Azimute da luz direcional do jogo (direção (1, 1) em x e z), em voltas da imagem */
-const SUN_TURN = 0.625;
+/** Azimute do sol nas estradas (`BEHIND` em src/data/biomes/skies.ts), em voltas da imagem */
+const SUN_TURN = 0.5 + Math.atan2(0.819, -0.574) / (2 * Math.PI);
 /** Radiância máxima do sol num céu puro */
 const SUN_PEAK = 60;
 

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CSM, CSMParameters } from "three/addons/csm/CSM.js";
 import { CSMHelper } from "three/addons/csm/CSMHelper.js";
+import type { Sun } from "../components/Environment";
 import GameComponent from "../components/GameComponent";
 import { disposeObjects } from "../render/disposeObjects";
 import { devMode } from "./DevModeManager";
@@ -27,8 +28,7 @@ export default class LightingManager extends GameComponent {
 	private frustumAspect = 0;
 
 	/**
-	 * Escala SI (ADR-0002). A direção segue o sol do `dawn_4k.hdr` (azimute ~45°), e os outros céus foram girados até
-	 * ele; a elevação de 35° é artística.
+	 * Escala SI (ADR-0002). A luz do sol (cor, intensidade e direção) vem do céu em uso.
 	 */
 	private readonly config: CSMConfig = {
 		cascades: 4,
@@ -36,7 +36,6 @@ export default class LightingManager extends GameComponent {
 		maxFar: 200,
 		mode: "custom",
 		shadowMapSize: 2048,
-		lightDirection: new THREE.Vector3(1, 1, 1).normalize(),
 		shadowBias: -0.00005,
 		shadowNormalBiasTexels: 1.5,
 		shadowRadius: 2,
@@ -45,11 +44,11 @@ export default class LightingManager extends GameComponent {
 		lightFar: 600,
 	};
 
-	/** @param sun cor e intensidade, consultadas a cada quadro */
+	/** @param sun consultado a cada quadro */
 	constructor(
 		scene: THREE.Scene,
 		camera: THREE.PerspectiveCamera,
-		private readonly sun: Readonly<{ color: THREE.Color; intensity: number }>,
+		private readonly sun: Readonly<Sun>,
 	) {
 		super();
 		this.scene = scene;
@@ -69,7 +68,6 @@ export default class LightingManager extends GameComponent {
 			cascades,
 			maxFar,
 			shadowMapSize,
-			lightDirection,
 			shadowBias,
 			shadowRadius,
 			mode,
@@ -87,7 +85,7 @@ export default class LightingManager extends GameComponent {
 			},
 			parent: this.scene,
 			shadowMapSize,
-			lightDirection: lightDirection?.clone().negate(),
+			lightDirection: this.sun.direction.clone().negate(),
 			lightIntensity: this.sun.intensity,
 			lightNear,
 			lightFar,
@@ -140,6 +138,7 @@ export default class LightingManager extends GameComponent {
 				light.color.copy(this.sun.color);
 				light.intensity = this.sun.intensity;
 			}
+			this.csm.lightDirection.copy(this.sun.direction).negate();
 			this.camera.updateMatrixWorld();
 			// zoom e troca de câmera: tolerância de 2% para as cascatas não oscilarem durante a transição
 			const fovChange = Math.abs(this.camera.fov / this.frustumFov - 1);

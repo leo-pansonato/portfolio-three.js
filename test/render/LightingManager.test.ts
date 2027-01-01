@@ -6,7 +6,8 @@ import LightingManager from "../../src/managers/LightingManager";
 function createLighting() {
 	const scene = new THREE.Scene();
 	const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 1000);
-	return { scene, camera, lighting: new LightingManager(scene, camera, { color: new THREE.Color(), intensity: 5 }) };
+	const sun = { color: new THREE.Color(), intensity: 5, direction: new THREE.Vector3(0, 1, 0) };
+	return { scene, camera, lighting: new LightingManager(scene, camera, sun) };
 }
 
 afterEach(() => devMode.setEnabled(false));

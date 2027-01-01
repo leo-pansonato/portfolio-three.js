@@ -10,6 +10,7 @@ import GroundTextures, { TextureDetail } from "../render/GroundTextures";
 import BiomeAssets from "../render/BiomeAssets";
 import NightStage from "../render/NightStage";
 import Sky from "../render/Sky";
+import { sunDirection } from "../render/sunDirection";
 import type { VegetationDetail } from "../render/Vegetation";
 import { createBiomeBlend } from "../world/biomes/BiomeMap";
 import type RoadWorld from "../world/RoadWorld";
@@ -53,6 +54,8 @@ export interface Sun {
 	/** Cor linear */
 	readonly color: THREE.Color;
 	intensity: number;
+	/** Vetor unitário do chão para o sol */
+	readonly direction: THREE.Vector3;
 }
 
 const HOME_SKY: SkyId = "amanhecer";
@@ -80,6 +83,7 @@ export default class Environment extends GameComponent {
 	readonly sun: Sun = {
 		color: new THREE.Color(...SKIES[HOME_SKY].sun.color),
 		intensity: SKIES[HOME_SKY].sun.intensity,
+		direction: sunDirection,
 	};
 	private sky: Sky | null;
 	/** Céus em volta do carro, já pedidos */
@@ -255,6 +259,7 @@ export default class Environment extends GameComponent {
 		const [before, after] = world && from !== to ? [BIOMES[blend.from].sky, BIOMES[blend.to].sky] : [from, from];
 		if (!sky.show(before, after, turned)) return;
 		sun.color.setRGB(...SKIES[before].sun.color).lerp(this.sunTo.setRGB(...SKIES[after].sun.color), turned);
+		sun.direction.set(...SKIES[before].sun.from).normalize();
 		sun.intensity = THREE.MathUtils.lerp(SKIES[before].sun.intensity, SKIES[after].sun.intensity, turned);
 	}
 
