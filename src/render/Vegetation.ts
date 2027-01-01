@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { NatureId } from "../data/biomes/biomes";
 import type { Plant } from "../world/biomes/scatter";
+import { DrawOrder } from "./layers";
 import type PlantModel from "./PlantModel";
 import type { PlantPart, PlantVariant } from "./PlantModel";
 import { createFarShadowMaterial, createPlantMaterial, PlantLook } from "./plantMaterial";
@@ -56,6 +57,7 @@ class Batch {
 		this.mesh.receiveShadow = true;
 		this.mesh.castShadow = shadow;
 		this.mesh.visible = false;
+		if (part.frames) this.mesh.renderOrder = DrawOrder.FAR_PLANTS;
 		if (shadow && part.frames) this.mesh.customDepthMaterial = createFarShadowMaterial(part);
 	}
 

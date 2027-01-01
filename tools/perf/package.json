@@ -1,0 +1,9 @@
+{
+	"name": "perf-tools",
+	"private": true,
+	"type": "module",
+	"description": "Mede o desempenho do jogo sempre nos mesmos cenários",
+	"dependencies": {
+		"playwright-core": "1.66.1"
+	}
+}

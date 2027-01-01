@@ -2,32 +2,21 @@ import * as THREE from "three";
 import { TRAFFIC_COLORS, TRAFFIC_MODELS } from "../data/traffic/trafficCars";
 import type Traffic from "../game/traffic/Traffic";
 import ModelLoader from "../loaders/ModelLoader";
+import { TRAFFIC_DETAILS, TRAFFIC_FADE, TrafficDetail, TrafficMaterials, TrafficPart } from "./trafficMaterial";
 
-/** Primitivas de `tools/assets/build_traffic.mjs` */
-type Part = "paint" | "trim" | "glass" | "light" | "shadow";
-/** Níveis de detalhe: a até `NEAR` m da câmera, e o resto; a sombra é uma só */
-const DETAILS = ["near", "far"] as const;
-type Detail = (typeof DETAILS)[number];
-type Parts = Partial<Record<Part, THREE.InstancedMesh>>;
-const NEAR = 45;
+type Parts = Partial<Record<TrafficPart, THREE.InstancedMesh>>;
+/** Até onde um carro projeta sombra (m): além da última cascata, não há onde cair */
+const SHADOW_REACH = 260;
+/** Folga da escolha de nível e do corte fora da tela (m): a origem do modelo não é o centro do carro */
+const MARGIN = 4;
+const CAR_RADIUS = 8;
 
 /** Lanterna acesa e freando (radiância; acima de 1 ganha o halo do bloom) */
 const TAIL_LIGHT = new THREE.Color(0.5, 0.012, 0.008);
 const BRAKE_LIGHT = new THREE.Color(5, 0.12, 0.06);
 
-export function createTrafficMaterials(): Record<Part, THREE.Material> {
-	return {
-		paint: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.32 }),
-		trim: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.5 }),
-		glass: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.9, roughness: 0.06 }),
-		light: new THREE.MeshBasicMaterial(),
-		// como a dos veículos: só existe nos mapas de sombra
-		shadow: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
-	};
-}
-
 interface ModelMeshes {
-	readonly parts: Readonly<Record<Detail, Parts>>;
+	readonly parts: Readonly<Record<TrafficDetail, Parts>>;
 	/** Do centro da carroceria até a origem do modelo */
 	readonly body: THREE.Matrix4;
 	/** Do centro da carroceria até o centro de cada roda, e da roda até o modelo dela */
@@ -38,7 +27,7 @@ interface ModelMeshes {
 export default class TrafficView {
 	private readonly group = new THREE.Group();
 	private models: ModelMeshes[] = [];
-	private wheels: Record<Detail, THREE.InstancedMesh> | null = null;
+	private wheels: Record<TrafficDetail, THREE.InstancedMesh> | null = null;
 	/** Giro das rodas de cada carro (rad) */
 	private readonly spin: Float32Array;
 	private readonly matrix = new THREE.Matrix4();
@@ -46,12 +35,14 @@ export default class TrafficView {
 	private readonly turn = new THREE.Matrix4();
 	private readonly scale = new THREE.Vector3(1, 1, 1);
 	private readonly colors = TRAFFIC_COLORS.map((color) => new THREE.Color(color));
+	private readonly frustum = new THREE.Frustum();
+	private readonly bounds = new THREE.Sphere(undefined, CAR_RADIUS);
 	private disposed = false;
 
 	constructor(
 		scene: THREE.Scene,
 		private readonly traffic: Traffic,
-		private readonly materials: Record<Part, THREE.Material>,
+		private readonly materials: TrafficMaterials,
 		private readonly camera: THREE.Camera,
 		loader: ModelLoader = new ModelLoader(),
 	) {
@@ -64,32 +55,51 @@ export default class TrafficView {
 	update(deltaTime: number): void {
 		const { wheels, models, matrix, pose, turn } = this;
 		if (!wheels) return;
+		const { camera, frustum, bounds } = this;
+		frustum.setFromProjectionMatrix(
+			matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+			camera.coordinateSystem,
+		);
 		for (const mesh of this.group.children as THREE.InstancedMesh[]) mesh.count = 0;
 		this.traffic.flow.cars.forEach((car, i) => {
 			if (!car.active) return;
+			const { wheelRadius } = TRAFFIC_MODELS[car.model].definition.physics;
+			this.spin[i] = (this.spin[i] + (car.speed / wheelRadius) * deltaTime) % (2 * Math.PI);
 			const { position, quaternion } = this.traffic.poseOf(i);
+			const away = position.distanceTo(camera.position);
+			bounds.center.copy(position);
+			const onScreen = frustum.intersectsSphere(bounds);
+			// a sombra de quem está fora da tela pode cair dentro dela
+			if (!onScreen && away > SHADOW_REACH) return;
 			pose.compose(position, quaternion, this.scale);
 			const model = models[car.model];
 			matrix.multiplyMatrices(pose, model.body);
-			const detail = position.distanceToSquared(this.camera.position) < NEAR * NEAR ? "near" : "far";
-			const { paint, trim, glass, light } = model.parts[detail];
-			this.place(paint, this.colors[car.color]);
-			this.place(trim);
-			this.place(glass);
-			this.place(light, car.braking || car.loose ? BRAKE_LIGHT : TAIL_LIGHT);
-			this.place(model.parts.far.shadow);
-			const { wheelRadius } = TRAFFIC_MODELS[car.model].definition.physics;
-			this.spin[i] = (this.spin[i] + (car.speed / wheelRadius) * deltaTime) % (2 * Math.PI);
+			if (away < SHADOW_REACH) this.place(model.parts.far.shadow);
+			if (!onScreen) return;
+			for (const detail of TRAFFIC_DETAILS) {
+				if (!covers(detail, away)) continue;
+				const { paint, trim, glass, light } = model.parts[detail];
+				this.place(paint, this.colors[car.color]);
+				this.place(trim);
+				this.place(glass);
+				this.place(light, car.braking || car.loose ? BRAKE_LIGHT : TAIL_LIGHT);
+			}
 			turn.makeRotationZ(-this.spin[i]);
 			for (const wheel of model.wheels) {
 				turn.setPosition(wheel.position);
 				matrix.multiplyMatrices(pose, turn).multiply(wheel.model);
-				this.place(wheels[detail]);
+				for (const detail of TRAFFIC_DETAILS) if (covers(detail, away)) this.place(wheels[detail]);
 			}
 		});
 		for (const mesh of this.group.children as THREE.InstancedMesh[]) {
-			mesh.instanceMatrix.needsUpdate = true;
-			if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+			mesh.visible = mesh.count > 0;
+			if (!mesh.visible) continue;
+			for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
+				if (!attribute) continue;
+				attribute.clearUpdateRanges();
+				attribute.addUpdateRange(0, mesh.count * attribute.itemSize);
+				attribute.needsUpdate = true;
+			}
 		}
 	}
 
@@ -124,7 +134,7 @@ export default class TrafficView {
 		for (const source of sources) loader.releaseModel(source!);
 		if (this.disposed) return;
 		const rolling = parts.pop()!;
-		const wheels = { near: rolling.near.trim!, far: rolling.far.trim! };
+		const wheels = { near: rolling.near.trim!, far: rolling.far.trim!, mini: rolling.mini.trim! };
 		this.models = TRAFFIC_MODELS.map(({ definition, height }, i) => {
 			const { body, wheels: rims, physics } = definition;
 			const euler = ({ x, y, z }: { x: number; y: number; z: number }) =>
@@ -152,21 +162,20 @@ export default class TrafficView {
 		const { parent } = this.group;
 		this.group.removeFromParent();
 		this.group.add(
-			...this.models.flatMap((model) => DETAILS.flatMap((detail) => Object.values(model.parts[detail]))),
-			wheels.near,
-			wheels.far,
+			...this.models.flatMap((model) => TRAFFIC_DETAILS.flatMap((detail) => Object.values(model.parts[detail]))),
+			...Object.values(wheels),
 		);
 		this.update(0);
 		parent?.add(this.group);
 	}
 
 	/** Malhas repetidas de um arquivo; a geometria é copiada sem quantização, com a escala do nó */
-	private createParts(source: THREE.Object3D, count: number): Record<Detail, Parts> {
-		const parts: Record<Detail, Parts> = { near: {}, far: {} };
+	private createParts(source: THREE.Object3D, count: number): Record<TrafficDetail, Parts> {
+		const parts: Record<TrafficDetail, Parts> = { near: {}, far: {}, mini: {} };
 		source.updateMatrixWorld(true);
 		source.traverse((object) => {
 			if (!(object instanceof THREE.Mesh)) return;
-			const [detail, part] = (object.material as THREE.Material).name.split("_") as [Detail, Part];
+			const [detail, part] = (object.material as THREE.Material).name.split("_") as [TrafficDetail, TrafficPart];
 			const original = object.geometry as THREE.BufferGeometry;
 			const geometry = new THREE.BufferGeometry();
 			geometry.setIndex(original.index!.clone());
@@ -177,7 +186,7 @@ export default class TrafficView {
 				geometry.setAttribute(name, new THREE.BufferAttribute(values, 3));
 			}
 			geometry.applyMatrix4(object.matrixWorld);
-			const mesh = new THREE.InstancedMesh(geometry, this.materials[part], count);
+			const mesh = new THREE.InstancedMesh(geometry, this.materials[detail][part], count);
 			mesh.name = part;
 			mesh.castShadow = part === "shadow";
 			mesh.receiveShadow = part !== "shadow" && part !== "light";
@@ -188,4 +197,10 @@ export default class TrafficView {
 		});
 		return parts;
 	}
+}
+
+/** O nível aparece a esta distância da câmera (m); nas trocas, dois ao mesmo tempo */
+function covers(detail: TrafficDetail, away: number): boolean {
+	const [from, , , to] = TRAFFIC_FADE[detail];
+	return away > from - MARGIN && away < to + MARGIN;
 }

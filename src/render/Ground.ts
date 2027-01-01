@@ -3,6 +3,8 @@ import { RoadMeshData } from "../world/road/roadMesh";
 import { TerrainMeshData } from "../world/terrain/terrainMesh";
 import GroundTextures, { AsphaltSet } from "./GroundTextures";
 import { HAZE_GLSL, horizon } from "./haze";
+import { DrawOrder } from "./layers";
+import { withRoughReflection } from "./roughReflection";
 
 /** Medidas do piso (m) */
 export const GROUND = {
@@ -116,12 +118,18 @@ const PARS = /* glsl */ `
 		wide = texture2D(macroMap, vec2(p.x - p.y, p.x + p.y) / 512.0);
 	}
 
+	/** Mistura das duas orientações; longe, onde a foto já é só a cor média, quase todo ponto lê uma só */
+	float tileBlend(float patch_, vec2 pixel) {
+		float soft = 0.15 * (1.0 - 0.9 * smoothstep(0.1, 0.5, max(pixel.x, pixel.y)));
+		return smoothstep(0.5 - soft, 0.5 + soft, patch_);
+	}
+
 	/** p: posição no mundo (x, z); lane: ao longo da pista e distância ao eixo dela (m) */
 	GroundSurface groundSurface(vec2 p, vec2 lane) {
 		vec2 pixel = fwidth(lane);
 		vec4 macro, wide;
 		groundPatches(p, macro, wide);
-		float blend = smoothstep(0.35, 0.65, macro.g);
+		float blend = tileBlend(macro.g, pixel);
 
 		// pista recapeada, mais escura que o pátio em volta
 		float laneOffset = lane.y / ${float(GROUND.laneWidth)} + 0.5 * LANES;
@@ -232,7 +240,7 @@ const PARS = /* glsl */ `
 		vec2 uv = vec2(p.x, -p.y) / ${float(GROUND.tile)};
 		vec2 dx = dFdx(uv);
 		vec2 dy = dFdy(uv);
-		float blend = smoothstep(0.35, 0.65, macro.g);
+		float blend = tileBlend(macro.g, fwidth(p));
 		float turned = smoothstep(${float(SOIL_TURN[0])}, ${float(SOIL_TURN[1])}, p.x * soilRamp.x + soilRamp.y);
 		float patch_ = mix(macro.b, wide.g, 0.6);
 		float next = smoothstep(patch_ - 0.15, patch_ + 0.15, 1.3 * turned - 0.15);
@@ -321,9 +329,14 @@ export default class Ground {
 		this.mesh.name = "ground";
 		this.mesh.rotation.x = -Math.PI / 2;
 		this.mesh.receiveShadow = true;
+		this.mesh.renderOrder = DrawOrder.GROUND;
 		this.roadMaterial = this.createMaterial("USE_RELIEF", "USE_ROAD_GRID");
 		this.roadMaterial.onBeforeCompile = (shader) => this.patchShader(shader, this.roadUniforms);
 		this.terrainMaterial = this.createMaterial("USE_RELIEF", "USE_TERRAIN");
+		this.terrainMaterial.onBeforeCompile = (shader) => {
+			this.patchShader(shader);
+			shader.fragmentShader = withRoughReflection(shader.fragmentShader);
+		};
 		for (const material of [this.roadMaterial, this.terrainMaterial])
 			this.samples.add(new THREE.Mesh(this.mesh.geometry, material));
 	}
@@ -360,6 +373,7 @@ export default class Ground {
 		const road = new THREE.Mesh(geometry, this.roadMaterial);
 		road.name = "road";
 		road.receiveShadow = true;
+		road.renderOrder = DrawOrder.GROUND;
 		return road;
 	}
 
@@ -372,6 +386,7 @@ export default class Ground {
 		const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
 		terrain.name = "terrain";
 		terrain.receiveShadow = true;
+		terrain.renderOrder = DrawOrder.GROUND;
 		return terrain;
 	}
 

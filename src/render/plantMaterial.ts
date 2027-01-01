@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import { FADE_GLSL } from "./distanceFade";
 import { HAZE_GLSL, horizon } from "./haze";
 import type { PlantPart } from "./PlantModel";
+import { withRoughReflection } from "./roughReflection";
 
 /** Valores comuns a todas as plantas */
 export const plantUniforms = {
@@ -70,11 +72,7 @@ const VERTEX = /* glsl */ `
 const FRAGMENT_PARS = /* glsl */ `
 	varying vec3 vPlantWorld;
 	varying vec3 vPlantFade;
-
-	/** Ruído de gradiente intercalado (Jimenez): pontos bem espalhados na tela */
-	float plantDither() {
-		return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-	}
+	${FADE_GLSL}
 `;
 
 /** Os níveis menores da imagem perdem folhas na média: o recorte afrouxa com a distância */
@@ -149,9 +147,7 @@ export function createPlantMaterial(part: PlantPart, fade: THREE.Vector4, look: 
 			.replace(
 				"#include <map_fragment>",
 				/* glsl */ `
-				// quem surge ocupa exatamente os pontos que quem some deixa
-				float plantDot = plantDither();
-				if (plantDot >= vPlantFade.x || plantDot < vPlantFade.y) discard;
+				if (hiddenByFade(vPlantFade.x, vPlantFade.y)) discard;
 				#include <map_fragment>
 				diffuseColor.rgb *= vPlantFade.z;
 				#ifdef PLANT_LEAVES
@@ -164,7 +160,7 @@ export function createPlantMaterial(part: PlantPart, fade: THREE.Vector4, look: 
 				"#include <opaque_fragment>\ngl_FragColor.rgb = haze(gl_FragColor.rgb, vPlantWorld);",
 			);
 		if (!leaves) return;
-		shader.fragmentShader = shader.fragmentShader
+		shader.fragmentShader = withRoughReflection(shader.fragmentShader)
 			// as folhas recebem a mesma luz dos dois lados
 			.replace(
 				"#include <normal_fragment_begin>",

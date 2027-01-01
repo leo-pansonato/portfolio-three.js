@@ -14,6 +14,13 @@ interface CSMConfig extends CSMParameters {
 	cascadeSplits: readonly number[];
 }
 /**
+ * As cascatas de longe são refeitas uma por quadro, em rodízio: o mapa e a matriz dele envelhecem juntos, então a sombra
+ * continua no lugar. Com a câmera andando ou girando mais que isto num quadro, todas de uma vez.
+ */
+const FAR_CASCADES = 2;
+const JUMP = { distance: 4, cosine: Math.cos(THREE.MathUtils.degToRad(3)) };
+
+/**
  * Gerenciador de iluminação com CSM
  */
 export default class LightingManager extends GameComponent {
@@ -26,6 +33,13 @@ export default class LightingManager extends GameComponent {
 	/** Campo de visão e proporção para os quais as cascatas foram calculadas */
 	private frustumFov = 0;
 	private frustumAspect = 0;
+	/** Vez de cada cascata de longe (ver `FAR_CASCADES`) */
+	private frame = 0;
+	/** Posição e direção da câmera nas últimas sombras de longe; um salto refaz todas */
+	private readonly seenFrom = new THREE.Vector3(Infinity);
+	private readonly seenAlong = new THREE.Vector3();
+	private readonly cameraPosition = new THREE.Vector3();
+	private readonly cameraDirection = new THREE.Vector3();
 
 	/**
 	 * Escala SI (ADR-0002). A luz do sol (cor, intensidade e direção) vem do céu em uso.
@@ -136,11 +150,30 @@ export default class LightingManager extends GameComponent {
 			const aspectChange = Math.abs(this.camera.aspect / this.frustumAspect - 1);
 			if (fovChange > 0.02 || aspectChange > 0.02) this.updateFrustums();
 			this.csm.update();
+			this.scheduleShadows(this.csm.lights);
 		}
 
 		if (this.csmHelper && devMode.isEnabled()) {
 			this.csmHelper.update();
 		}
+	}
+
+	/** Diz quais mapas de sombra o próximo desenho refaz */
+	private scheduleShadows(lights: readonly THREE.DirectionalLight[]): void {
+		const { camera, seenFrom, seenAlong, cameraPosition, cameraDirection } = this;
+		cameraPosition.setFromMatrixPosition(camera.matrixWorld);
+		camera.getWorldDirection(cameraDirection);
+		const jumped =
+			!(cameraPosition.distanceTo(seenFrom) < JUMP.distance) || cameraDirection.dot(seenAlong) < JUMP.cosine;
+		seenFrom.copy(cameraPosition);
+		seenAlong.copy(cameraDirection);
+		const turn = this.frame++ % FAR_CASCADES;
+		lights.forEach(({ shadow }, i) => {
+			const far = i - (lights.length - FAR_CASCADES);
+			shadow.autoUpdate = far < 0;
+			// sem mapa: foi descartado, ou ainda não existe
+			if (far === turn || jumped || !shadow.map) shadow.needsUpdate = true;
+		});
 	}
 
 	/**

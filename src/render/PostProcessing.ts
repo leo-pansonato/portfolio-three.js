@@ -5,10 +5,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { Pass } from "three/addons/postprocessing/Pass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import BloomPass from "./BloomPass";
 import { compileMaterials, Priority } from "./gpuWarmup";
 import { ANTIALIASING, GRAPHICS_PRESETS, GraphicsDetail, GraphicsPreset } from "./graphicsOptions";
-import { acceptLightHalos } from "./lightHalo";
 
 /** Pós-processamento ligado/desligado e qualidade, lidos da URL */
 export interface PostSettings {
@@ -22,6 +21,10 @@ export type PostOptions = Pick<GraphicsDetail, "antialiasing" | "bloom">;
 
 /** Bloom sobre a radiância linear antes do tone mapping (mesma escala da cena, sem exposição) */
 const BLOOM = { strength: 0.08, radius: 0.3, threshold: 10 };
+
+/** Sem halo: enquanto o bloom compila, ou desligado */
+const NO_HALO = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+NO_HALO.needsUpdate = true;
 
 /** `?post=0` desliga; `?quality=baixa|media|alta|ultra` escolhe o preset */
 export function readPostSettings(search: string): PostSettings {
@@ -44,6 +47,7 @@ export default class PostProcessing {
 	private readonly passes: Pass[] = [];
 	private readonly size = new THREE.Vector2();
 	private readonly lastSize = new THREE.Vector2();
+	private readonly output = new OutputPass();
 
 	constructor(
 		private readonly renderer: THREE.WebGLRenderer,
@@ -57,26 +61,28 @@ export default class PostProcessing {
 		const target = new THREE.WebGLRenderTarget(this.size.x, this.size.y, {
 			type: THREE.HalfFloatType,
 			samples,
+			// ninguém lê a profundidade: juntar as amostras dela custava 0,35 ms em 1080p
+			resolveDepthBuffer: false,
 		});
 		target.texture.name = "PostProcessing.cena";
 		this.composer = new EffectComposer(renderer, target);
 
 		this.addPass(new RenderPass(scene, camera));
 		if (options.bloom) {
-			const bloom = new UnrealBloomPass(this.size, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
-			acceptLightHalos(bloom);
-			this.addPass(bloom);
+			this.addPass(new BloomPass(this.size, BLOOM.strength, BLOOM.radius, BLOOM.threshold));
 		}
-		this.addPass(new OutputPass());
+		this.addPass(createHaloOutput(this.output));
 		if (screen === "smaa") this.addPass(new SMAAPass());
 		else if (screen === "fxaa") this.addPass(new FXAAPass());
+		// o último vai para a tela: trocar os alvos depois dele só faria a cena alternar entre os dois, com o dobro da memória
+		this.passes.at(-1)!.needsSwap = false;
 
 		this.syncSize();
 	}
 
 	/** Alvo em que a cena é desenhada (parte da chave dos shaders) */
 	get sceneTarget(): THREE.WebGLRenderTarget {
-		return this.composer.renderTarget1;
+		return this.composer.readBuffer;
 	}
 
 	/**
@@ -84,7 +90,8 @@ export default class PostProcessing {
 	 * chamado sem travar. O bloom fica de fora até `compileEffects`.
 	 */
 	async compileOutput(): Promise<void> {
-		for (const pass of this.passes) if (pass instanceof UnrealBloomPass) pass.enabled = false;
+		for (const pass of this.passes) if (pass instanceof BloomPass) pass.enabled = false;
+		this.output.uniforms.haloMap.value = NO_HALO;
 		await Promise.all(
 			this.passes.filter((pass) => pass.enabled).map((pass) => this.compilePass(pass, Priority.FIRST)),
 		);
@@ -96,6 +103,7 @@ export default class PostProcessing {
 			if (pass.enabled) continue;
 			await this.compilePass(pass, Priority.NORMAL);
 			pass.enabled = true;
+			if (pass instanceof BloomPass) this.output.uniforms.haloMap.value = pass.halo;
 		}
 	}
 
@@ -148,4 +156,17 @@ export default class PostProcessing {
 		this.passes.length = 0;
 		this.composer.dispose();
 	}
+}
+
+/** Faz o passe de saída somar o halo do bloom antes do tone mapping */
+function createHaloOutput(output: OutputPass): OutputPass {
+	output.uniforms.haloMap = { value: NO_HALO };
+	const { material } = output;
+	material.fragmentShader = material.fragmentShader
+		.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse;\nuniform sampler2D haloMap;")
+		.replace(
+			"gl_FragColor = texture2D( tDiffuse, vUv );",
+			"gl_FragColor = texture2D( tDiffuse, vUv );\ngl_FragColor.rgb += texture2D( haloMap, vUv ).rgb;",
+		);
+	return output;
 }

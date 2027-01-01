@@ -849,6 +849,8 @@ class Game {
 async function initGame(): Promise<void> {
 	try {
 		const game = new Game();
+		// o teste de desempenho (tools/perf) conduz o jogo por aqui
+		if (new URLSearchParams(window.location.search).has("dev")) Object.assign(window, { jogo: game });
 		await game.initialize();
 	} catch (error) {
 		console.error("Erro ao inicializar: ", error);
