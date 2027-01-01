@@ -107,7 +107,7 @@ Prova responde uma pergunta e pode ser jogada fora. Não conta como funcionalida
 | Condução | Um carro, pista de prova, câmera externa | Marcas e som por superfície |
 | Estrada | Campo, um tipo de via, sem bifurcação | Pontes, túneis, vegetação densa |
 | Solo com garagem | Três vagas, um bairro, uma rota até o segundo, pneus e motor | Andares, decoração, aerodinâmica |
-| Disputa assíncrona | Dois percursos, classe Rua, quadro e campeão | Temporada, troféu coletivo, avisos além do essencial |
+| Disputa assíncrona | Dois percursos, classe B, quadro e campeão | Temporada, troféu coletivo, avisos além do essencial |
 | Comboio | Dois jogadores, convite por link, sem contato | Visita a garagem, troca de sala |
 | Expansão | Segunda sala do mesmo bairro | Torres, outra região |
 
@@ -115,7 +115,7 @@ Prova responde uma pergunta e pode ser jogada fora. Não conta como funcionalida
 
 1. Temporada, troféus coletivos, decoração.
 2. Contato entre carros, visita a garagens.
-3. Terceiro bioma, classe Pista, túneis longos.
+3. Terceiro bioma, classes S2 e R, túneis longos.
 4. Andares da garagem, diferencial e aerodinâmica como peças.
 5. Vegetação densa e distância de visão.
 

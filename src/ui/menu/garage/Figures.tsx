@@ -1,6 +1,7 @@
 import type { VehicleFigures } from "../../../game/garage/figures";
-import { classOf, performanceIndex } from "../../../game/garage/performance";
+import { nextClass, performanceIndex } from "../../../game/garage/performance";
 import { decimal, formatLength, formatQuantity, UnitSettings } from "../../../settings/units";
+import ClassBadge from "./ClassBadge";
 
 const seconds = (value: number) => `${decimal(value, 1)}\u00a0s`;
 
@@ -78,8 +79,14 @@ export function Figures({ now, next, units, names }: FiguresProps) {
 					</div>
 					<div>
 						<dt>Classe</dt>
-						<dd>{now ? classText(now) : "…"}</dd>
-						{next !== undefined && <dd>{next ? classText(next) : "…"}</dd>}
+						<dd>
+							<ClassBadge figures={now} />
+						</dd>
+						{next !== undefined && (
+							<dd>
+								<ClassBadge figures={next} />
+							</dd>
+						)}
 					</div>
 				</>
 			)}
@@ -98,29 +105,21 @@ export function Figures({ now, next, units, names }: FiguresProps) {
 	);
 }
 
-/** Classe e índice, lado a lado quando há comparação */
-export function ClassBadges({ now, next }: Pick<FiguresProps, "now" | "next">) {
+/** Classe do carro, a que ele passa a ter e quanto falta para a seguinte */
+export function ClassSummary({ now, next }: Pick<FiguresProps, "now" | "next">) {
+	const shown = next === undefined ? now : next;
+	const goal = shown && nextClass(performanceIndex(shown.lap));
 	return (
-		<p className="menu-class" aria-live="polite">
+		<div className="menu-class" aria-live="polite">
 			<ClassBadge figures={now} />
 			{next !== undefined && <ClassBadge figures={next} />}
-		</p>
+			<small>
+				{goal &&
+					`${goal.missing === 1 ? "Falta 1 ponto" : `Faltam ${goal.missing} pontos`} para a classe ${goal.name}`}
+				{"\u00a0"}
+			</small>
+		</div>
 	);
-}
-
-function ClassBadge({ figures }: { figures: VehicleFigures | null }) {
-	const index = figures && performanceIndex(figures.lap);
-	return (
-		<span>
-			{index === null ? "Medindo…" : `Classe ${classOf(index)}`}
-			<b>{index}</b>
-		</span>
-	);
-}
-
-function classText({ lap }: VehicleFigures): string {
-	const index = performanceIndex(lap);
-	return `${classOf(index)}\u00a0${index}`;
 }
 
 function trend(now: number, next: number, better: 1 | -1): "better" | "worse" | undefined {

@@ -595,28 +595,90 @@
 	margin-top: calc(var(--u) * 10);
 }
 
-/* Classe e índice do carro; o segundo é como ele fica */
-.menu-aside .menu-class {
-	display: flex;
-	gap: calc(var(--u) * 26);
-	margin: calc(var(--u) * 12) 0 calc(var(--u) * 6);
-	white-space: nowrap;
-}
-
-.menu-class span + span {
-	color: var(--menu-ink);
-}
-
-.menu-class b {
-	display: block;
-	min-height: 1.1em;
-	font-size: calc(var(--u) * 38);
-	font-style: italic;
+/* Selo da classe: letra na cor dela e número ao lado; a inclinação também deita o texto */
+.class-badge {
+	--class-color: #77716b;
+	display: inline-flex;
+	border: calc(var(--u) * 2) solid #0d0c0b;
+	border-radius: calc(var(--u) * 5);
+	overflow: hidden;
+	background: #0d0c0b;
+	color: var(--class-color);
+	font-size: calc(var(--u) * 17);
+	font-style: normal;
 	font-weight: 800;
-	font-stretch: 125%;
+	font-stretch: 112%;
 	font-variant-numeric: tabular-nums;
-	line-height: 1.1;
-	color: var(--menu-ink);
+	line-height: 1;
+	white-space: nowrap;
+	transform: skewX(-12deg);
+}
+
+.class-badge > * {
+	min-width: 2.5em;
+	min-height: 1.5em;
+	padding: 0.25em 0.3em;
+	text-align: center;
+	transition: background-color 200ms;
+}
+
+.class-badge b {
+	min-width: 1.75em;
+	background: var(--class-color);
+	color: #0d0c0b;
+}
+
+.class-badge[data-class="D"] {
+	--class-color: #4fc3f7;
+}
+.class-badge[data-class="C"] {
+	--class-color: #ffd23f;
+}
+.class-badge[data-class="B"] {
+	--class-color: #ff8a2b;
+}
+.class-badge[data-class="A"] {
+	--class-color: #ff4d5a;
+}
+.class-badge[data-class="S1"] {
+	--class-color: #c06bff;
+}
+.class-badge[data-class="S2"] {
+	--class-color: #4a8cff;
+}
+.class-badge[data-class="R"] {
+	--class-color: #3ddc84;
+}
+
+.menu-preset .class-badge {
+	position: absolute;
+	top: 50%;
+	right: calc(var(--u) * 24);
+	translate: 0 -50%;
+}
+
+.menu-class {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(var(--u) * 8) calc(var(--u) * 14);
+	margin: calc(var(--u) * 14) 0 calc(var(--u) * 10);
+}
+
+.menu-class .class-badge {
+	font-size: calc(var(--u) * 26);
+}
+
+/* Como era: mais discreto que o novo */
+.menu-class .class-badge:has(+ .class-badge) {
+	opacity: 0.6;
+}
+
+.menu-class small {
+	flex-basis: 100%;
+	font-size: calc(var(--u) * 15);
+	color: var(--menu-soft);
+	white-space: nowrap;
 }
 
 /* Comparação: como está e como fica, ou o carro em uso e outro */

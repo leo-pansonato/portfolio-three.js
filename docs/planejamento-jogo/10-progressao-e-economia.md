@@ -39,30 +39,37 @@ Um único dinheiro: **créditos (cr)**. Ganha-se dirigindo, de qualquer jeito.
 
 **Implementado (T10.2), 2027-01-01**, em `src/game/garage/` (`lap`, `performance`).
 
-- **Índice** = 500 × (tempo da M4 original ÷ tempo do carro)², na [pista de prova](03-conducao-e-camera.md#pista-de-prova), com largada parada, o piloto de teste e as ajudas ligadas. O quadrado separa melhor as montagens: um décimo de segundo vale cerca de 2 pontos.
+- **Índice** = 560 × (tempo da M4 original ÷ tempo do carro)⁴, de 100 a 998, na [pista de prova](03-conducao-e-camera.md#pista-de-prova), com largada parada, o piloto de teste e as ajudas ligadas. Um décimo de segundo vale cerca de 4 pontos.
+- **Por que a quarta potência:** com ela, cada conjunto de peças sobe exatamente uma letra nos dois carros. Um teste garante isso.
 - Calculado no aparelho ao montar o carro e recalculado pelo servidor quando houver recorde oficial.
 
-| Classe | Índice | Ideia |
+Letras, faixas e selo no modelo do Forza Horizon 6 (pedido do usuário). As faixas vêm de um [site de fãs](https://forzahorizonhub.com/tools/pi-classes); não há tabela oficial pública. As cores ficam em `menu.css` (`.class-badge`).
+
+| Classe | Índice | Cor |
 | --- | --- | --- |
-| Rua | até 520 | Carro original ou com poucas peças. Os dois iniciais começam aqui |
-| Esporte | 521 a 600 | Preparado para curva ou reta |
-| Pista | acima de 600 | Extremo |
+| D | 100 a 400 | Azul-claro |
+| C | 401 a 500 | Amarelo |
+| B | 501 a 600 | Laranja |
+| A | 601 a 700 | Vermelho |
+| S1 | 701 a 800 | Roxo |
+| S2 | 801 a 900 | Azul |
+| R | 901 a 998 | Verde |
 
-Medido com os carros do jogo; os limites acima ficaram:
+Medido com os carros do jogo:
 
-| Montagem | M4: volta e índice | G63: volta e índice |
+| Montagem | M4: volta e classe | G63: volta e classe |
 | --- | --- | --- |
-| De fábrica | 55,7 s · 500 Rua | 60,9 s · 419 Rua |
-| Tudo Rua | 54,4 s · 525 Esporte | 58,9 s · 448 Rua |
-| Tudo Esportivo | 52,4 s · 566 Esporte | 56,7 s · 483 Rua |
-| Tudo Corrida | 50,0 s · 622 Pista | 54,5 s · 524 Esporte |
+| De fábrica | 55,7 s · **B** 560 | 60,9 s · **D** 394 |
+| Tudo Rua | 54,4 s · **A** 618 | 58,9 s · **C** 449 |
+| Tudo Esportivo | 52,4 s · **S1** 718 | 56,7 s · **B** 523 |
+| Tudo Corrida | 50,0 s · **S2** 867 | 54,5 s · **A** 615 |
 
-- **O que mais sobe o índice:** pneus (M4: +14, +22 e +36 por nível), peso, motor e aerodinâmica.
-- **Freios e suspensão não mudam o índice.** Uma volta só não esquenta o freio, e a pista é lisa. Servem a corridas longas e à sensação ao volante.
+- **O que mais sobe o índice:** pneus (M4: +31, +49 e +84 por nível), peso, motor e aerodinâmica.
+- **Freios e suspensão quase não mudam o índice** (de −6 a +4 pontos). Uma volta só não esquenta o freio, e a pista é lisa. Servem a corridas longas e à sensação ao volante.
 
 A referência de velocidade de cada classe pertence a [08](08-direcao-adaptativa-e-pontuacao.md#velocidade-de-referência).
 
-**Os iniciais não perdem valor:** Rua tem recorde próprio para sempre, o primeiro carro não pode ser vendido, e peças podem ser retiradas para voltar à classe de baixo.
+**Os iniciais não perdem valor:** cada classe tem recorde próprio, o primeiro carro não pode ser vendido, e peças podem ser retiradas para voltar à classe de baixo.
 
 ## Melhorias
 
