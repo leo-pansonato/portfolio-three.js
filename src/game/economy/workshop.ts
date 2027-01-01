@@ -1,4 +1,5 @@
 import { deepFreeze } from "../../core/deepFreeze";
+import type { VehicleBuild } from "../../data/vehicles/build";
 import { PART_KINDS, PartKind, PartLevel, VehicleParts } from "../../data/vehicles/parts";
 import { carOf, CarProgress, Progress } from "../progress/progress";
 
@@ -28,8 +29,8 @@ export function costOf(car: CarProgress, parts: VehicleParts): number {
 	return cost;
 }
 
-/** Compra o que faltar e instala tudo; se o carro não é do jogador ou faltam créditos, o progresso volta como estava */
-export function buildCar(progress: Progress, vehicleId: string, parts: VehicleParts): Progress {
+/** Compra o que faltar, instala tudo e guarda o ajuste no lugar do que está em uso; se o carro não é do jogador ou faltam créditos, o progresso volta como estava */
+export function buildCar(progress: Progress, vehicleId: string, { parts, tuning }: VehicleBuild): Progress {
 	const car = carOf(progress, vehicleId);
 	const cost = costOf(car, parts);
 	if (!progress.garage.includes(vehicleId) || cost > progress.credits) return progress;
@@ -38,9 +39,17 @@ export function buildCar(progress: Progress, vehicleId: string, parts: VehiclePa
 		const level = parts[kind];
 		if (!ownsPart(car, kind, level)) owned[kind] = [...(owned[kind] ?? []), level].sort();
 	}
+	const setups = car.setups.map((saved, i) => (i === car.setup ? tuning : saved));
 	return {
 		...progress,
 		credits: progress.credits - cost,
-		cars: { ...progress.cars, [vehicleId]: { ...car, owned, installed: { ...parts } } },
+		cars: { ...progress.cars, [vehicleId]: { ...car, owned, installed: { ...parts }, setups } },
 	};
+}
+
+/** Passa a usar outro dos ajustes guardados do carro */
+export function selectSetup(progress: Progress, vehicleId: string, setup: number): Progress {
+	const car = carOf(progress, vehicleId);
+	if (!(setup in car.setups)) return progress;
+	return { ...progress, cars: { ...progress.cars, [vehicleId]: { ...car, setup } } };
 }

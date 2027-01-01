@@ -1,4 +1,5 @@
 import { deepFreeze } from "../../core/deepFreeze";
+import { sameBuild, STOCK_BUILD, VehicleBuild } from "../../data/vehicles/build";
 import { PART_EFFECTS, PART_KINDS, PartOffsets, PartScales, VehicleParts } from "../../data/vehicles/parts";
 import { VehicleDefinition } from "../../data/vehicles/types";
 import { STANDARD_GRAVITY } from "../../vehicle/VehicleTelemetry";
@@ -6,13 +7,14 @@ import { STANDARD_GRAVITY } from "../../vehicle/VehicleTelemetry";
 const WHEELS = 4;
 
 /**
- * Carro montado: a definição de fábrica com as peças aplicadas, num objeto novo e congelado. O catálogo não muda.
- * A altura do carro em repouso só muda pelo rebaixamento: mola mais dura ou carro mais leve não o levantam.
+ * Carro montado: a definição de fábrica com as peças e os ajustes aplicados, num objeto novo e congelado. O catálogo não muda.
+ * A altura do carro em repouso só muda pelo rebaixamento e pelo ajuste de altura: mola mais dura ou carro mais leve não o levantam.
  */
-export function buildVehicle(base: Readonly<VehicleDefinition>, parts: VehicleParts): VehicleDefinition {
-	if (PART_KINDS.every((kind) => parts[kind] === 0)) return base;
+export function buildVehicle(base: Readonly<VehicleDefinition>, build: VehicleBuild): VehicleDefinition {
+	if (sameBuild(build, STOCK_BUILD)) return base;
 
-	const { scale, add } = combine(parts);
+	const { tuning } = build;
+	const { scale, add } = combine(build.parts);
 	const { physics, suspension, tire, powertrain, aerodynamics, configs } = base;
 	const bareMass = physics.mass * scale.mass;
 	const mass = bareMass + add.frontMass;
@@ -20,7 +22,13 @@ export function buildVehicle(base: Readonly<VehicleDefinition>, parts: VehiclePa
 	const springRate = suspension.springRate * scale.springRate;
 	const sag = (load: number, rate: number) => (load * STANDARD_GRAVITY) / (WHEELS * rate);
 	/** Quanto a suspensão encurta, no comprimento livre e no curso: o batente fica no mesmo lugar do chassi (m) */
-	const shortening = sag(physics.mass, suspension.springRate) - sag(mass, springRate) + add.rideDrop;
+	const shortening =
+		sag(physics.mass, suspension.springRate) - sag(mass, springRate) + add.rideDrop - tuning.rideHeight / 1000;
+	/** Torque de freio de um par de rodas, um de cada eixo (N·m): o ajuste só muda como ele se divide */
+	const brakeTorque = (configs.brakeTorque.front + configs.brakeTorque.rear) * scale.brakeTorque;
+	const frontBrake = configs.brakeTorque.front / (configs.brakeTorque.front + configs.brakeTorque.rear);
+	const brakeShare = frontBrake + tuning.brakeBalance / 100;
+	const brakeForce = brakeTorque * (1 + tuning.brakeForce / 100);
 
 	return deepFreeze({
 		...base,
@@ -41,8 +49,8 @@ export function buildVehicle(base: Readonly<VehicleDefinition>, parts: VehiclePa
 			reboundDamping: suspension.reboundDamping * scale.damping,
 			maxCompression: suspension.maxCompression - shortening,
 			antiRollStiffness: {
-				front: suspension.antiRollStiffness.front * scale.antiRoll,
-				rear: suspension.antiRollStiffness.rear * scale.antiRoll,
+				front: suspension.antiRollStiffness.front * scale.antiRoll * (1 + tuning.frontBar / 100),
+				rear: suspension.antiRollStiffness.rear * scale.antiRoll * (1 + tuning.rearBar / 100),
 			},
 		},
 		tire: {
@@ -65,6 +73,7 @@ export function buildVehicle(base: Readonly<VehicleDefinition>, parts: VehiclePa
 				rpm: rpm * scale.revs,
 				torque: torque * scale.torque,
 			})),
+			finalDriveRatio: powertrain.finalDriveRatio * (1 + tuning.finalDrive / 100),
 			revLimitRpm: powertrain.revLimitRpm * scale.revs,
 			upshiftRpm: powertrain.upshiftRpm * scale.revs,
 			efficiency: powertrain.efficiency * scale.efficiency,
@@ -81,8 +90,8 @@ export function buildVehicle(base: Readonly<VehicleDefinition>, parts: VehiclePa
 		configs: {
 			...configs,
 			brakeTorque: {
-				front: configs.brakeTorque.front * scale.brakeTorque,
-				rear: configs.brakeTorque.rear * scale.brakeTorque,
+				front: brakeForce * brakeShare,
+				rear: brakeForce * (1 - brakeShare),
 			},
 			brakeDiscs: {
 				heatCapacity: {

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SURFACES } from "../../src/data/surfaces";
 import { getVehicleDefinition } from "../../src/data/vehicles";
-import { PartKind, STOCK_PARTS, uniformParts, VehicleParts } from "../../src/data/vehicles/parts";
+import { STOCK_BUILD, VehicleBuild } from "../../src/data/vehicles/build";
+import { PartKind, STOCK_PARTS, uniformParts } from "../../src/data/vehicles/parts";
+import { TUNING_KINDS, TUNING_RANGES } from "../../src/data/vehicles/tuning";
 import { buildVehicle } from "../../src/game/garage/buildVehicle";
+import { withParts, withTuning } from "../support/builds";
 import { restScenario, skidpadScenario, tilt } from "../support/scenarios";
 import { idleInput } from "../support/sim";
 import { SplitSurface } from "../support/surface";
@@ -11,9 +14,9 @@ import { createVehicleRig, VehicleRig } from "../support/vehicleRig";
 const DT = 1 / 60;
 
 describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", (id) => {
-	async function measure<T>(parts: VehicleParts, test: (rig: VehicleRig) => T, sand = false): Promise<T> {
+	async function measure<T>(build: VehicleBuild, test: (rig: VehicleRig) => T, sand = false): Promise<T> {
 		const surface = sand ? new SplitSurface(SURFACES.compactSand, SURFACES.compactSand) : undefined;
-		const rig = await createVehicleRig(buildVehicle(getVehicleDefinition(id)!, parts), DT, 20_000, surface);
+		const rig = await createVehicleRig(buildVehicle(getVehicleDefinition(id)!, build), DT, 20_000, surface);
 		rig.steps(120);
 		const result = test(rig);
 		rig.dispose();
@@ -22,7 +25,10 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 
 	/** Valor com a peça no nível Pista ÷ valor de fábrica */
 	async function ratio(kind: PartKind, test: (rig: VehicleRig) => number, sand = false): Promise<number> {
-		return (await measure({ ...STOCK_PARTS, [kind]: 3 }, test, sand)) / (await measure(STOCK_PARTS, test, sand));
+		return (
+			(await measure(withParts({ ...STOCK_PARTS, [kind]: 3 }), test, sand)) /
+			(await measure(STOCK_BUILD, test, sand))
+		);
 	}
 
 	/** Segundos a fundo até `kmh` */
@@ -97,12 +103,45 @@ describe.each(["bmw_f82", "mercedes_g63"])("efeito das peças ao dirigir (%s)", 
 	});
 
 	it("com tudo no nível Pista, assenta parado e não roda na curva", async () => {
-		const parts = uniformParts(3);
-		const rest = await measure(parts, (rig) => restScenario(rig, DT));
+		const build = withParts(uniformParts(3));
+		const rest = await measure(build, (rig) => restScenario(rig, DT));
 		expect(rest.nonFinite).toBe(false);
 		expect(rest.drift).toBeLessThan(0.01);
 		expect(rest.residualSpeed).toBeLessThan(0.01);
-		const curve = await measure(parts, (rig) => skidpadScenario(rig, DT));
+		const curve = await measure(build, (rig) => skidpadScenario(rig, DT));
 		expect(curve.maxSideslip).toBeLessThan(0.35);
+	});
+
+	it("ajustes: nos dois extremos, com tudo de corrida, assenta parado e freia em pé", async () => {
+		for (const side of [0, 1]) {
+			const tuning = Object.fromEntries(TUNING_KINDS.map((kind) => [kind, TUNING_RANGES[kind][side]]));
+			const build = { ...withTuning(tuning), parts: uniformParts(3) };
+			const rest = await measure(build, (rig) => restScenario(rig, DT));
+			expect(rest.nonFinite).toBe(false);
+			expect(rest.drift).toBeLessThan(0.01);
+			const stop = await measure(build, (rig) => [brakeFrom(160)(rig), tilt(rig.snapshot().quaternion)]);
+			expect(stop[0]).toBeLessThan(110);
+			expect(stop[1]).toBeLessThan(0.05);
+		}
+	});
+
+	it("marchas mais curtas giram mais o motor; a barra traseira firme faz o carro girar mais na curva", async () => {
+		const at80 = (rig: VehicleRig) => {
+			accelerate(rig, 80);
+			rig.steps(60);
+			return rig.state.gear;
+		};
+		expect(await measure(withTuning({ finalDrive: 15 }), at80)).toBeGreaterThanOrEqual(
+			await measure(withTuning({ finalDrive: -15 }), at80),
+		);
+		// ângulo da roda traseira de fora: cresce quando a traseira escapa mais
+		const rearSlip = (rig: VehicleRig) => {
+			accelerate(rig, 90);
+			Object.assign(rig.input, idleInput(), { left: true });
+			rig.steps(60);
+			return Math.abs(rig.physics.telemetry.wheels[3].slipAngle);
+		};
+		const firm = await measure(withTuning({ rearBar: 50, frontBar: -50 }), rearSlip);
+		expect(firm).toBeGreaterThan(1.05 * (await measure(withTuning({ rearBar: -50, frontBar: 50 }), rearSlip)));
 	});
 });

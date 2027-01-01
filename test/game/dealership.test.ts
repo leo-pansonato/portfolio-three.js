@@ -13,6 +13,7 @@ import {
 import { buildCar, PART_PRICES } from "../../src/game/economy/workshop";
 import { addDistance, carOf, earn, EMPTY_PROGRESS, NEW_CAR, parseProgress } from "../../src/game/progress/progress";
 import { openRecord } from "../../src/persistence/progressRecord";
+import { withParts } from "../support/builds";
 
 const M4 = "bmw_f82";
 const G63 = "mercedes_g63";
@@ -50,7 +51,7 @@ describe("garagem", () => {
 
 	it("vender devolve 60% do carro e das peças, e guarda só a distância", () => {
 		let both = buyCar(earn(started, CAR_PRICES[G63] + PART_PRICES.tires[0]), G63, PRICE);
-		both = addDistance(buildCar(both, G63, { ...STOCK_PARTS, tires: 1 }), G63, 900);
+		both = addDistance(buildCar(both, G63, withParts({ ...STOCK_PARTS, tires: 1 })), G63, 900);
 		expect(both.credits).toBe(0);
 		const sold = sellCar(both, G63);
 		expect(sold.credits).toBe(0.6 * (CAR_PRICES[G63] + PART_PRICES.tires[0]));

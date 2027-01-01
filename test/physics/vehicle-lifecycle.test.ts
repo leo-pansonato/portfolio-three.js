@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import Player from "../../src/components/Player";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
-import { STOCK_PARTS, uniformParts, VehicleParts } from "../../src/data/vehicles/parts";
+import { STOCK_BUILD, VehicleBuild } from "../../src/data/vehicles/build";
+import { uniformParts } from "../../src/data/vehicles/parts";
+import { withParts } from "../support/builds";
 import FlatSurface from "../../src/world/FlatSurface";
 import { SurfaceProbe } from "../../src/world/SurfaceProbe";
 import { gearRatio } from "../../src/vehicle/GearSelector";
@@ -30,10 +32,10 @@ vi.mock("../../src/loaders/ModelLoader", () => ({
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function createPlayer(surface: SurfaceProbe = NO_SURFACE, partsOf?: (id: string) => VehicleParts) {
+async function createPlayer(surface: SurfaceProbe = NO_SURFACE, buildOf?: (id: string) => VehicleBuild) {
 	const scene = new THREE.Scene();
 	const physics = await RapierPhysicsWorld.create(scene);
-	const player = new Player(scene, new ScriptedInput(), physics, surface, null, null, undefined, partsOf);
+	const player = new Player(scene, new ScriptedInput(), physics, surface, null, null, undefined, buildOf);
 	return { scene, physics, player };
 }
 
@@ -58,8 +60,8 @@ describe("ciclo de vida do veículo", () => {
 	});
 
 	it("peças novas entram com o carro no lugar em que está; as mesmas não o remontam", async () => {
-		let parts = STOCK_PARTS;
-		const { player } = await createPlayer(new FlatSurface(1000), () => parts);
+		let build = STOCK_BUILD;
+		const { player } = await createPlayer(new FlatSurface(1000), () => build);
 		const place = () => player.physics.chassisBody.getPosition(new THREE.Vector3());
 		player.physics.placeOnSurface({ x: 40, y: 0, z: -7 }, { x: 0, z: 1 });
 		const before = player.physics;
@@ -67,7 +69,7 @@ describe("ciclo de vida do veículo", () => {
 		expect(player.physics).toBe(before);
 
 		const stockMass = player.getDefinition().physics.mass;
-		parts = uniformParts(3);
+		build = withParts(uniformParts(3));
 		player.refit();
 		expect(player.getDefinition().physics.mass).toBeLessThan(stockMass);
 		expect([place().x, place().z]).toEqual([40, -7]);

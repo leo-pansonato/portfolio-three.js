@@ -1,4 +1,6 @@
-import { PART_KINDS, VehicleParts } from "../../data/vehicles/parts";
+import type { VehicleBuild } from "../../data/vehicles/build";
+import { PART_KINDS } from "../../data/vehicles/parts";
+import { TUNING_KINDS } from "../../data/vehicles/tuning";
 import { VehicleDefinition } from "../../data/vehicles/types";
 import type { PhysicsWorld } from "../../physics/PhysicsWorld";
 import { buildVehicle } from "./buildVehicle";
@@ -18,11 +20,16 @@ export default class FiguresCache {
 		private readonly rest: () => Promise<void>,
 	) {}
 
-	get(vehicleId: string, stock: Readonly<VehicleDefinition>, parts: VehicleParts): Promise<VehicleFigures> {
-		const key = `${vehicleId}:${PART_KINDS.map((kind) => parts[kind]).join("")}`;
+	get(vehicleId: string, stock: Readonly<VehicleDefinition>, build: VehicleBuild): Promise<VehicleFigures> {
+		const { parts, tuning } = build;
+		const key = [
+			vehicleId,
+			...PART_KINDS.map((kind) => parts[kind]),
+			...TUNING_KINDS.map((kind) => tuning[kind]),
+		].join();
 		let figures = this.measured.get(key);
 		if (!figures) {
-			figures = this.queue.then(() => this.measure(buildVehicle(stock, parts)));
+			figures = this.queue.then(() => this.measure(buildVehicle(stock, build)));
 			this.queue = figures.catch(() => this.measured.delete(key));
 			this.measured.set(key, figures);
 		}
