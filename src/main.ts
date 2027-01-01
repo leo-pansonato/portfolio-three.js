@@ -2,7 +2,6 @@ import * as THREE from "three";
 
 import "./styles/main.css";
 
-import { CameraMode } from "./data/vehicles/types";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
 import Environment, { Place } from "./components/Environment";
@@ -649,12 +648,13 @@ class Game {
 		// parado, a suspensão assentando não conta como distância
 		if (speed > 0.5) this.progressStore.drive(this.player.vehicleId, speed * deltaTime, deltaTime);
 
-		this.scoreKeeper.interior = this.cameraController.mode === CameraMode.FIRST_PERSON;
+		const inside = this.cameraController.isInside;
+		this.scoreKeeper.interior = this.player.interior = inside;
 		// atualizar lógica do Jogo (componentes)
 		this.update(deltaTime);
 		performanceManager.lap("cena");
 
-		this.audio.setInterior(this.cameraController.mode === CameraMode.FIRST_PERSON);
+		this.audio.setInterior(inside);
 		this.audio.update(deltaTime);
 		performanceManager.lap("som");
 

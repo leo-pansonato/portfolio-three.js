@@ -130,6 +130,8 @@ export default class VehicleView {
 	onReveal: (() => void) | null = null;
 	/** Troca o carro de luz pelo modelo sem varredura */
 	reducedMotion = false;
+	/** A câmera está na cabine */
+	interior = false;
 	private loadRequestId = 0;
 	private retiredObjects: THREE.Object3D[] = [];
 
@@ -311,6 +313,7 @@ export default class VehicleView {
 		this.updateChassisMesh();
 		this.updateWheelMeshes();
 		this.updateScan(deltaTime);
+		if (this.details) this.details.seenFromInside = this.interior;
 		this.details?.update(this.physics.telemetry, this.wheelPoses[0].steering, deltaTime);
 		this.brakes?.update(this.physics.telemetry.wheels, deltaTime);
 		this.updateTireEffects(deltaTime);

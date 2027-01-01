@@ -266,6 +266,11 @@ export default class Player extends Entity {
 		this.view.brakeLightShow = level;
 	}
 
+	/** A câmera está na cabine: só muda o visual */
+	set interior(interior: boolean) {
+		this.view.interior = interior;
+	}
+
 	/** Pose do chassi no quadro (+X à frente) */
 	get chassisPose(): Pose {
 		return this.view.chassisPose;

@@ -54,6 +54,26 @@ describe("VehicleDetails", () => {
 		expect(shared.emissive.getHex()).toBe(0);
 	});
 
+	it("esconde só os vidros para quem olha de dentro", () => {
+		const model = new THREE.Group();
+		const add = (material: THREE.MeshStandardMaterialParameters) => {
+			const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(material));
+			model.add(mesh);
+			return mesh;
+		};
+		const windshield = add({ transparent: true, metalness: 1, roughness: 0 });
+		const others = [
+			add({ metalness: 1, roughness: 0 }),
+			add({ transparent: true, metalness: 0.6, roughness: 0.1 }),
+		];
+		const details = new VehicleDetails(model, GAUGES);
+		details.seenFromInside = true;
+		expect(windshield.visible).toBe(false);
+		expect(others.every((mesh) => mesh.visible)).toBe(true);
+		details.seenFromInside = false;
+		expect(windshield.visible).toBe(true);
+	});
+
 	it("gira o volante em torno do próprio eixo e volta à pose de repouso", () => {
 		const { wheel, details, telemetry } = setup();
 		const rest = wheel.quaternion.clone();
