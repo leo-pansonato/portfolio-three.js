@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 
 import "./menu.css";
 
-import type { VehicleParts } from "../../data/vehicles/parts";
+import type { VehicleBuild } from "../../data/vehicles/build";
 import type { TrackId } from "../../data/world/tracks";
 import type { VehicleFigures } from "../../game/garage/figures";
 import type { Progress } from "../../game/progress/progress";
@@ -21,8 +21,8 @@ export interface MenuActions {
 	newRoad(): void;
 	/** Ganho, compra ou venda; responde false se não deu */
 	trade(change: (progress: Progress) => Progress): Promise<boolean>;
-	/** Mede o carro montado com estas peças, sem mexer no que está na pista */
-	measure(vehicleId: string, parts: VehicleParts): Promise<VehicleFigures>;
+	/** Mede o carro montado assim, sem mexer no que está na pista */
+	measure(vehicleId: string, build: VehicleBuild): Promise<VehicleFigures>;
 	/** Superaquece os discos de freio e volta ao jogo */
 	heatBrakes(): void;
 	/** Põe um muro ao lado do carro e volta ao jogo */

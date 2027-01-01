@@ -437,6 +437,18 @@
 	padding-block: calc(var(--u) * 12);
 }
 
+/* Peças ou ajustes do carro */
+.menu-sections {
+	display: flex;
+	gap: calc(var(--u) * 10);
+	margin: calc(var(--u) * 18) 0 calc(var(--u) * 10);
+}
+
+.menu-tuning .menu-range output {
+	width: 8ch;
+	white-space: nowrap;
+}
+
 /* Título de um grupo de botões */
 .menu-presets + h3 {
 	margin: calc(var(--u) * 26) 0 calc(var(--u) * 12);

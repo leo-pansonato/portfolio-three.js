@@ -1,5 +1,7 @@
 import { deepFreeze } from "../../core/deepFreeze";
+import type { VehicleBuild } from "../../data/vehicles/build";
 import { isPartLevel, PART_KINDS, PartKind, PartLevel, STOCK_PARTS, VehicleParts } from "../../data/vehicles/parts";
+import { parseTuning, SETUP_COUNT, STOCK_TUNING, Tuning } from "../../data/vehicles/tuning";
 import { classOf, isIndex, PerformanceClass } from "../garage/performance";
 import { creditsFor, RUN_MODE_IDS, RunMode } from "../scoring/rules";
 
@@ -33,10 +35,20 @@ export interface CarProgress {
 	readonly owned: Readonly<Partial<Record<PartKind, readonly PartLevel[]>>>;
 	/** Peças no carro: de fábrica ou compradas */
 	readonly installed: VehicleParts;
+	/** Ajustes guardados, sempre `SETUP_COUNT` */
+	readonly setups: readonly Tuning[];
+	/** Qual deles está em uso */
+	readonly setup: number;
 }
 
 /** Carro como sai da fábrica */
-export const NEW_CAR: CarProgress = deepFreeze({ distance: 0, owned: {}, installed: STOCK_PARTS });
+export const NEW_CAR: CarProgress = deepFreeze({
+	distance: 0,
+	owned: {},
+	installed: STOCK_PARTS,
+	setups: Array.from({ length: SETUP_COUNT }, () => STOCK_TUNING),
+	setup: 0,
+});
 
 export const EMPTY_PROGRESS: Progress = deepFreeze({
 	credits: 0,
@@ -47,6 +59,11 @@ export const EMPTY_PROGRESS: Progress = deepFreeze({
 
 export function carOf(progress: Progress, vehicleId: string): CarProgress {
 	return progress.cars[vehicleId] ?? NEW_CAR;
+}
+
+/** O carro como ele está: as peças instaladas e o ajuste em uso */
+export function buildOf({ installed, setups, setup }: CarProgress): VehicleBuild {
+	return { parts: installed, tuning: setups[setup] };
 }
 
 export function earn(progress: Progress, credits: number): Progress {
@@ -109,7 +126,11 @@ function parseCar(value: unknown): CarProgress | null {
 		if (levels.length > 0) owned[kind] = levels;
 		installed[kind] = level;
 	}
-	return { distance, owned, installed: installed as VehicleParts };
+	// os ajustes são grátis: um valor estranho volta ao original em vez de condenar o progresso
+	const stored: unknown[] = Array.isArray(value.setups) ? value.setups : [];
+	const setups = NEW_CAR.setups.map((_, i) => parseTuning(stored[i]));
+	const setup = setups.findIndex((_, i) => i === value.setup);
+	return { distance, owned, installed: installed as VehicleParts, setups, setup: Math.max(0, setup) };
 }
 
 function isRun(value: unknown): value is RunRecord {

@@ -42,7 +42,7 @@ import PostProcessing, { PostQuality, readPostSettings } from "./render/PostProc
 import { canDrive, drivableCar } from "./game/economy/dealership";
 import FiguresCache from "./game/garage/FiguresCache";
 import { classOf, performanceIndex } from "./game/garage/performance";
-import { carOf, EMPTY_PROGRESS, finishRun, runsOfClass } from "./game/progress/progress";
+import { buildOf, carOf, EMPTY_PROGRESS, finishRun, runsOfClass } from "./game/progress/progress";
 import { RUN_MODE_IDS } from "./game/scoring/rules";
 import type { RunResult } from "./game/scoring/ScoreRun";
 import { summarize } from "./ui/score/scoreView";
@@ -264,7 +264,7 @@ class Game {
 			preparation,
 			lightCar,
 			drivableCar(this.progressStore.getState().progress, this.settings.getState().game.vehicleId),
-			(id) => carOf(this.progressStore.getState().progress, id).installed,
+			(id) => buildOf(carOf(this.progressStore.getState().progress, id)),
 		);
 		this.trafficLayer = new TrafficLayer(
 			this.scene,
@@ -457,7 +457,7 @@ class Game {
 					void this.goTo({ roadSeed: 1 + Math.floor(Math.random() * MAX_ROAD_SEED) });
 				},
 				trade: (change) => this.progressStore.commit(`compra:${Date.now()}`, change),
-				measure: (vehicleId, parts) => this.figures.get(vehicleId, getVehicleDefinition(vehicleId)!, parts),
+				measure: (vehicleId, build) => this.figures.get(vehicleId, getVehicleDefinition(vehicleId)!, build),
 				heatBrakes: () => {
 					this.setPaused(false);
 					// um pouco além de onde o metal raspa: até chegar à freada, o disco esfria
@@ -568,8 +568,8 @@ class Game {
 
 	/** Mede a classe do carro em segundo plano; uma corrida que acabar antes espera por ela */
 	private measureCar(vehicleId: string): void {
-		const { installed } = carOf(this.progressStore.getState().progress, vehicleId);
-		const index = this.figures.get(vehicleId, getVehicleDefinition(vehicleId)!, installed).then(
+		const build = buildOf(carOf(this.progressStore.getState().progress, vehicleId));
+		const index = this.figures.get(vehicleId, getVehicleDefinition(vehicleId)!, build).then(
 			({ lap }) => performanceIndex(lap),
 			() => null,
 		);

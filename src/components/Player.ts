@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
 import { CameraConfig, CameraMode, getVehicleDefinition, VehicleDefinition } from "../data/vehicles";
-import { sameParts, STOCK_PARTS, VehicleParts } from "../data/vehicles/parts";
+import { sameBuild, STOCK_BUILD, VehicleBuild } from "../data/vehicles/build";
 import { buildVehicle } from "../game/garage/buildVehicle";
 import { InputFrame } from "../input/InputFrame";
 import LightCar from "../render/LightCar";
@@ -28,7 +28,7 @@ export default class Player extends Entity {
 
 	private currentVehicleId: string;
 	private vehicleData!: VehicleDefinition;
-	private installedParts!: VehicleParts;
+	private build!: VehicleBuild;
 	private state!: VehicleState;
 	private control!: VehicleControl;
 	private assists!: DriverAssists;
@@ -57,7 +57,7 @@ export default class Player extends Entity {
 		lightCar: LightCar | null = null,
 		vehicleId = "bmw_f82",
 		/** Peças instaladas em cada carro, por id; lidas quando o carro é montado */
-		private readonly partsOf: (vehicleId: string) => VehicleParts = () => STOCK_PARTS,
+		private readonly buildOf: (vehicleId: string) => VehicleBuild = () => STOCK_BUILD,
 	) {
 		super(scene);
 		this.input = input;
@@ -77,8 +77,8 @@ export default class Player extends Entity {
 		const stock = getVehicleDefinition(this.currentVehicleId);
 		if (!stock) throw new Error(`Configuração do veículo ${this.currentVehicleId} não encontrada.`);
 
-		this.installedParts = this.partsOf(this.currentVehicleId);
-		const definition = buildVehicle(stock, this.installedParts);
+		this.build = this.buildOf(this.currentVehicleId);
+		const definition = buildVehicle(stock, this.build);
 		this.vehicleData = definition;
 		this.state = createVehicleState(definition.powertrain.idleRpm);
 		this.control = new VehicleControl(definition, this.state);
@@ -153,11 +153,11 @@ export default class Player extends Entity {
 	}
 
 	/**
-	 * Remonta o carro no lugar em que está, parado, se as peças escolhidas não são as instaladas
+	 * Remonta o carro no lugar em que está, parado, se as peças ou os ajustes mudaram
 	 * @returns true se remontou
 	 */
 	refit(): boolean {
-		if (sameParts(this.partsOf(this.currentVehicleId), this.installedParts)) return false;
+		if (sameBuild(this.buildOf(this.currentVehicleId), this.build)) return false;
 		void this.changeVehicle(this.currentVehicleId);
 		return true;
 	}

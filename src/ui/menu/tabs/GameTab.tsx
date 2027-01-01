@@ -4,7 +4,7 @@ import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
 import { TRAFFIC_LEVEL_IDS, TRAFFIC_LEVELS } from "../../../data/traffic/trafficCars";
 import { isEndless, TRACK_IDS, TRACKS } from "../../../data/world/tracks";
 import { canDrive } from "../../../game/economy/dealership";
-import { carOf } from "../../../game/progress/progress";
+import { buildOf, carOf } from "../../../game/progress/progress";
 import { RUN_MODE_IDS, RUN_MODES } from "../../../game/scoring/rules";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import { keyLabel, resolveKeys } from "../../../settings/keys";
@@ -46,7 +46,7 @@ export default function GameTab({ settings, state, vehicleId, progress, actions,
 							>
 								{name}
 								<small>{carNote(saved, id, vehicleId)}</small>
-								<CarClass actions={actions} vehicleId={id} parts={carOf(saved, id).installed} />
+								<CarClass actions={actions} vehicleId={id} {...buildOf(carOf(saved, id))} />
 							</SkewButton>
 						))}
 					</div>

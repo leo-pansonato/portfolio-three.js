@@ -93,7 +93,7 @@ Três níveis por peça: Rua, Esporte e Pista. Comprada uma vez, a peça pertenc
 - **Ruído do 0–100 na M4:** ela troca da 2ª para a 3ª quase a 100 km/h, então peças pequenas mudam esse tempo em até 0,1 s para qualquer lado. A oficina deve mostrar a retomada de 80 a 160 junto.
 
 - **Especialização:** velocidade, curva ou terra. São sugestões de montagem prontas, não uma trava.
-- **Configurações salvas:** três por carro, com relações de marcha, altura, barras, freio dianteiro e traseiro e eletrônica.
+- **Ajustes (implementado em 2027-01-01):** grátis e reversíveis, três guardados por carro, em `src/data/vehicles/tuning.ts`: relação final ±15%, altura ±20 mm, cada barra ±50%, freio na frente ±12 pontos e força do freio ±20%. Contam no índice, para o recorde por classe ser justo. A eletrônica continua na aba Direção, e a pressão do pneu ficou de fora: o modelo de pneu não a tem.
 - **Personalização:** cor, rodas e placa. Nunca muda o índice.
 - **Antes de comprar (implementado):** a tela mostra classe, índice, volta de teste, potência, peso, 0–100, 80–160, frenagem, curva, inclinação e limite do freio, medidos com a física do jogo.
 
@@ -199,7 +199,7 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 | T10.2 | **Concluída.** Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
 | T10.3 | **Concluída.** Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
 | T10.4 | **Em parte:** passeio, pontos de corrida, compra de peças, compra e venda de carros. Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
-| T10.5 | **Em parte:** oficina e compra de carros no menu. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
+| T10.5 | **Em parte:** oficina, compra de carros e ajustes por carro no menu. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
 | T10.6 | Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
 | T10.7 | Primeiro carro novo completo, o popular: licença, modelo, som e calibração | T01.3, T10.2 | G | `assets-src/`, `src/data/vehicles/` |
 

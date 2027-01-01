@@ -1,11 +1,11 @@
 import { ReactNode, useState, useSyncExternalStore } from "react";
 
 import { VEHICLE_DEFINITIONS } from "../../../data/vehicles";
-import { sameParts, VehicleParts } from "../../../data/vehicles/parts";
+import { sameBuild, VehicleBuild } from "../../../data/vehicles/build";
 import { CRUISE_PAY } from "../../../game/economy/CruisePay";
 import { buyCar, carCost, ownsCar, resaleOf, sellCar } from "../../../game/economy/dealership";
-import { buildCar, costOf } from "../../../game/economy/workshop";
-import { carOf, Progress } from "../../../game/progress/progress";
+import { buildCar, costOf, selectSetup } from "../../../game/economy/workshop";
+import { buildOf, carOf, Progress } from "../../../game/progress/progress";
 import type ProgressStore from "../../../persistence/ProgressStore";
 import type { UnitSettings } from "../../../settings/units";
 import { ConfirmButton, SkewButton } from "../controls";
@@ -13,6 +13,7 @@ import { focusContinue } from "../focusNavigation";
 import CarClass from "../garage/CarClass";
 import { ClassSummary, Figures } from "../garage/Figures";
 import PartsList from "../garage/PartsList";
+import TuningList from "../garage/TuningList";
 import { carNote, price } from "../garage/labels";
 import { useFigures } from "../garage/useFigures";
 import type { MenuActions } from "../mountMenu";
@@ -34,14 +35,17 @@ export default function GarageTab({ vehicleId, viewedId, onView, units, progress
 	const car = carOf(progress, viewedId);
 	const owned = ownsCar(progress, viewedId);
 	const inUse = viewedId === vehicleId;
-	/** Peças escolhidas e ainda não instaladas, e em que carro */
-	const [plan, setPlan] = useState<{ vehicleId: string; parts: VehicleParts } | null>(null);
-	const parts = plan?.vehicleId === viewedId ? plan.parts : car.installed;
-	const changed = !sameParts(parts, car.installed);
-	// um carro de outro dono é comparado com o que está em uso; um do jogador, com ele mesmo antes das peças
+	const [section, setSection] = useState<"parts" | "tuning">("parts");
+	/** Peças e ajustes escolhidos e ainda não aplicados, e em que carro */
+	const [plan, setPlan] = useState<{ vehicleId: string; build: VehicleBuild } | null>(null);
+	const current = buildOf(car);
+	const build = plan?.vehicleId === viewedId ? plan.build : current;
+	const changed = !sameBuild(build, current);
+	const choose = (change: Partial<VehicleBuild>) => setPlan({ vehicleId: viewedId, build: { ...build, ...change } });
+	// um carro de outro dono é comparado com o que está em uso; um do jogador, com ele mesmo antes da mudança
 	const before = owned ? viewedId : vehicleId;
-	const now = useFigures(actions, { vehicleId: before, parts: carOf(progress, before).installed });
-	const planned = useFigures(actions, { vehicleId: viewedId, parts });
+	const now = useFigures(actions, { vehicleId: before, ...buildOf(carOf(progress, before)) });
+	const planned = useFigures(actions, { vehicleId: viewedId, ...build });
 	const next = changed || before !== viewedId ? planned : undefined;
 
 	const trade = (change: (progress: Progress) => Progress) =>
@@ -58,10 +62,10 @@ export default function GarageTab({ vehicleId, viewedId, onView, units, progress
 		offer = (
 			<>
 				<Purchase
-					cost={costOf(car, parts)}
+					cost={costOf(car, build.parts)}
 					credits={progress.credits}
-					free="Instalar"
-					onBuy={() => trade((now) => buildCar(now, viewedId, parts))}
+					free="Aplicar"
+					onBuy={() => trade((now) => buildCar(now, viewedId, build))}
 				/>
 				<SkewButton
 					onClick={() => {
@@ -125,12 +129,35 @@ export default function GarageTab({ vehicleId, viewedId, onView, units, progress
 						>
 							{name}
 							<small>{carNote(progress, id, vehicleId)}</small>
-							<CarClass actions={actions} vehicleId={id} parts={carOf(progress, id).installed} />
+							<CarClass actions={actions} vehicleId={id} {...buildOf(carOf(progress, id))} />
 						</SkewButton>
 					))}
 				</div>
 				{owned ? (
-					<PartsList car={car} parts={parts} onChange={(parts) => setPlan({ vehicleId: viewedId, parts })} />
+					<>
+						<div className="menu-sections" role="group" aria-label="O que mudar no carro">
+							<SkewButton pressed={section === "parts"} onClick={() => setSection("parts")}>
+								Peças
+							</SkewButton>
+							<SkewButton pressed={section === "tuning"} onClick={() => setSection("tuning")}>
+								Ajustes
+							</SkewButton>
+						</div>
+						{section === "parts" ? (
+							<PartsList car={car} parts={build.parts} onChange={(parts) => choose({ parts })} />
+						) : (
+							<TuningList
+								car={car}
+								vehicle={VEHICLE_DEFINITIONS[viewedId]}
+								tuning={build.tuning}
+								onChange={(tuning) => choose({ tuning })}
+								onSelect={(setup) => {
+									setPlan(null);
+									void actions.trade((now) => selectSetup(now, viewedId, setup));
+								}}
+							/>
+						)}
+					</>
 				) : (
 					<Figures
 						now={now}
