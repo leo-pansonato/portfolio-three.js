@@ -1,4 +1,4 @@
-import { addDistance, EMPTY_PROGRESS, Progress } from "../game/progress/progress";
+import { addDistance, earn, EMPTY_PROGRESS, Progress } from "../game/progress/progress";
 import type { ClaimWriter } from "./claimWriter";
 import MemoryStorage from "./MemoryStorage";
 import { createRecord, openRecord } from "./progressRecord";
@@ -37,8 +37,10 @@ export default class ProgressStore {
 	private queue: Promise<unknown>;
 	/** Distância ainda fora do progresso, por carro (m), e há quanto tempo (s) */
 	private pending: Record<string, number> = {};
+	/** Créditos do passeio ainda fora do progresso */
+	private pendingCredits = 0;
 	private unsavedTime = 0;
-	/** O progresso em memória tem distância que não foi gravada */
+	/** O progresso em memória tem distância ou passeio que não foi gravado */
 	private unsaved = false;
 
 	constructor(
@@ -80,11 +82,22 @@ export default class ProgressStore {
 		if (this.unsavedTime >= DRIVE_SAVE_INTERVAL) this.save();
 	}
 
-	/** Grava o que andou desde a última vez */
+	/**
+	 * Ganho contínuo do passeio: se a gravação falhar, continua na memória e vai na próxima.
+	 * @returns o saldo depois dele
+	 */
+	async earnDriving(credits: number): Promise<number> {
+		this.pendingCredits += credits;
+		this.save();
+		await this.queue;
+		return this.state.progress.credits;
+	}
+
+	/** Grava o que andou e ganhou dirigindo desde a última vez */
 	save(): void {
 		this.unsavedTime = 0;
 		void this.enqueue(() => {
-			this.collectDistance();
+			this.collectDriving();
 			return this.unsaved && this.write((progress) => progress);
 		});
 	}
@@ -106,6 +119,7 @@ export default class ProgressStore {
 			if (!this.canImport) return false;
 			if (this.state.status === "danificado") this.storage = this.disk;
 			this.pending = {};
+			this.pendingCredits = 0;
 			return this.write(() => progress);
 		});
 	}
@@ -135,7 +149,7 @@ export default class ProgressStore {
 	}
 
 	private async write(change: (progress: Progress) => Progress, transactionId?: string): Promise<boolean> {
-		this.collectDistance();
+		this.collectDriving();
 		const progress = change(this.state.progress);
 		if (transactionId !== undefined && progress === this.state.progress) return false;
 		const { status } = this.state;
@@ -154,14 +168,15 @@ export default class ProgressStore {
 	private withPending(): Progress {
 		let { progress } = this.state;
 		for (const [id, meters] of Object.entries(this.pending)) progress = addDistance(progress, id, meters);
-		return progress;
+		return this.pendingCredits > 0 ? earn(progress, this.pendingCredits) : progress;
 	}
 
-	/** Passa a distância acumulada para o progresso. Só dentro da fila: fora dela, uma gravação em curso a perderia. */
-	private collectDistance(): void {
+	/** Passa a distância e o passeio acumulados para o progresso. Só dentro da fila: fora dela, uma gravação em curso os perderia. */
+	private collectDriving(): void {
 		const progress = this.withPending();
 		if (progress === this.state.progress) return;
 		this.pending = {};
+		this.pendingCredits = 0;
 		this.unsaved = true;
 		this.update(this.state.status, progress);
 	}
