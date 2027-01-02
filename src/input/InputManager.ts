@@ -280,7 +280,7 @@ export default class InputManager {
 		frame.throttle = this.throttle;
 		frame.brake = this.brake;
 		frame.steer = this.right - this.left;
-		frame.steerDigital = this.isKeyHeld("left") || this.isKeyHeld("right") || (touching && this.touch.steerDigital);
+		if (this.isKeyHeld("left") || this.isKeyHeld("right")) frame.steerBy = "keys";
 		frame.handbrake = this.isControlHeld("handbrake") || (touching && this.touch.isHeld("handbrake"));
 		frame.boost = this.isControlHeld("boost") || (touching && this.touch.isHeld("boost"));
 
@@ -302,6 +302,7 @@ export default class InputManager {
 		const { touch, tilt } = this;
 		if (touch.scheme === "inclinar") touch.travel = tilt.travel;
 		const { steer, throttle, brake } = touch;
+		this.frame.steerBy = touch.scheme === "setas" ? "keys" : "touch";
 		if (steer !== 0) {
 			this.left = Math.max(0, -steer);
 			this.right = Math.max(0, steer);
@@ -352,6 +353,7 @@ export default class InputManager {
 		if (this.menu) this.menuReader.update(pad, performance.now(), this.emitMenuCommand);
 
 		const steer = this.shapeSteering(axes[steerAxis]);
+		if (steer !== 0) this.frame.steerBy = "stick";
 		if (steer < 0) this.left = -steer;
 		else if (steer > 0) this.right = steer;
 

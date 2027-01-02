@@ -541,8 +541,8 @@ class Game {
 
 	private startTilt(): void {
 		void this.inputManager.tilt.start(() => {
-			this.settings.set("touch", { scheme: "arrastar" });
-			this.ui.notify("Sem acesso ao sensor: direção por deslize");
+			this.settings.set("touch", { scheme: "setas" });
+			this.ui.notify("Sem acesso ao sensor: direção por setas");
 		});
 	}
 

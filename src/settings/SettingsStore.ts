@@ -2,8 +2,11 @@ import { VehicleSettings } from "../vehicle/VehicleSettings";
 import { DEFAULT_SETTINGS, GameSettings, parseSettings } from "./settings";
 
 const STORAGE_KEY = "configuracoes";
-/** Muda quando o formato guardado deixar de ser compatível: o de outra versão é ignorado */
-const VERSION = 1;
+/**
+ * Formato guardado; o de uma versão mais nova é ignorado.
+ * 2: as setas viraram a direção padrão no toque. Na 1, o deslize gravado era quase sempre só o padrão da época.
+ */
+const VERSION = 2;
 
 export type SettingsListener = (now: GameSettings, before: GameSettings) => void;
 
@@ -79,8 +82,10 @@ export default class SettingsStore {
 			const text = this.storage?.getItem(STORAGE_KEY);
 			if (!text) return this.defaults;
 			const saved = JSON.parse(text) as { version?: unknown; settings?: unknown } | null;
-			if (saved?.version !== VERSION) return this.defaults;
+			if (saved?.version !== VERSION && saved?.version !== 1) return this.defaults;
 			const settings = parseSettings(saved.settings);
+			if (saved.version === 1 && settings.touch.scheme === "arrastar")
+				Object.assign(settings, { touch: { ...settings.touch, scheme: this.defaults.touch.scheme } });
 			// guardado num celular antes de o jogo ter controles de toque: a qualidade não foi escolhida para ele
 			const isOld = this.defaults !== DEFAULT_SETTINGS && !("touch" in Object(saved.settings));
 			return isOld ? { ...settings, graphics: this.defaults.graphics } : settings;
