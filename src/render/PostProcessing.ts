@@ -6,7 +6,15 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import BloomPass from "./BloomPass";
 import { compileMaterials, Priority } from "./gpuWarmup";
-import { ANTIALIASING, GRAPHICS_PRESETS, GraphicsDetail, GraphicsPreset, MOTION_BLUR } from "./graphicsOptions";
+import {
+	ANTIALIASING,
+	GRAPHICS_PRESETS,
+	GraphicsDetail,
+	GraphicsPreset,
+	LIGHT_SHAFTS,
+	MOTION_BLUR,
+} from "./graphicsOptions";
+import LightShaftsPass, { SHAFTS_GLSL, ShaftsUniforms, SunShadows } from "./LightShaftsPass";
 import MotionBlurPass from "./motion/MotionBlurPass";
 import SceneMotion from "./motion/SceneMotion";
 
@@ -18,7 +26,7 @@ export interface PostSettings {
 }
 
 /** O que muda a cadeia de passes */
-export type PostOptions = Pick<GraphicsDetail, "antialiasing" | "bloom" | "motionBlur">;
+export type PostOptions = Pick<GraphicsDetail, "antialiasing" | "bloom" | "motionBlur" | "lightShafts">;
 
 /** Bloom sobre a radiância linear antes do tone mapping (mesma escala da cena, sem exposição) */
 const BLOOM = { strength: 0.08, radius: 0.3, threshold: 10 };
@@ -54,8 +62,9 @@ export default class PostProcessing {
 	private readonly lastSize = new THREE.Vector2();
 	private readonly output = new OutputPass();
 	private readonly motionBlur: MotionBlurPass | null = null;
-	/** Os shaders do desfoque já compilaram */
-	private motionReady = false;
+	private readonly shafts: LightShaftsPass | null = null;
+	/** Os shaders do desfoque e dos feixes já compilaram */
+	private effectsReady = false;
 
 	constructor(
 		private readonly renderer: THREE.WebGLRenderer,
@@ -64,6 +73,8 @@ export default class PostProcessing {
 		readonly options: PostOptions,
 		/** O que se mexeu no quadro, atualizado por quem chama antes de `render` */
 		private readonly motion = new SceneMotion(),
+		/** De onde vêm os feixes de luz; null = sem eles */
+		sunShadows: SunShadows | null = null,
 	) {
 		const { samples, screen } = ANTIALIASING[options.antialiasing];
 		renderer.getDrawingBufferSize(this.size);
@@ -76,16 +87,18 @@ export default class PostProcessing {
 		});
 		this.sceneTarget.texture.name = "PostProcessing.cena";
 		const { quality } = MOTION_BLUR[options.motionBlur];
-		if (quality) {
+		const { quality: shaftsQuality } = LIGHT_SHAFTS[options.lightShafts];
+		if (quality || shaftsQuality)
 			this.sceneTarget.depthTexture = new THREE.DepthTexture(this.size.x, this.size.y, THREE.UnsignedIntType);
-			this.motionBlur = new MotionBlurPass(motion, quality, this.sceneTarget, camera);
-		}
+		if (quality) this.motionBlur = new MotionBlurPass(motion, quality, this.sceneTarget, camera);
+		if (shaftsQuality && sunShadows)
+			this.shafts = new LightShaftsPass(sunShadows, shaftsQuality, this.sceneTarget.depthTexture!, camera);
 
 		this.passes.push(new RenderPass(scene, camera));
 		if (options.bloom) {
 			this.passes.push(new BloomPass(this.size, BLOOM.strength, BLOOM.radius, BLOOM.threshold));
 		}
-		this.passes.push(createHaloOutput(this.output));
+		this.passes.push(createHaloOutput(this.output, this.shafts?.uniforms));
 		if (screen) {
 			this.passes.push(screen === "smaa" ? createSmaa() : new FXAAPass());
 			this.readyTarget = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { depthBuffer: false });
@@ -108,9 +121,10 @@ export default class PostProcessing {
 		);
 	}
 
-	/** Compila e liga o bloom e o desfoque de movimento */
+	/** Compila e liga o bloom, o desfoque de movimento e os feixes de luz */
 	async compileEffects(): Promise<void> {
-		const blurring = (this.motionBlur?.materials ?? []).map(([material, target]) =>
+		const materials = [...(this.motionBlur?.materials ?? []), ...(this.shafts?.materials ?? [])];
+		const compiling = materials.map(([material, target]) =>
 			compileMaterials(this.renderer, [material], target, Priority.NORMAL),
 		);
 		for (const pass of this.passes) {
@@ -119,8 +133,8 @@ export default class PostProcessing {
 			pass.enabled = true;
 			if (pass instanceof BloomPass) this.output.uniforms.haloMap.value = pass.halo;
 		}
-		await Promise.all(blurring);
-		this.motionReady = true;
+		await Promise.all(compiling);
+		this.effectsReady = true;
 	}
 
 	private compilePass(pass: Pass, priority: Priority): Promise<void> {
@@ -154,6 +168,7 @@ export default class PostProcessing {
 		this.sceneTarget.setSize(x, y);
 		this.readyTarget?.setSize(x, y);
 		this.motionBlur?.setSize(x, y);
+		this.shafts?.setSize(x, y);
 		for (const pass of this.passes) pass.setSize(x, y);
 	}
 
@@ -163,16 +178,19 @@ export default class PostProcessing {
 		const { renderer, output, sceneTarget } = this;
 		const ready = this.readyTarget ?? sceneTarget;
 		const previous = renderer.getRenderTarget();
-		const motionBlur = this.motionReady && this.motion.active ? this.motionBlur : null;
+		const motionBlur = this.effectsReady && this.motion.active ? this.motionBlur : null;
+		const shafts = this.effectsReady && this.shafts?.active ? this.shafts : null;
+		if (!shafts) this.shafts?.clear();
 		// juntar as amostras da profundidade custa: só quando alguém vai lê-la
-		sceneTarget.resolveDepthBuffer = motionBlur !== null;
+		sceneTarget.resolveDepthBuffer = motionBlur !== null || shafts !== null;
 		let source = sceneTarget;
 		for (const pass of this.passes) {
 			if (!pass.enabled) continue;
 			pass.render(renderer, ready, source, 0, false);
-			if (pass instanceof RenderPass && motionBlur) {
-				motionBlur.render(renderer);
-				source = motionBlur.output;
+			if (pass instanceof RenderPass) {
+				shafts?.render(renderer);
+				motionBlur?.render(renderer);
+				if (motionBlur) source = motionBlur.output;
 			}
 			if (pass === output) source = ready;
 		}
@@ -184,6 +202,7 @@ export default class PostProcessing {
 		for (const pass of this.passes) pass.dispose();
 		this.passes.length = 0;
 		this.motionBlur?.dispose();
+		this.shafts?.dispose();
 		this.sceneTarget.depthTexture?.dispose();
 		this.sceneTarget.dispose();
 		this.readyTarget?.dispose();
@@ -198,15 +217,33 @@ function createSmaa(): SMAAPass {
 	return pass;
 }
 
-/** Faz o passe de saída somar o halo do bloom antes do tone mapping */
-function createHaloOutput(output: OutputPass): OutputPass {
-	output.uniforms.haloMap = { value: NO_HALO };
+/** Faz o passe de saída somar os feixes de luz e o halo do bloom antes do tone mapping */
+function createHaloOutput(output: OutputPass, shafts?: ShaftsUniforms): OutputPass {
+	Object.assign(output.uniforms, shafts, { haloMap: { value: NO_HALO } });
 	const { material } = output;
+	if (shafts) {
+		// o shader do Three.js é do WebGL 1, e os feixes leem ponto a ponto (WebGL 2)
+		material.glslVersion = THREE.GLSL3;
+		material.vertexShader = `#define attribute in\n#define varying out\n${material.vertexShader}`;
+		material.fragmentShader =
+			"#define varying in\n#define texture2D texture\n#define gl_FragColor outputColor\n" +
+			material.fragmentShader.replace(
+				"uniform sampler2D tDiffuse;",
+				"out vec4 outputColor;\nuniform sampler2D tDiffuse;",
+			);
+	}
 	material.fragmentShader = material.fragmentShader
-		.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse;\nuniform sampler2D haloMap;")
+		.replace(
+			"uniform sampler2D tDiffuse;",
+			`uniform sampler2D tDiffuse;\nuniform sampler2D haloMap;\n${shafts ? SHAFTS_GLSL : ""}`,
+		)
 		.replace(
 			"gl_FragColor = texture2D( tDiffuse, vUv );",
-			"gl_FragColor = texture2D( tDiffuse, vUv );\ngl_FragColor.rgb += texture2D( haloMap, vUv ).rgb;",
+			`
+			gl_FragColor = texture2D( tDiffuse, vUv );
+			${shafts ? "gl_FragColor.rgb = withShafts( gl_FragColor.rgb, vUv );" : ""}
+			gl_FragColor.rgb += texture2D( haloMap, vUv ).rgb;
+			`,
 		);
 	return output;
 }

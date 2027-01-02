@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CSM, CSMParameters } from "three/addons/csm/CSM.js";
 import { CSMHelper } from "three/addons/csm/CSMHelper.js";
+import type { SunShadows } from "../render/LightShaftsPass";
 import type { Sun } from "../components/Environment";
 import GameComponent from "../components/GameComponent";
 import { disposeObjects } from "../render/disposeObjects";
@@ -197,6 +198,19 @@ export default class LightingManager extends GameComponent {
 			// sem mapa: foi descartado, ou ainda não existe
 			if (far === turn || jumped || !shadow.map) shadow.needsUpdate = true;
 		});
+	}
+
+	/** O sol e os mapas de sombra dele, para quem os lê fora dos materiais; null depois de `dispose` */
+	get sunShadows(): SunShadows | null {
+		const { csm, sun, config } = this;
+		if (!csm) return null;
+		return {
+			sun,
+			lights: csm.lights,
+			get splits() {
+				return config.cascadeSplits;
+			},
+		};
 	}
 
 	/**

@@ -120,7 +120,7 @@ function sceneryDetail({ textures, filter, vegetation, reflections }: GraphicsDe
 }
 
 /** Itens cuja troca refaz a cadeia de imagem */
-const POST_OPTIONS: readonly (keyof PostOptions)[] = ["antialiasing", "bloom", "motionBlur"];
+const POST_OPTIONS: readonly (keyof PostOptions)[] = ["antialiasing", "bloom", "motionBlur", "lightShafts"];
 
 /** O carro espera o progresso salvo no máximo isto (ms) */
 const PROGRESS_WAIT = 400;
@@ -305,6 +305,7 @@ class Game {
 				this.camera,
 				this.graphics,
 				this.motion,
+				this.lightingManager.sunShadows,
 			);
 		}
 		this.applyShadows();
@@ -514,7 +515,8 @@ class Game {
 		if (graphics !== this.graphics) return;
 		const { options } = this.postProcessing ?? {};
 		if (options && POST_OPTIONS.some((key) => options[key] !== graphics[key])) {
-			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics, this.motion);
+			const { sunShadows } = this.lightingManager;
+			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics, this.motion, sunShadows);
 			await next.compileOutput();
 			await next.compileEffects();
 			if (graphics !== this.graphics) {

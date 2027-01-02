@@ -49,7 +49,7 @@ describe("PostProcessing — cadeia de passes", () => {
 	}
 
 	it("a cena fica sempre no mesmo alvo, e a correção de bordas lê a imagem pronta", () => {
-		const { log, post } = trace({ antialiasing: "fxaa", bloom: false, motionBlur: "off" });
+		const { log, post } = trace({ antialiasing: "fxaa", bloom: false, motionBlur: "off", lightShafts: "off" });
 		const frame = [
 			"cena: PostProcessing.cena → PostProcessing.pronta",
 			"saída: PostProcessing.cena → PostProcessing.pronta",
@@ -62,7 +62,12 @@ describe("PostProcessing — cadeia de passes", () => {
 	});
 
 	it("sem correção de bordas, a saída vai direto para a tela; os alvos acompanham o tamanho dela", () => {
-		const { log, size, post } = trace({ antialiasing: "msaa4", bloom: false, motionBlur: "off" });
+		const { log, size, post } = trace({
+			antialiasing: "msaa4",
+			bloom: false,
+			motionBlur: "off",
+			lightShafts: "off",
+		});
 		expect(log.at(-1)).toBe("saída: PostProcessing.cena → tela");
 		size.set(400, 200);
 		post.render();
@@ -72,7 +77,10 @@ describe("PostProcessing — cadeia de passes", () => {
 
 	it("com desfoque, a saída lê a cena borrada, e a profundidade só é guardada em movimento", async () => {
 		const motion = new SceneMotion();
-		const { log, post } = trace({ antialiasing: "msaa4", bloom: false, motionBlur: "alta" }, motion);
+		const { log, post } = trace(
+			{ antialiasing: "msaa4", bloom: false, motionBlur: "alta", lightShafts: "off" },
+			motion,
+		);
 		expect(log.at(-1)).toBe("saída: PostProcessing.cena → tela");
 		expect(post.sceneTarget.resolveDepthBuffer).toBe(false);
 		vi.spyOn(gpuWarmup, "compileMaterials").mockResolvedValue();

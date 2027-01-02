@@ -7,6 +7,7 @@ import {
 	GRAPHICS_PRESETS,
 	GraphicsDetail,
 	GraphicsPreset,
+	LIGHT_SHAFTS,
 	MOTION_BLUR,
 	presetOf,
 	REFLECTIONS,
@@ -77,6 +78,12 @@ const DETAILS = [
 		label: "Reflexos no piso",
 		hint: "Os carros refletidos no chão da garagem",
 		levels: REFLECTIONS,
+	},
+	{
+		key: "lightShafts",
+		label: "Feixes de luz",
+		hint: "Raios de sol entre as árvores e na saída dos túneis",
+		levels: LIGHT_SHAFTS,
 	},
 ] as const;
 

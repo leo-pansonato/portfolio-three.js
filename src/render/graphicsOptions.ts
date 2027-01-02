@@ -58,6 +58,13 @@ export const REFLECTIONS = {
 	alta: { name: "Altos", scale: 1 / 2 },
 } as const;
 
+/** Sol no ar entre as árvores: paradas de cada raio e lado da imagem dos feixes sobre o da tela; null = sem */
+export const LIGHT_SHAFTS = {
+	off: { name: "Desligados", quality: null },
+	media: { name: "Médios", quality: { steps: 10, scale: 1 / 4 } },
+	alta: { name: "Altos", quality: { steps: 16, scale: 1 / 3 } },
+} as const;
+
 /** Cada item da imagem que pesa no desempenho */
 export interface GraphicsDetail {
 	readonly textures: keyof typeof TEXTURE_LEVELS;
@@ -68,6 +75,7 @@ export interface GraphicsDetail {
 	readonly antialiasing: keyof typeof ANTIALIASING;
 	readonly motionBlur: keyof typeof MOTION_BLUR;
 	readonly reflections: keyof typeof REFLECTIONS;
+	readonly lightShafts: keyof typeof LIGHT_SHAFTS;
 	readonly bloom: boolean;
 	/** Em telas de alta densidade, desenha em todos os pixels delas (até 2 por ponto) */
 	readonly highDensity: boolean;
@@ -83,6 +91,7 @@ export const GRAPHICS_PRESETS = {
 		antialiasing: "fxaa",
 		motionBlur: "off",
 		reflections: "off",
+		lightShafts: "off",
 		bloom: false,
 		highDensity: false,
 	},
@@ -95,6 +104,7 @@ export const GRAPHICS_PRESETS = {
 		antialiasing: "msaa4",
 		motionBlur: "media",
 		reflections: "media",
+		lightShafts: "media",
 		bloom: true,
 		highDensity: true,
 	},
@@ -107,6 +117,7 @@ export const GRAPHICS_PRESETS = {
 		antialiasing: "msaa4",
 		motionBlur: "alta",
 		reflections: "alta",
+		lightShafts: "alta",
 		bloom: true,
 		highDensity: true,
 	},
@@ -119,6 +130,7 @@ export const GRAPHICS_PRESETS = {
 		antialiasing: "msaa4smaa",
 		motionBlur: "alta",
 		reflections: "alta",
+		lightShafts: "alta",
 		bloom: true,
 		highDensity: true,
 	},
