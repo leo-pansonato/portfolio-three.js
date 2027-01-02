@@ -67,6 +67,31 @@ describe("movimento da cena para o desfoque", () => {
 		expect(motion.boxes.length % BOX_STRIDE).toBe(0);
 	});
 
+	it("o pneu vai até a borracha de fora, cortado logo acima do piso", () => {
+		const motion = new SceneMotion();
+		const [radius, lift, outer] = [0.33, 0.006, 0.35];
+		const half = new THREE.Vector3(outer, (outer + radius - lift) / 2, 0.15);
+		const center = new THREE.Vector3(0, outer - half.y, 0);
+		const pose = { position: new THREE.Vector3(6, radius, 0), quaternion: new THREE.Quaternion() };
+		drive(motion, 40, 60);
+		motion.addBox(1, pose, { center, half, round: true });
+		const boxToClip = new THREE.Matrix4().fromArray(motion.boxes, 0);
+		const clipToBox = new THREE.Matrix4().fromArray(motion.boxes, 16);
+		const round = motion.boxes[48];
+		/** A mesma conta do shader */
+		const inside = (x: number, y: number) => {
+			const place = new THREE.Vector3(x / half.x, (y - center.y) / half.y, 0);
+			place.applyMatrix4(boxToClip).applyMatrix4(clipToBox);
+			return Math.abs(place.y) <= 1 && Math.hypot(place.x, 1 - round * (1 - place.y)) <= 1;
+		};
+		for (let angle = -1.3; angle < 4.4; angle += 0.1) {
+			const [x, y] = [0.337 * Math.cos(angle), 0.337 * Math.sin(angle)];
+			expect(inside(x, y)).toBe(y > lift - radius);
+			expect(inside(1.06 * x, 1.06 * y)).toBe(false);
+		}
+		expect(inside(0, -radius)).toBe(false);
+	});
+
 	it("a sombra do carro cabe no volume dela, e o sol abaixo do horizonte não faz nenhuma", () => {
 		const motion = new SceneMotion();
 		const pose = { position: new THREE.Vector3(6, 0.6, 0), quaternion: new THREE.Quaternion() };

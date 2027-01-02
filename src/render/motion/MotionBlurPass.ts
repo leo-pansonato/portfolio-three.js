@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { createFullscreenMaterial, NO_DEPTH } from "../imageTexture";
 import type { SunShadows } from "../sunShadows";
-import type { SharpMesh } from "./sharpMeshes";
 import SceneMotion, { BOX_STRIDE, SHADOW_STRIDE, WHEEL_STRIDE } from "./SceneMotion";
 
 /** Maior meio rastro, em partes da altura da imagem; também é o lado dos quadros de `tiles` */
@@ -78,7 +77,8 @@ const BOX_TRAIL = /* glsl */ `
 		vec2 now = 2.0 * uv - 1.0;
 		vec4 place = vClipToBox * vec4(now, 2.0 * depth - 1.0, 1.0);
 		place.xyz /= place.w;
-		if (any(greaterThan(abs(place.xyz), vec3(1.0))) || vRound * length(place.xy) > 1.0) discard;
+		if (any(greaterThan(abs(place.xyz), vec3(1.0)))) discard;
+		if (vRound > 0.0 && length(vec2(place.x, 1.0 - vRound * (1.0 - place.y))) > 1.0) discard;
 		vec4 moved = trail(now, vBoxToPreviousClip * vec4(place.xyz, 1.0), distanceOf(depth));
 		// quem passa depressa pela câmera borra com a paisagem; quem anda com ela, não
 		gl_FragColor = vec4(moved.xyz, mix(-1.0, 1.0, smoothstep(1.0, 4.0, length(moved.xy))));
@@ -471,7 +471,7 @@ export default class MotionBlurPass {
 	}
 
 	/** Desenha sobre a imagem já borrada, atrás do que estiver na frente */
-	drawSharp(renderer: THREE.WebGLRenderer, mesh: SharpMesh): void {
+	drawSharp(renderer: THREE.WebGLRenderer, mesh: NonNullable<SceneMotion["sharp"]>): void {
 		const { depthMap } = mesh.material.uniforms;
 		const { autoClear } = renderer;
 		depthMap.value = this.uniforms.depthMap.value;

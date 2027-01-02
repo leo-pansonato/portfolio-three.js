@@ -9,7 +9,6 @@ import { compileMaterials, Priority } from "./gpuWarmup";
 import { ANTIALIASING, GRAPHICS_PRESETS, GraphicsDetail, GraphicsPreset, MOTION_BLUR } from "./graphicsOptions";
 import MotionBlurPass from "./motion/MotionBlurPass";
 import SceneMotion from "./motion/SceneMotion";
-import { SharpMesh, sharpMeshes } from "./motion/sharpMeshes";
 import type { SunShadows } from "./sunShadows";
 
 /** Pós-processamento ligado/desligado e qualidade, lidos da URL */
@@ -58,8 +57,6 @@ export default class PostProcessing {
 	private readonly motionBlur: MotionBlurPass | null = null;
 	/** Os shaders do desfoque já compilaram */
 	private motionReady = false;
-	/** Efeitos deste quadro que entram depois do desfoque */
-	private readonly sharp: SharpMesh[] = [];
 
 	constructor(
 		private readonly renderer: THREE.WebGLRenderer,
@@ -171,19 +168,18 @@ export default class PostProcessing {
 		const motionBlur = this.motionReady && this.motion.active ? this.motionBlur : null;
 		// juntar as amostras da profundidade custa: só quando alguém vai lê-la
 		sceneTarget.resolveDepthBuffer = motionBlur !== null;
-		const { sharp } = this;
-		sharp.length = 0;
-		if (motionBlur) for (const mesh of sharpMeshes) if (mesh.visible) sharp.push(mesh);
-		for (const mesh of sharp) mesh.visible = false;
+		// brilhos finos entram depois do desfoque: borrados, virariam manchas
+		const sharp = motionBlur && this.motion.sharp?.visible ? this.motion.sharp : null;
+		if (sharp) sharp.visible = false;
 		let source = sceneTarget;
 		for (const pass of this.passes) {
 			if (!pass.enabled) continue;
 			pass.render(renderer, ready, source, 0, false);
 			if (pass instanceof RenderPass && motionBlur) {
 				motionBlur.render(renderer);
-				for (const mesh of sharp) {
-					mesh.visible = true;
-					motionBlur.drawSharp(renderer, mesh);
+				if (sharp) {
+					sharp.visible = true;
+					motionBlur.drawSharp(renderer, sharp);
 				}
 				source = motionBlur.output;
 			}
