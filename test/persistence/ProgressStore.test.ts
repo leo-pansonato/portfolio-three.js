@@ -13,7 +13,7 @@ import {
 } from "../../src/game/progress/progress";
 import { ClaimWriter } from "../../src/persistence/claimWriter";
 import MemoryStorage from "../../src/persistence/MemoryStorage";
-import { createRecord, openFile, openRecord } from "../../src/persistence/progressRecord";
+import { createRecord, openRecord } from "../../src/persistence/progressRecord";
 import ProgressStore from "../../src/persistence/ProgressStore";
 
 const alone: ClaimWriter = () => Promise.resolve(true);
@@ -29,7 +29,7 @@ async function open(disk = new MemoryStorage(), claim = alone) {
 describe("formato do progresso", () => {
 	it("o arquivo da versão 1 abre na versão atual", () => {
 		const text = readFileSync(new URL("./progresso-v1.json", import.meta.url), "utf8");
-		expect(openFile(text)).toEqual({
+		expect(openRecord(JSON.parse(text))).toEqual({
 			state: "bom",
 			progress: {
 				credits: 4200,
@@ -68,8 +68,7 @@ describe("formato do progresso", () => {
 			).toBeNull();
 		for (const garage of [undefined, "bmw_f82", [1], ["bmw_f82", "bmw_f82"]])
 			expect(parseProgress({ credits: 0, garage, cars: {}, runs: {} })).toBeNull();
-		expect(openFile("{oi").state).toBe("danificado");
-		expect(openFile("[]").state).toBe("danificado");
+		expect(openRecord([]).state).toBe("danificado");
 	});
 });
 
@@ -195,7 +194,7 @@ describe("ProgressStore", () => {
 		expect(write).not.toHaveBeenCalled();
 	});
 
-	it("registro danificado volta à cópia; sem cópia, nada é sobrescrito até importar", async () => {
+	it("registro danificado volta à cópia; sem cópia, nada é sobrescrito até o jogador desistir dele", async () => {
 		const recovered = await open(new MemoryStorage({ version: 1, progress: 3 }, createRecord(RICH)));
 		expect(recovered.getState()).toEqual({ status: "recuperado", progress: RICH });
 
@@ -204,9 +203,12 @@ describe("ProgressStore", () => {
 		expect(store.getState().status).toBe("danificado");
 		await store.commit("corrida:1", (progress) => earn(progress, 9));
 		expect((await disk.read()).current).toEqual({ version: 1, progress: 3 });
-		expect(await store.import(RICH)).toBe(true);
-		expect(store.getState()).toEqual({ status: "salvo", progress: RICH });
-		expect((await open(disk)).getState().progress).toEqual(RICH);
+		store.drive("bmw_f82", 20, 1);
+		expect(await store.replaceDamaged()).toBe(true);
+		expect(store.getState().status).toBe("salvo");
+		const { progress } = (await open(disk)).getState();
+		expect(progress).toMatchObject({ credits: 9, cars: { bmw_f82: { distance: 20 } } });
+		expect(await store.replaceDamaged()).toBe(false);
 	});
 
 	it("o que um jogo mais novo gravou não é tocado", async () => {
@@ -215,7 +217,7 @@ describe("ProgressStore", () => {
 		const store = await open(disk);
 		await store.commit("corrida:1", (progress) => earn(progress, 9));
 		expect(store.getState().status).toBe("versao-nova");
-		expect(await store.import(RICH)).toBe(false);
+		expect(await store.replaceDamaged()).toBe(false);
 		expect((await disk.read()).current).toBe(newer);
 	});
 
@@ -260,7 +262,7 @@ describe("ProgressStore", () => {
 		});
 		await second.commit("b", (progress) => earn(progress, 1));
 		expect(second.getState().status).toBe("outra-aba");
-		expect(second.canImport).toBe(false);
+		expect(await second.replaceDamaged()).toBe(false);
 		await disk.write(createRecord(RICH));
 		grant();
 		await second.settled();
@@ -274,10 +276,6 @@ describe("ProgressStore", () => {
 		expect(await store.commit("a", (progress) => earn(progress, 40))).toBe(true);
 		expect(store.getState()).toEqual({
 			status: "sem-armazenamento",
-			progress: { credits: 40, garage: [], cars: {}, runs },
-		});
-		expect(openFile(store.export())).toEqual({
-			state: "bom",
 			progress: { credits: 40, garage: [], cars: {}, runs },
 		});
 	});

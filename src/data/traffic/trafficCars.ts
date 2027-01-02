@@ -13,7 +13,7 @@ export const TRAFFIC_MODELS: readonly TrafficModel[] = [
 	{ definition: VEHICLE_DEFINITIONS.mercedes_g63, height: 0.81 },
 ];
 
-/** Pinturas (sRGB): nada claro, que some contra o céu do amanhecer */
+/** Pinturas (sRGB): nada claro, que some contra o céu */
 export const TRAFFIC_COLORS = [0x7d8184, 0x54585c, 0x2c2f32, 0x101113, 0x1f3a63, 0x7a1518, 0x24402f, 0x5a3a22] as const;
 
 /** Quantos carros há em volta do jogador */

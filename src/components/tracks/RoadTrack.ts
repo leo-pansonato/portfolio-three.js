@@ -242,7 +242,7 @@ export default class RoadTrack implements Track, WorldSink {
 	private createRoad({ strip, structures }: RoadChunk): THREE.Mesh[] {
 		const [x, z] = strip.axis;
 		const { ground } = this.context;
-		const meshes = [ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, 0, { x, z }))];
+		const meshes = [ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, { x, z }))];
 		if (structures.mesh) meshes.push(ground.createStructure(structures.mesh));
 		for (const mesh of meshes) mesh.position.set(x, 0, z);
 		return meshes;

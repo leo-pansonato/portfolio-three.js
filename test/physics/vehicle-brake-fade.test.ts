@@ -60,24 +60,4 @@ describe.each(["bmw_f82", "mercedes_g63"])("freio quente (%s)", (id) => {
 		expect(first).toBeLessThan(SCRAPE_EFFICIENCY);
 		expect(first).toBeGreaterThan(SCRAPE_EFFICIENCY - 0.02);
 	});
-
-	it("superaquecer os discos leva à força pedida, e não esfria os que já passaram dela", async () => {
-		const definition = getVehicleDefinition(id)!;
-		const rig = await createVehicleRig(definition, DT, 20_000);
-		const { wheels } = rig.physics.telemetry;
-		rig.physics.heatBrakes(0.85);
-		rig.steps(2);
-		for (const wheel of wheels) {
-			expect(wheel.brakeEfficiency).toBeCloseTo(0.85, 2);
-		}
-		accelerateTo(rig, 180);
-		rig.physics.heatBrakes(0.85);
-		brakeTo(rig, 60);
-		const hot = wheels[0].brakeTemperature;
-		expect(wheels[0].brakeEfficiency).toBeLessThan(0.85);
-		rig.physics.heatBrakes(0.85);
-		rig.steps(1);
-		expect(wheels[0].brakeTemperature).toBeCloseTo(hot, 0);
-		rig.dispose();
-	});
 });

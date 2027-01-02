@@ -1,6 +1,6 @@
 import { EMPTY_PROGRESS, NEW_CAR, parseProgress, Progress } from "../game/progress/progress";
 
-/** Formato atual do que é guardado e exportado; ao mudá-lo, some 1 e acrescente a conversão */
+/** Formato atual do que é guardado; ao mudá-lo, some 1 e acrescente a conversão */
 export const PROGRESS_VERSION = 7;
 
 /** Leva o progresso da versão do índice + 1 para a seguinte: a posição 0 converte da 1 para a 2 */
@@ -98,15 +98,6 @@ export function openRecord(value: unknown, conversions = CONVERSIONS, current = 
 		for (let from = version as number; from < current; from++) data = conversions[from - 1](data);
 		const parsed = parseProgress(data);
 		return parsed ? { state: "bom", progress: parsed } : { state: "danificado" };
-	} catch {
-		return { state: "danificado" };
-	}
-}
-
-/** Registro a partir do texto de um arquivo exportado */
-export function openFile(text: string): OpenedRecord {
-	try {
-		return openRecord(JSON.parse(text) as unknown);
 	} catch {
 		return { state: "danificado" };
 	}

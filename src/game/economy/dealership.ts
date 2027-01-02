@@ -24,7 +24,7 @@ export function canDrive(progress: Progress, vehicleId: string): boolean {
 /** O carro pedido, se o jogador pode dirigi-lo; senão, o primeiro dele */
 export function drivableCar(progress: Progress, vehicleId: string): string {
 	if (canDrive(progress, vehicleId)) return vehicleId;
-	// um arquivo importado pode citar um carro que este jogo não tem
+	// o progresso pode citar um carro que este jogo não tem
 	return progress.garage.find((id) => id in CAR_PRICES) ?? vehicleId;
 }
 

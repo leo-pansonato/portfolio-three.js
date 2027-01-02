@@ -246,11 +246,6 @@ export default class VehiclePhysics {
 		for (let i = 0; i < torques.length; i++) torques[i] *= this.brakeHeat[i].force;
 	}
 
-	/** Superaquece os discos, para teste: a pastilha passa a entregar no máximo esta parte da força (0,5–1) */
-	heatBrakes(force: number): void {
-		for (const disc of this.brakeHeat) disc.warmTo(force);
-	}
-
 	/**
 	 * Guarda os comandos para as rodas (esterço nas dianteiras, freio de cada uma) e para
 	 * o trem de força, e aplica o ar ao chassi

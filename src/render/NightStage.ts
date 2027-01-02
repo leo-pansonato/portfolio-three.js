@@ -15,7 +15,7 @@ const NIGHT_SKY = /* glsl */ `
 
 	vec3 nightSky(vec3 dir) {
 		float up = max(dir.y, 0.0);
-		// o sol do dawn_4k nasce a 45° entre +X e +Z
+		// o sol da madrugada nasce a 45° entre +X e +Z
 		float toSun = max(dot(normalize(vec3(dir.x, 0.0, dir.z) + 1e-5), vec3(0.7071, 0.0, 0.7071)), 0.0);
 		vec3 zenith = mix(vec3(0.0016, 0.0022, 0.005), vec3(0.05, 0.075, 0.16), dawn);
 		vec3 low = mix(vec3(0.004, 0.006, 0.013), vec3(0.26, 0.19, 0.24), dawn);

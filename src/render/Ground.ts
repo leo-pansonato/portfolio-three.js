@@ -32,7 +32,7 @@ export const GROUND = {
 /** Parte da transição entre paisagens em que um solo vira o outro: a mesma da aderência, em `RoadWorld` */
 const SOIL_TURN = [0.1, 0.6] as const;
 
-/** Solo de uma paisagem; sem a foto, usa a do pátio */
+/** Solo de uma paisagem; sem a foto, usa a do plano */
 export interface Soil {
 	readonly set: AsphaltSet | null;
 	readonly tint: readonly [number, number, number];
@@ -58,7 +58,6 @@ const PARS = /* glsl */ `
 	uniform sampler2D yardColor;
 	uniform sampler2D yardSurface;
 	uniform sampler2D macroMap;
-	uniform float runway;
 	uniform vec2 soilRamp; // transição entre paisagens = x * soilRamp.x + soilRamp.y
 	${HAZE_GLSL}
 	#ifdef USE_TERRAIN
@@ -137,7 +136,7 @@ const PARS = /* glsl */ `
 		groundPatches(p, macro, wide);
 		float blend = tileBlend(macro.g, pixel);
 
-		// pista recapeada, mais escura que o pátio em volta
+		// pista recapeada, mais escura que o asfalto em volta
 		float laneOffset = lane.y / ${float(GROUND.laneWidth)} + 0.5 * LANES;
 		float roadHalf = 0.5 * LANES * ${float(GROUND.laneWidth)};
 		float edge = abs(lane.y) - roadHalf - ${float(PAVED_EDGE)} + 0.05 * (macro.a - 0.5);
@@ -147,7 +146,7 @@ const PARS = /* glsl */ `
 			sand = smoothstep(0.3, 0.7, vZone.x + 0.7 * (macro.a - 0.5));
 		#endif
 		#ifndef USE_ROAD_GRID
-			road *= runway;
+			road = 0.0;
 		#endif
 
 		// o eixo v da imagem aponta para −Z
@@ -190,7 +189,7 @@ const PARS = /* glsl */ `
 		// emendas seladas com betume
 		float seam = band(edge, 0.03, pixel.y);
 		#ifndef USE_ROAD_GRID
-			seam *= runway;
+			seam = 0.0;
 		#endif
 		albedo = mix(albedo, vec3(0.012), 0.85 * seam);
 		roughness = mix(roughness, 0.45, 0.85 * seam);
@@ -203,7 +202,7 @@ const PARS = /* glsl */ `
 		float dash = band(mod(lane.x, 12.0) - 6.0, 2.0, pixel.x);
 		float paint = inside * band(line, 0.065, pixel.y) * max(min(border, 1.0), dash);
 		#ifndef USE_ROAD_GRID
-			paint *= runway;
+			paint = 0.0;
 		#endif
 		float wear = smoothstep(0.25, 0.75, macro.a * 0.55 + macro.g * 0.45);
 		paint *= mix(1.0, smoothstep(0.1, 0.5, 0.85 - 0.6 * wear + 3.0 * (roadAlbedo.r - 0.014)), 0.8);
@@ -281,7 +280,7 @@ const PARS = /* glsl */ `
 `;
 
 /**
- * Piso visual: asfalto PBR com pista pintada e fusão com o horizonte do céu.
+ * Piso visual: asfalto PBR e fusão com o horizonte do céu.
  * Tudo é avaliado no fragmento, no plano e nas malhas de vias com relevo. Dono do plano, dos materiais e das texturas.
  */
 export default class Ground {
@@ -294,7 +293,7 @@ export default class Ground {
 	private readonly terrainMaterial: THREE.MeshStandardMaterial;
 	private readonly structureMaterial: THREE.MeshStandardMaterial;
 	private textures: GroundTextures | null = null;
-	/** Cascalho do acostamento das vias; sem ele, a foto do pátio */
+	/** Cascalho do acostamento das vias; sem ele, a foto do plano */
 	private verge: AsphaltSet | null = null;
 	private concrete: AsphaltSet | null = null;
 	private soils: readonly [Soil, Soil] | null = null;
@@ -318,8 +317,6 @@ export default class Ground {
 		soilRamp: { value: new THREE.Vector2() },
 		vergeTint: { value: new THREE.Vector3(1, 1, 1) },
 		nextVergeTint: { value: new THREE.Vector3(1, 1, 1) },
-		/** Pista pintada no plano (0 ou 1) */
-		runway: { value: 1 },
 		/** Faixas pintadas nas vias */
 		roadLanes: { value: 2 },
 	};
@@ -356,10 +353,9 @@ export default class Ground {
 			this.samples.add(new THREE.Mesh(this.mesh.geometry, material));
 	}
 
-	/** Mostra o plano, com ou sem a pista pintada */
-	showPlane(runway: boolean): void {
+	/** Mostra o plano de asfalto, que fica no lugar da garagem se a sala não vier */
+	showPlane(): void {
 		this.mesh.visible = true;
-		this.uniforms.runway.value = runway ? 1 : 0;
 	}
 
 	/** @param roadLanes faixas pintadas nas vias que `createRoad` montar */
@@ -435,7 +431,7 @@ export default class Ground {
 	}
 
 	/**
-	 * Solos em volta do carro e acostamento das vias; as texturas são de quem chama, e `null` volta às do pátio
+	 * Solos em volta do carro e acostamento das vias; as texturas são de quem chama, e `null` volta às do plano
 	 * @param soils o da paisagem de trás e o da frente
 	 * @param verge acostamento das vias
 	 * @param concrete pontes e túneis

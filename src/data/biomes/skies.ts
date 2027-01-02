@@ -1,4 +1,4 @@
-export type SkyId = "amanhecer" | "nuvens" | "deserto" | "garagem";
+export type SkyId = "nuvens" | "deserto" | "garagem";
 
 type Triple = readonly [number, number, number];
 
@@ -13,17 +13,10 @@ interface SkyDefinition {
 	readonly air: Triple;
 }
 
-const DAWN: Triple = [1, 1, 1];
 /** De trás e da direita de quem segue a estrada: a paisagem à frente fica iluminada, não na contraluz */
 const BEHIND: Triple = [-0.574, 1, 0.819];
 
 export const SKIES: Readonly<Record<SkyId, SkyDefinition>> = {
-	amanhecer: {
-		file: "dawn_4k",
-		exposure: 0,
-		sun: { color: [1, 0.6, 0.4], intensity: 4.5, from: DAWN },
-		air: [0.42, 0.35, 0.47],
-	},
 	nuvens: {
 		file: "nuvens",
 		exposure: -0.1,
@@ -34,7 +27,7 @@ export const SKIES: Readonly<Record<SkyId, SkyDefinition>> = {
 	garagem: {
 		file: "garagem",
 		exposure: 0,
-		sun: { color: [1, 1, 1], intensity: 0, from: DAWN },
+		sun: { color: [1, 1, 1], intensity: 0, from: [1, 1, 1] },
 		air: [0.21, 0.21, 0.21],
 	},
 	deserto: {

@@ -102,25 +102,12 @@ export default class ProgressStore {
 		});
 	}
 
-	/** Conteúdo do arquivo de exportação */
-	export(): string {
-		return JSON.stringify(createRecord(this.withPending()), null, "\t");
-	}
-
-	/** Um arquivo importado entraria no lugar do progresso */
-	get canImport(): boolean {
-		const { status } = this.state;
-		return status !== "carregando" && status !== "outra-aba" && status !== "versao-nova";
-	}
-
-	/** Troca o progresso pelo importado; o atual fica na cópia anterior até a próxima gravação */
-	import(progress: Progress): Promise<boolean> {
+	/** Desiste de um progresso que não abre: o desta sessão passa a ser guardado no lugar dele */
+	replaceDamaged(): Promise<boolean> {
 		return this.enqueue(() => {
-			if (!this.canImport) return false;
-			if (this.state.status === "danificado") this.storage = this.disk;
-			this.pending = {};
-			this.pendingCredits = 0;
-			return this.write(() => progress);
+			if (this.state.status !== "danificado") return false;
+			this.storage = this.disk;
+			return this.write((progress) => progress);
 		});
 	}
 

@@ -179,12 +179,14 @@ interface ConfirmButtonProps {
 	/** Texto do segundo toque */
 	confirm: string;
 	className?: string;
+	shortcut?: SkewButtonProps["shortcut"];
 	onClick(): void;
 }
 
 /** Botão do que não tem volta: o primeiro toque pede confirmação, e sair dele cancela */
-export function ConfirmButton({ children, confirm, className = "", onClick }: ConfirmButtonProps) {
+export function ConfirmButton({ children, confirm, className = "", shortcut, onClick }: ConfirmButtonProps) {
 	const [armed, setArmed] = useState(false);
+	const text = armed ? confirm : children;
 	const click = (event: MouseEvent) => {
 		// o segundo clique de um duplo não é uma confirmação
 		if (event.detail > 1) return;
@@ -196,6 +198,7 @@ export function ConfirmButton({ children, confirm, className = "", onClick }: Co
 			type="button"
 			className={`menu-skew ${className}`}
 			data-nav
+			data-shortcut={shortcut}
 			data-armed={armed || undefined}
 			onClick={click}
 			// Enter preso repete o clique
@@ -204,7 +207,7 @@ export function ConfirmButton({ children, confirm, className = "", onClick }: Co
 			// no toque, o dedo "sai" do botão antes de cada clique
 			onPointerLeave={(event) => event.pointerType === "mouse" && setArmed(false)}
 		>
-			{armed ? confirm : children}
+			{shortcut ? <Hint of={shortcut}>{text}</Hint> : text}
 		</button>
 	);
 }

@@ -7,8 +7,10 @@ import { createInputFrame } from "../../src/input/InputFrame";
 
 const [M4, G63] = ["bmw_f82", "mercedes_g63"];
 
-function setup(owned: readonly string[] = [M4, G63]) {
-	const world = { night: false, cars: owned, borrowed: false };
+function setup(cars: readonly string[] = [M4, G63]) {
+	/** `owned`: carros do jogador; null = ainda não escolheu o primeiro */
+	const world = { night: false, cars, owned: cars as readonly string[] | null };
+	const owned = () => world.owned ?? [];
 	const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
 	const player = {
 		vehicleId: M4,
@@ -40,7 +42,8 @@ function setup(owned: readonly string[] = [M4, G63]) {
 	const track = { openGate: vi.fn(), castShadows: vi.fn() };
 	const events = {
 		cars: () => world.cars,
-		owns: (id) => world.cars.includes(id) && !world.borrowed,
+		owns: (id) => owned().includes(id),
+		canDrive: (id) => world.owned === null || owned().includes(id),
 		definition: (id) => VEHICLE_DEFINITIONS[id],
 		isNight: () => world.night,
 		takeCar: vi.fn((id: string) => {
@@ -51,7 +54,6 @@ function setup(owned: readonly string[] = [M4, G63]) {
 		onStart: vi.fn(),
 		onLeave: vi.fn(),
 		turnDestination: vi.fn(),
-		openShop: vi.fn(),
 	} satisfies GarageEvents;
 	const visit = new GarageVisit(
 		player as never,
@@ -102,7 +104,7 @@ describe("GarageVisit", () => {
 		const scene = setup();
 		scene.visit.enter();
 		scene.visit.command("right");
-		scene.visit.command("confirm");
+		scene.visit.drive();
 		expect(scene.events.takeCar).toHaveBeenCalledExactlyOnceWith(G63);
 		expect(scene.player.chassisPose.position.z).toBe(garage.bays[1]);
 		expect(scene.track.openGate).toHaveBeenCalledWith(1);
@@ -132,7 +134,7 @@ describe("GarageVisit", () => {
 		const scene = setup();
 		scene.world.night = true;
 		scene.visit.enter();
-		scene.visit.command("confirm");
+		scene.visit.drive();
 		scene.step();
 		expect(state(scene).phase).toBe("choosing");
 		scene.visit.command("right");
@@ -141,7 +143,7 @@ describe("GarageVisit", () => {
 		expect(state(scene).phase).toBe("choosing");
 
 		scene.world.night = true;
-		scene.visit.command("confirm");
+		scene.visit.drive();
 		scene.world.night = false;
 		scene.step();
 		expect(state(scene).phase).toBe("leaving");
@@ -186,7 +188,7 @@ describe("GarageVisit", () => {
 		const { visit } = scene;
 		visit.enter();
 		visit.command("right");
-		visit.command("action");
+		visit.tune();
 		expect(state(scene)).toMatchObject({ phase: "tuning", focus: 1 });
 		expect(scene.player.vehicleId).toBe(G63);
 		scene.step(0);
@@ -211,7 +213,7 @@ describe("GarageVisit", () => {
 		const scene = setup();
 		scene.world.night = true;
 		scene.visit.enter();
-		scene.visit.lookAtCar(G63);
+		scene.visit.command("right");
 		scene.visit.tune();
 		scene.step();
 		expect(state(scene).phase).toBe("choosing");
@@ -220,13 +222,33 @@ describe("GarageVisit", () => {
 		expect(state(scene)).toMatchObject({ phase: "tuning", focus: 1 });
 	});
 
-	it("um carro que ainda não é do jogador não abre a tunagem: leva à compra", () => {
+	it("antes do primeiro carro, todos podem ser dirigidos, mas nenhum vai à tunagem", () => {
 		const scene = setup();
-		scene.world.borrowed = true;
+		scene.world.owned = null;
 		scene.visit.enter();
+		scene.visit.command("right");
 		scene.visit.tune();
 		expect(state(scene).phase).toBe("choosing");
-		expect(scene.events.openShop).toHaveBeenCalledExactlyOnceWith(M4);
+		scene.visit.drive();
+		expect(state(scene).phase).toBe("leaving");
+		expect(scene.player.vehicleId).toBe(G63);
+	});
+
+	it("do carro à venda não se sai nem com o acelerador, e os demais comandos vão para os botões da tela", () => {
+		const scene = setup();
+		scene.world.owned = [M4];
+		scene.visit.enter();
+		const onCommand = vi.fn();
+		scene.visit.store.onCommand = onCommand;
+		scene.visit.command("right");
+		for (const command of ["confirm", "action", "extra", "back"] as const) scene.visit.command(command);
+		expect(onCommand.mock.calls.flat()).toEqual(["confirm", "action", "extra", "back"]);
+		scene.visit.tune();
+		scene.visit.drive();
+		scene.step(0);
+		scene.step(1);
+		expect(state(scene)).toMatchObject({ phase: "choosing", focus: 1 });
+		expect(scene.events.takeCar).not.toHaveBeenCalled();
 	});
 
 	it("passar do portão avisa uma vez; voltar a escolher recomeça a visita", () => {
@@ -240,31 +262,31 @@ describe("GarageVisit", () => {
 		scene.step(1);
 		expect(scene.events.onLeave).toHaveBeenCalledOnce();
 
-		expect(scene.visit.lookAtCar(G63)).toBe(true);
-		expect(state(scene)).toMatchObject({ phase: "choosing", focus: 1 });
+		scene.visit.enter();
+		expect(state(scene)).toMatchObject({ phase: "choosing", focus: 0 });
 		expect(scene.player.chassisPose.position.x).toBe(0);
 	});
 
-	it("a vaga livre leva aos carros à venda", () => {
+	it("da vaga livre não se sai", () => {
 		const scene = setup([M4]);
 		scene.visit.enter();
 		scene.visit.command("right");
 		scene.visit.drive();
-		expect(scene.events.openShop).toHaveBeenCalledOnce();
 		expect(state(scene).phase).toBe("choosing");
 	});
 
-	it("vender o carro em uso passa ao primeiro do jogador; comprar outro não mexe no foco", () => {
+	it("vender o carro em uso passa ao primeiro do jogador, com o vendido ainda à vista; comprar não mexe no foco", () => {
 		const scene = setup([G63, M4]);
 		scene.visit.enter();
 		expect(state(scene).focus).toBe(1);
-		scene.world.cars = [G63];
+		scene.world.owned = [G63];
 		scene.visit.refresh();
 		expect(scene.player.vehicleId).toBe(G63);
-		expect(state(scene)).toMatchObject({ bays: [G63, null, null], focus: 0 });
-		scene.world.cars = [G63, M4];
+		expect(state(scene)).toMatchObject({ bays: [G63, M4, null], focus: 1 });
+		scene.world.owned = [G63, M4];
 		scene.visit.refresh();
-		expect(state(scene)).toMatchObject({ bays: [G63, M4, null], focus: 0 });
+		expect(scene.player.vehicleId).toBe(G63);
+		expect(state(scene)).toMatchObject({ bays: [G63, M4, null], focus: 1 });
 	});
 
 	it("a câmera segue o carro que mostrava quando ele muda de vaga, e o passeio do carro trocado acaba", () => {
@@ -272,6 +294,7 @@ describe("GarageVisit", () => {
 		scene.visit.enter();
 		scene.visit.command("right");
 		scene.world.cars = [G63];
+		scene.world.owned = [G63];
 		scene.visit.refresh();
 		expect(scene.player.vehicleId).toBe(G63);
 		expect(state(scene)).toMatchObject({ bays: [G63, null, null], focus: 0 });
@@ -280,6 +303,7 @@ describe("GarageVisit", () => {
 		touring.visit.enter("details");
 		touring.visit.startOpening();
 		touring.world.cars = [G63];
+		touring.world.owned = [G63];
 		touring.visit.refresh();
 		expect(touring.camera.stopInspection).toHaveBeenCalledOnce();
 		expect(state(touring).phase).toBe("choosing");

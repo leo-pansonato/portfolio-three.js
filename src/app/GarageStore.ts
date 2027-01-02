@@ -19,7 +19,7 @@ export interface GarageState {
 
 /** O que a tela da garagem mostra */
 export default class GarageStore {
-	/** Comandos do teclado e do controle na tela de tunagem; null com ela fechada */
+	/** Comandos do teclado e do controle para os botões da tela: a da escolha ou a da tunagem; null sem nenhuma */
 	onCommand: ((command: MenuCommand) => void) | null = null;
 
 	private state: GarageState = { phase: "away", bays: [], focus: 0 };

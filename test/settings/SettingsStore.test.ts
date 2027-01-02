@@ -20,7 +20,7 @@ describe("SettingsStore", () => {
 		first.setVehicle("bmw_f82", { stability: "off", abs: false, transmission: "manual" });
 		first.set("audio", { engine: 0.4 });
 		first.set("keys", { handbrake: "x" });
-		first.set("game", { trackId: "prova" });
+		first.set("game", { trackId: "estrada" });
 		first.set("counterSteer", { speed: 1.5 });
 		first.set("steering", { stickCurve: 2 });
 
@@ -36,7 +36,7 @@ describe("SettingsStore", () => {
 		expect(next.vehicles.mercedes_g63).toEqual(DEFAULT_SETTINGS.vehicles.mercedes_g63);
 		expect(next.audio).toEqual({ ...DEFAULT_SETTINGS.audio, engine: 0.4 });
 		expect(next.keys).toEqual({ handbrake: "x" });
-		expect(next.game).toEqual({ ...DEFAULT_SETTINGS.game, trackId: "prova" });
+		expect(next.game).toEqual({ ...DEFAULT_SETTINGS.game, trackId: "estrada" });
 	});
 
 	it("valor inválido volta ao padrão sem perder os bons", () => {

@@ -59,7 +59,7 @@ export interface GameSettings {
 		readonly open: boolean;
 		readonly page: TelemetryPageId;
 	};
-	/** Aba Testes: experimentos que não fazem parte do progresso */
+	/** Ferramentas de desenvolvimento, na aba Vídeo com `?dev` */
 	readonly tests: {
 		/** Colisores e cascatas de sombra em linhas */
 		readonly debugLines: boolean;
@@ -140,7 +140,7 @@ export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], autho
 export const DEFAULT_SETTINGS: GameSettings = {
 	game: {
 		vehicleId: "bmw_f82",
-		trackId: "patio",
+		trackId: "rodovia",
 		roadSeed: 1,
 		landscape: "jornada",
 		traffic: "normal",

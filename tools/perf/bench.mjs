@@ -22,7 +22,6 @@ const SECONDS = 7;
 
 /** Lugares medidos; `at` é a distância percorrida na estrada (m), ou 20 m antes da primeira ponte ou do primeiro túnel */
 const SCENARIOS = [
-	{ name: "patio", place: { trackId: "patio" } },
 	{ name: "garagem", place: { trackId: "garagem" } },
 	{ name: "campo", place: { trackId: "estrada", landscape: "campo" }, at: 300, drive: true },
 	{ name: "deserto", place: { trackId: "estrada", landscape: "deserto" }, at: 300 },
@@ -47,7 +46,7 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 await page.addInitScript((quality) => {
 	const graphics = { quality, adaptiveResolution: false };
-	const game = { vehicleId: "bmw_f82", trackId: "patio", roadSeed: 1, scoring: "off" };
+	const game = { vehicleId: "bmw_f82", trackId: "rodovia", roadSeed: 1, scoring: "off" };
 	localStorage.setItem("configuracoes", JSON.stringify({ version: 1, settings: { graphics, game } }));
 }, quality);
 await page.goto(`${url}?dev`);
@@ -63,7 +62,12 @@ for (const { name, place, at, drive } of SCENARIOS) {
 		async ({ place, at }) => {
 			const game = window.jogo;
 			const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-			await game.goTo(place);
+			const { trackId, ...road } = place;
+			game.setPaused(true);
+			game.settings.set("game", road);
+			game.setPaused(false, trackId);
+			await wait(1000);
+			while (game.dawn.active) await wait(50);
 			await wait(3000);
 			if (at === undefined) return;
 			const { surface } = game.environment.track;
