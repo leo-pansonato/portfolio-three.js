@@ -208,7 +208,7 @@ function CostCard({ name, cost }: { name: string; cost: ImageCost | null }) {
 	return (
 		<aside className="menu-aside">
 			<h3>{name}</h3>
-			<p>Medido agora no seu computador, com a cena atrás do menu. Dirigindo, o custo varia.</p>
+			<p>Medido agora neste aparelho, com a cena atrás do menu. Dirigindo, o custo varia.</p>
 			<dl>
 				<div>
 					<dt>Resolução</dt>

@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import "./garage.css";
 
@@ -11,12 +11,13 @@ import { buildOf, carOf } from "../../game/progress/progress";
 import type ProgressStore from "../../persistence/ProgressStore";
 import type SettingsStore from "../../settings/SettingsStore";
 import { decimal, formatQuantity, UnitSettings } from "../../settings/units";
+import type { PadInput } from "../../input/InputManager";
 import ClassBadge from "../ClassBadge";
 import { SkewButton } from "../menu/controls";
 import { CarBuild, useFigures } from "../menu/garage/useFigures";
 import type MenuStore from "../menu/MenuStore";
 import type { MenuActions } from "../menu/mountMenu";
-import { Hint, Legend } from "../prompts/Prompt";
+import { Hint, Legend, usePrompts } from "../prompts/Prompt";
 import TuningScreen from "./tuning/TuningScreen";
 
 /** O que a tela pede à garagem */
@@ -39,10 +40,15 @@ interface GarageScreenProps {
 	progress: ProgressStore;
 	actions: MenuActions;
 	garage: GarageControls;
+	input: PadInput;
 }
 
+/** Deslize que troca de vaga (px) */
+const SWIPE = 50;
+
 /** Tela da garagem: o carro em foco, para onde ir e as teclas. Sem fundo, por cima da imagem */
-export default function GarageScreen({ store, settings, progress, actions, garage }: GarageScreenProps) {
+export default function GarageScreen({ store, settings, progress, actions, garage, input }: GarageScreenProps) {
+	const isTouch = usePrompts().device === "touch";
 	const { open } = useSyncExternalStore(store.subscribe, store.getState);
 	const { phase, bays, focus } = useSyncExternalStore(garage.store.subscribe, garage.store.getState);
 	const { game, units } = useSyncExternalStore(settings.subscribe, settings.getState);
@@ -54,6 +60,7 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 	const touring = phase === "details";
 	return (
 		<>
+			{isTouch && <SwipeArea onSwipe={(step) => bays[focus + step] !== undefined && garage.look(focus + step)} />}
 			{/* no passeio ela já fica desenhada, invisível: a primeira pintura travaria a troca de vaga */}
 			<section
 				className="garage"
@@ -112,6 +119,8 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 							Tunagem
 						</SkewButton>
 					)}
+					{/* nos outros dispositivos há um botão para isso */}
+					{isTouch && <SkewButton onClick={() => input.emit("togglePause")}>Menu</SkewButton>}
 				</div>
 				<Legend>
 					<Hint of="horizontal">Carro</Hint>
@@ -121,6 +130,32 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 			</section>
 			{touring && <TourCover onSkip={garage.choose} />}
 		</>
+	);
+}
+
+/** Atrás dos botões: deslizar o dedo puxa o carro vizinho, como numa galeria */
+function SwipeArea({ onSwipe }: { onSwipe(step: number): void }) {
+	const areaRef = useRef<HTMLDivElement>(null);
+	const start = useRef(0);
+
+	// sem isto, o navegador dá impulso ao deslize e engole o toque seguinte
+	useEffect(() => {
+		const area = areaRef.current!;
+		const block = (event: Event) => event.preventDefault();
+		area.addEventListener("touchstart", block, { passive: false });
+		return () => area.removeEventListener("touchstart", block);
+	}, []);
+
+	return (
+		<div
+			className="garage-swipe"
+			ref={areaRef}
+			onPointerDown={(event) => (start.current = event.clientX)}
+			onPointerUp={(event) => {
+				const moved = event.clientX - start.current;
+				if (Math.abs(moved) > SWIPE) onSwipe(moved < 0 ? 1 : -1);
+			}}
+		/>
 	);
 }
 

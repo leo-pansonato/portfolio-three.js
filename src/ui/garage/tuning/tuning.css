@@ -518,6 +518,161 @@
 	color: var(--menu-accent-light);
 }
 
+/* Celular deitado: voltar e título no alto, cartões baixos em colunas e só as notas do carro à direita */
+@media (max-height: 480px) {
+	.tuning {
+		grid-template:
+			"keys top stats" auto
+			"main main stats" minmax(0, 1fr) / auto minmax(0, 1fr) calc(var(--u) * 330);
+		gap: 10px 16px;
+		padding: max(12px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
+			max(14px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+	}
+
+	.tuning-top {
+		grid-area: top;
+		display: block;
+	}
+
+	.tuning-top div > p {
+		display: none;
+	}
+
+	.tuning h1 {
+		font-size: calc(var(--u) * 29);
+	}
+
+	.tuning-top p,
+	.tuning-credits b {
+		font-size: calc(var(--u) * 16);
+	}
+
+	.tuning-main {
+		grid-area: main;
+		gap: 8px;
+		overflow-y: auto;
+	}
+
+	.tuning-tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(164px, 50% - 4px), 1fr));
+		gap: 8px;
+		padding: 0 8px;
+	}
+
+	.tuning .tuning-tile {
+		grid-template-columns: auto minmax(0, 1fr);
+		align-content: center;
+		column-gap: 8px;
+		row-gap: 0;
+		min-height: 50px;
+		padding: 6px 12px;
+	}
+
+	.tuning-tile :is(svg, .class-badge) {
+		grid-row: 1 / 3;
+		align-self: center;
+		margin: 0;
+	}
+
+	.tuning-tile svg {
+		width: 24px;
+	}
+
+	.tuning-tile .class-badge {
+		grid-column: 2;
+		justify-self: end;
+		font-size: calc(var(--u) * 16);
+	}
+
+	.tuning-tile :is(b, small) {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.tuning-tile:has(.class-badge) :is(b, small) {
+		grid-column: 1;
+	}
+
+	.tuning-tile b {
+		font-size: calc(var(--u) * 17);
+		font-stretch: 105%;
+	}
+
+	.tuning-tile small {
+		font-size: calc(var(--u) * 14);
+	}
+
+	.tuning .menu-skew {
+		min-height: 40px;
+	}
+
+	.tuning-sheet {
+		width: auto;
+	}
+
+	.tuning-stats {
+		grid-area: stats;
+		align-self: start;
+		max-height: 100%;
+		padding: 12px 14px;
+		overflow-y: auto;
+	}
+
+	/* ficam na aba Garagem do menu */
+	.tuning-stats .menu-figures {
+		display: none;
+	}
+
+	.tuning-stats .tuning-ratings {
+		grid-template-columns: 1fr 1fr;
+		gap: 8px 14px;
+		margin: 10px 0 0;
+	}
+
+	.tuning-ratings > div {
+		font-size: calc(var(--u) * 15);
+	}
+
+	.tuning-offer {
+		gap: 8px;
+		margin-top: 12px;
+	}
+
+	.tuning-keys {
+		grid-area: keys;
+		align-self: start;
+	}
+
+	.tuning .tuning-keys button {
+		min-width: 44px;
+		min-height: 44px;
+		padding: 0;
+		font-weight: 700;
+	}
+}
+
+@media (pointer: coarse) {
+	.tuning-slider input {
+		height: 36px;
+	}
+
+	.tuning-slider input::-webkit-slider-thumb {
+		width: 18px;
+		height: 30px;
+	}
+
+	.tuning-slider input::-moz-range-thumb {
+		width: 18px;
+		height: 30px;
+	}
+
+	.tuning .tuning-tabs button {
+		min-height: 44px;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.tuning,
 	.tuning-sheet {

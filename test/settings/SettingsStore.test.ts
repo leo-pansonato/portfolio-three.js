@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import SettingsStore from "../../src/settings/SettingsStore";
-import { DEFAULT_SETTINGS } from "../../src/settings/settings";
+import { DEFAULT_SETTINGS, HANDHELD_SETTINGS } from "../../src/settings/settings";
 
 function memory(initial: Record<string, string> = {}) {
 	const data = new Map(Object.entries(initial));
@@ -110,5 +110,34 @@ describe("SettingsStore", () => {
 		store.restore("audio");
 		expect(store.getState().audio).toEqual(DEFAULT_SETTINGS.audio);
 		expect(store.getState().graphics.quality).toBe("alta");
+	});
+
+	describe("num celular", () => {
+		const graphics = { quality: "alta" };
+
+		it("começa com a imagem leve", () => {
+			const { graphics } = new SettingsStore(null, HANDHELD_SETTINGS).getState();
+			expect([graphics.quality, graphics.frameLimit]).toEqual(["baixa", 60]);
+		});
+
+		it("o que foi guardado antes dos controles de toque mantém tudo, menos a imagem", () => {
+			const before = new SettingsStore(
+				saved({ graphics, camera: { invertY: true } }),
+				HANDHELD_SETTINGS,
+			).getState();
+			expect([before.graphics.quality, before.camera.invertY]).toEqual(["baixa", true]);
+			const after = new SettingsStore(saved({ graphics, touch: {} }), HANDHELD_SETTINGS).getState();
+			expect(after.graphics.quality).toBe("alta");
+		});
+
+		it("no computador, a imagem guardada não muda", () => {
+			expect(new SettingsStore(saved({ graphics })).getState().graphics.quality).toBe("alta");
+		});
+
+		it("restaurar volta ao padrão do aparelho", () => {
+			const store = new SettingsStore(saved({ graphics, touch: {} }), HANDHELD_SETTINGS);
+			store.restore("graphics");
+			expect(store.getState().graphics.quality).toBe("baixa");
+		});
 	});
 });

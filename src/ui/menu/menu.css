@@ -832,6 +832,112 @@
 	}
 }
 
+/* Dedo: a área de toque passa do desenho até uns 44 pontos */
+@media (pointer: coarse) {
+	.menu-toggle::before {
+		content: "";
+		position: absolute;
+		inset: -11px -8px;
+	}
+
+	.menu .menu-choice {
+		grid-template-columns: 44px calc(var(--u) * 140) 44px;
+		height: 44px;
+	}
+
+	.menu-range input {
+		height: 44px;
+	}
+
+	.menu-range input::-webkit-slider-thumb {
+		width: 26px;
+		height: 26px;
+	}
+
+	.menu-range input::-moz-range-thumb {
+		width: 26px;
+		height: 26px;
+	}
+}
+
+/* Celular deitado: "Continuar" sobe para a linha das abas, e a altura toda fica para as opções */
+@media (max-height: 480px) {
+	.menu-frame {
+		grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+		gap: 10px 16px;
+		width: 100%;
+		padding: max(12px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0
+			max(20px, env(safe-area-inset-left, 0px));
+	}
+
+	.menu-panel {
+		grid-area: 2 / 1 / 3 / 3;
+		padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+	}
+
+	.menu-footer {
+		grid-area: 1 / 2;
+		padding: 0;
+		border: 0;
+	}
+
+	.menu-footer > p {
+		display: none;
+	}
+
+	.menu .menu-continue {
+		padding: calc(var(--u) * 12) calc(var(--u) * 24);
+		font-size: calc(var(--u) * 20);
+	}
+
+	.menu-tabs__list {
+		gap: 0;
+		padding: 0 6px;
+		scrollbar-width: none;
+		/* a lista rola para o lado: a borda esmaecida diz que há mais */
+		mask: linear-gradient(90deg, transparent, #000 10px calc(100% - 28px), transparent);
+	}
+
+	.menu .menu-tab {
+		padding: calc(var(--u) * 13) calc(var(--u) * 15);
+		font-size: calc(var(--u) * 18);
+	}
+
+	.menu-rows {
+		max-width: none;
+	}
+
+	.menu .menu-preset {
+		padding-inline: calc(var(--u) * 18);
+		font-size: calc(var(--u) * 19);
+	}
+
+	.menu-preset .class-badge {
+		right: calc(var(--u) * 14);
+	}
+
+	.menu-columns {
+		grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--u) * 340));
+		gap: calc(var(--u) * 24);
+	}
+
+	.menu-keys:not(.menu-keys--single) {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.menu-row,
+	.menu-footer {
+		flex-wrap: nowrap;
+	}
+}
+
+/* Os menores celulares não têm largura para duas colunas */
+@media (max-height: 480px) and (max-width: 740px) {
+	.menu-columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.menu,
 	.menu *,

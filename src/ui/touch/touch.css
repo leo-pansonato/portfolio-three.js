@@ -1,0 +1,308 @@
+/* Controles na tela. Medidas em pontos da tela, e não na escala do HUD: o dedo tem sempre o mesmo tamanho */
+.touch {
+	--px: calc(var(--touch-size) * 1px);
+	/* o recorte da câmera pode estar de qualquer lado: a folga é igual nos dois */
+	--side: max(24px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+	--below: max(18px, env(safe-area-inset-bottom, 0px));
+	position: absolute;
+	inset: 0;
+	pointer-events: auto;
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* Canhotos: inverte os lados sem outra folha de estilo */
+.touch[data-mirrored] {
+	direction: rtl;
+}
+
+/* "esquerda" continua à esquerda */
+.touch[data-mirrored] :is(.touch-arrows, .touch-top) {
+	flex-direction: row-reverse;
+}
+
+.touch-button {
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	place-items: center;
+	opacity: var(--touch-opacity);
+}
+
+/* a área de toque passa do desenho */
+.touch-button::after {
+	content: "";
+	position: absolute;
+	inset: -6px;
+}
+
+.touch-button::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border: 1.5px solid rgba(255, 255, 255, 0.55);
+	border-radius: calc(var(--px) * 10);
+	background: rgba(12, 12, 20, 0.3);
+	transform: skewX(-12deg);
+}
+
+.touch-button svg {
+	width: 52%;
+	max-height: 60%;
+	fill: none;
+	stroke: #fff;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.touch-button text {
+	fill: #fff;
+	stroke: none;
+	font-size: 13px;
+	font-weight: 700;
+	text-anchor: middle;
+	direction: ltr;
+}
+
+.touch-button[data-held] {
+	opacity: 1;
+}
+
+.touch-button[data-held]::before {
+	border-color: #fff;
+	background: rgba(255, 255, 255, 0.34);
+}
+
+/* Pedais */
+.touch-pedals {
+	position: absolute;
+	inset-inline-end: var(--side);
+	bottom: var(--below);
+	display: flex;
+	align-items: flex-end;
+	gap: calc(var(--px) * 16);
+}
+
+.touch-pedal,
+.touch-shift {
+	display: grid;
+	justify-items: center;
+	gap: calc(var(--px) * 14);
+}
+
+.touch-pedal .touch-button {
+	width: calc(var(--px) * 78);
+	height: calc(var(--px) * 96);
+}
+
+.touch-pedal--main .touch-button {
+	width: calc(var(--px) * 84);
+	height: calc(var(--px) * 116);
+}
+
+.touch-pedal .touch-button:first-child,
+.touch-shift .touch-button {
+	width: calc(var(--px) * 60);
+	height: calc(var(--px) * 52);
+}
+
+/* Direção */
+.touch-steer--drag {
+	position: absolute;
+	inset-block: 28% 0;
+	inset-inline-start: 0;
+	width: 46%;
+}
+
+/* nasce onde o dedo pousa; parado, mostra onde pousar */
+.touch-stick {
+	position: fixed;
+	left: var(--origin);
+	top: var(--finger-y);
+	width: calc(var(--px) * 190);
+	height: 4px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.3);
+	opacity: 0;
+	translate: -50% -50%;
+	transition: opacity 140ms;
+}
+
+.touch-steer[data-held] .touch-stick {
+	opacity: 1;
+}
+
+.touch-stick::before,
+.touch-stick::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	translate: -50% -50%;
+}
+
+.touch-stick::before {
+	width: 2px;
+	height: 14px;
+	background: rgba(255, 255, 255, 0.6);
+}
+
+.touch-stick::after {
+	width: calc(var(--px) * 46);
+	height: calc(var(--px) * 46);
+	border: 2px solid #fff;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.22);
+	transform: translateX(calc(var(--travel, 0) * var(--px) * 80));
+}
+
+.touch-steer--wheel {
+	position: absolute;
+	inset-inline-start: var(--side);
+	bottom: var(--below);
+	width: calc(var(--px) * 168);
+	height: calc(var(--px) * 168);
+	border-radius: 50%;
+	opacity: var(--touch-opacity);
+}
+
+.touch-steer--wheel svg {
+	display: block;
+	width: 100%;
+	fill: none;
+	stroke: #fff;
+	stroke-width: 3;
+	stroke-linecap: round;
+	/* o mesmo giro do dedo até o fim do volante */
+	transform: rotate(calc(var(--travel, 0) * 1.9rad));
+}
+
+.touch-steer--wheel circle {
+	stroke-width: 7;
+	fill: rgba(12, 12, 20, 0.28);
+}
+
+.touch-wheel__top {
+	stroke: #ff7a1f;
+	stroke-width: 7;
+}
+
+.touch-steer--wheel[data-held] {
+	opacity: 1;
+}
+
+.touch-arrows {
+	position: absolute;
+	inset-inline-start: var(--side);
+	bottom: var(--below);
+	display: flex;
+	gap: calc(var(--px) * 18);
+}
+
+.touch-arrows .touch-button {
+	width: calc(var(--px) * 92);
+	height: calc(var(--px) * 104);
+}
+
+.touch-level {
+	position: absolute;
+	left: 50%;
+	bottom: calc(var(--below) + 6px);
+	width: 120px;
+	height: 4px;
+	border-radius: 2px;
+	background: linear-gradient(90deg, rgba(255, 255, 255, 0.28) 59px, #fff 0 61px, rgba(255, 255, 255, 0.28) 0);
+	translate: -50%;
+	pointer-events: none;
+}
+
+.touch-level i {
+	position: absolute;
+	inset: 0;
+}
+
+.touch-level i::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: #fff;
+	translate: -50% -50%;
+}
+
+/* Ações, no alto */
+.touch-top {
+	position: absolute;
+	top: max(14px, env(safe-area-inset-top, 0px));
+	inset-inline-end: var(--side);
+	display: flex;
+	gap: 14px;
+}
+
+.touch-top .touch-button {
+	width: 44px;
+	height: 40px;
+}
+
+/* O painel do carro sai do lado dos pedais */
+.hud[data-device="touch"] {
+	--side: max(18px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+}
+
+.hud[data-device="touch"] .hud-cluster {
+	inset: max(12px, env(safe-area-inset-top, 0px)) auto auto var(--side);
+	transform: scale(0.92);
+	transform-origin: top left;
+}
+
+.hud[data-device="touch"][data-mirrored] .hud-cluster {
+	inset-inline: auto var(--side);
+	transform-origin: top right;
+}
+
+.hud[data-device="touch"] .hud-hint {
+	bottom: auto;
+	top: 34%;
+	white-space: nowrap;
+}
+
+.hud[data-device="touch"] .score-board {
+	display: none;
+}
+
+/* As duas colunas da telemetria ficam juntas, longe dos pedais */
+.hud[data-device="touch"] .tele {
+	--tele-margin: max(calc(var(--hud-u) * 40), var(--side));
+	--tele-top: calc(var(--hud-u) * 85);
+}
+
+.hud[data-device="touch"] .tele-title {
+	top: calc(var(--hud-u) * 24);
+}
+
+.hud[data-device="touch"] .tele-keys {
+	display: none;
+}
+
+.hud[data-device="touch"] .tele-wheel:is([data-wheel="2"], [data-wheel="3"]) {
+	top: calc(var(--hud-u) * 367);
+}
+
+.hud[data-device="touch"] .tele-wheel {
+	box-sizing: border-box;
+	width: var(--tele-width);
+}
+
+.hud[data-device="touch"]
+	:is(.tele-column[data-side="right"], .tele-wheel[data-wheel="1"], .tele-wheel[data-wheel="3"]) {
+	left: calc(var(--tele-margin) + var(--tele-width) + var(--hud-u) * 40);
+	right: auto;
+}

@@ -1,7 +1,9 @@
+import type { PadControl } from "../../../input/InputBindings";
 import type { VehicleDefinition } from "../../../data/vehicles";
 import { formatQuantity, IMPERIAL_UNITS, METRIC_UNITS, UNITS, UnitSettings } from "../../../settings/units";
 import { HUD_MODES } from "../../../settings/settings";
 import { HUD_MODE_NAMES } from "../../format";
+import { useControlName } from "../../prompts/Prompt";
 import { Choice, SkewButton, Toggle } from "../controls";
 import { TabProps } from "./TabProps";
 
@@ -28,6 +30,8 @@ interface InterfaceTabProps extends TabProps {
 
 export default function InterfaceTab({ settings, state, vehicle }: InterfaceTabProps) {
 	const { units, telemetry, hud } = state;
+	const controlName = useControlName();
+	const withShortcut = (hint: string, control: PadControl) => [hint, controlName(control)].filter(Boolean).join(". ");
 	const { torqueCurve, topSpeed } = vehicle.powertrain;
 	const facts = [
 		[
@@ -74,14 +78,17 @@ export default function InterfaceTab({ settings, state, vehicle }: InterfaceTabP
 						))}
 						<Choice
 							label="Painel"
-							hint="No automático, só a velocidade fica quando você passeia. Tecla H"
+							hint={withShortcut("No automático, só a velocidade fica quando você passeia", "cycleHud")}
 							value={hud.mode}
 							options={HUD_OPTIONS}
 							onChange={(mode) => settings.set("hud", { mode })}
 						/>
 						<Toggle
 							label="Telemetria"
-							hint="Dados do carro em tempo real, no lugar do conta-giros. Tecla F2"
+							hint={withShortcut(
+								"Dados do carro em tempo real, no lugar do conta-giros",
+								"toggleTelemetry",
+							)}
 							value={telemetry.open}
 							onChange={(open) => settings.set("telemetry", { open })}
 						/>
