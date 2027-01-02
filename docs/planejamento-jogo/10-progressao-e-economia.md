@@ -157,7 +157,7 @@ Dez minutos de corrida simulada pagam de 1.200 a 6.700 créditos. *Hipótese*, a
 | 14 | 3º andar | 30.000 |
 | 15 | Hipercarro | 240.000 |
 
-- **Implementado, 2027-01-01** (`src/game/economy/dealership.ts`, Esc → Garagem): no começo, o jogador dirige a M4 e o G63 à vontade e fica com um de graça. O outro é o primeiro grande objetivo.
+- **Implementado, 2027-01-01** (`src/game/economy/dealership.ts`, na garagem): no começo, o jogador dirige a M4 e o G63 à vontade e fica com um de graça. O outro é o primeiro grande objetivo.
 - **Implementado:** revenda por 60% do preço do carro e das peças, exceto o primeiro.
 - Garagem cheia impede compra; a tela oferece vender ou expandir.
 

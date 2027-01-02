@@ -3,7 +3,7 @@
 Tarefa T01.2 do [planejamento](../planejamento-jogo/01-diagnostico-e-referencias.md#tarefas), com o medidor do modo de desenvolvimento (F2). Só o equipamento EQ-A foi medido; EQ-B (vídeo integrado) depende de haver um aparelho.
 
 - **Equipamento:** EQ-A, i5-13420H com RTX 3050 6 GB, Windows 11, Chrome sem janela, 1920 × 1080, qualidade Média, resolução inteira.
-- **Cenário:** pista de prova (na época, `?pista=prova`; hoje, Esc → Jogo), câmera externa, cerca de 5 s por medida (~300 quadros), depois do carregamento. Linhas de depuração do modo dev desligadas.
+- **Cenário:** pista de prova (na época, `?pista=prova`; saiu do jogo em 2027-01-02), câmera externa, cerca de 5 s por medida (~300 quadros), depois do carregamento. Linhas de depuração do modo dev desligadas.
 - **Limite:** o quadro segue o monitor (~14,7 ms). Com folga, a placa reduz a frequência, então o tempo de GPU aqui é maior que o de uma placa em plena carga: serve para comparar medições feitas do mesmo jeito, não como custo mínimo.
 
 Valores em ms: mediana / p95 / p99.

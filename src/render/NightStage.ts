@@ -56,7 +56,7 @@ const WAVE = /* glsl */ `
 const IN_FRONT = "gl_Position.z -= 0.0001 * gl_Position.w;";
 
 /**
- * Madrugada: céu antes do sol, pista escura iluminada pelos faróis e contorno das caixas, numa camada própria e com
+ * Madrugada: céu antes do sol, pista escura iluminada pelos faróis, numa camada própria e com
  * poucos shaders curtos, mais a onda que a recorta. Só o visual; quem decide quando ela aparece é o DawnTransition.
  */
 export default class NightStage {
@@ -69,7 +69,6 @@ export default class NightStage {
 		reach: { value: 2.2 },
 	};
 	private readonly group = new THREE.Group();
-	private readonly boxes: THREE.Mesh[] = [];
 	private readonly road: THREE.Mesh;
 	/** O mesmo shader do plano, com as faixas de uma via ou sem pintura */
 	private readonly roadMaterials: Readonly<Record<"road" | "terrain", THREE.ShaderMaterial>>;
@@ -82,8 +81,6 @@ export default class NightStage {
 	private readonly skyOpacity = { value: 1 };
 	/** Tempo da onda (s); null antes de `startWave` */
 	private waveTime: number | null = null;
-	private readonly boxMaterial = this.createSolidMaterial("night_box", false);
-	private readonly edgeMaterial = this.createSolidMaterial("night_edges", true);
 	private readonly forward = new THREE.Vector3();
 
 	constructor(scene: THREE.Scene) {
@@ -100,17 +97,7 @@ export default class NightStage {
 
 	get materials(): THREE.Material[] {
 		const own = this.group.children.map((child) => (child as THREE.Mesh).material as THREE.Material);
-		return [...own, ...Object.values(this.roadMaterials), this.boxMaterial, this.edgeMaterial];
-	}
-
-	/** Cobre `mesh` com um volume escuro de arestas acesas, que acompanha a mesh */
-	cover(mesh: THREE.Mesh): void {
-		const box = new THREE.Mesh(mesh.geometry, this.boxMaterial);
-		box.visible = this.group.visible;
-		box.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), this.edgeMaterial));
-		box.traverse((object) => object.layers.set(NIGHT_LAYER));
-		mesh.add(box);
-		this.boxes.push(box);
+		return [...own, ...Object.values(this.roadMaterials)];
 	}
 
 	/** Cobre uma via com relevo, ou o terreno em volta, com o piso escuro iluminado pelos faróis */
@@ -123,15 +110,10 @@ export default class NightStage {
 		this.roadCovers.push(cover);
 	}
 
-	/** Desfaz `cover` ou `coverRoad`; chamar antes de liberar a mesh */
+	/** Desfaz `coverRoad`; chamar antes de liberar a mesh */
 	uncover(mesh: THREE.Mesh): void {
-		for (const covers of [this.boxes, this.roadCovers]) {
-			const index = covers.findIndex((cover) => cover.parent === mesh);
-			if (index < 0) continue;
-			const [cover] = covers.splice(index, 1);
-			cover.removeFromParent();
-			(cover.children[0] as THREE.LineSegments | undefined)?.geometry.dispose();
-		}
+		const index = this.roadCovers.findIndex((cover) => cover.parent === mesh);
+		if (index >= 0) this.roadCovers.splice(index, 1)[0].removeFromParent();
 	}
 
 	/** Mostra ou esconde a planície; sem ela, o chão é só o que foi coberto */
@@ -148,7 +130,6 @@ export default class NightStage {
 	set visible(visible: boolean) {
 		this.group.visible = visible;
 		for (const cover of this.roadCovers) cover.visible = visible;
-		for (const box of this.boxes) box.visible = visible;
 		if (!visible) plantUniforms.plantReveal.value.z = 1e6;
 	}
 
@@ -193,31 +174,6 @@ export default class NightStage {
 		const { x, z } = this.wave.waveOrigin.value;
 		plantUniforms.plantReveal.value.set(x, z, this.wave.waveRadius.value);
 		this.skyOpacity.value = 1 - THREE.MathUtils.smoothstep(this.waveTime, 0.35 * WAVE_DURATION, WAVE_DURATION);
-	}
-
-	private createSolidMaterial(name: string, edges: boolean): THREE.ShaderMaterial {
-		return new THREE.ShaderMaterial({
-			name,
-			uniforms: this.wave,
-			vertexShader: /* glsl */ `
-				varying vec3 vWorld;
-				void main() {
-					vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-					gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
-					${IN_FRONT}
-					${edges ? IN_FRONT : ""}
-				}
-			`,
-			fragmentShader: /* glsl */ `
-				${WAVE}
-				varying vec3 vWorld;
-				void main() {
-					gl_FragColor = vec4(${edges ? "vec3(0.5, 0.4, 0.29)" : "vec3(0.006, 0.008, 0.012)"} + waveGlow(vWorld), 1.0);
-					#include <tonemapping_fragment>
-					#include <colorspace_fragment>
-				}
-			`,
-		});
 	}
 
 	private createSky(): THREE.Mesh {
@@ -373,7 +329,7 @@ export default class NightStage {
 	dispose(): void {
 		this.group.removeFromParent();
 		for (const mesh of this.group.children as THREE.Mesh[]) mesh.geometry.dispose();
-		for (const cover of [...this.boxes, ...this.roadCovers]) this.uncover(cover.parent as THREE.Mesh);
+		for (const cover of [...this.roadCovers]) this.uncover(cover.parent as THREE.Mesh);
 		for (const material of this.materials) material.dispose();
 	}
 }

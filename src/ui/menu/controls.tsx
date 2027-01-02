@@ -1,4 +1,4 @@
-import { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, useId, useState } from "react";
+import { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, useEffect, useId, useState } from "react";
 
 import { Hint } from "../prompts/Prompt";
 
@@ -183,14 +183,25 @@ interface ConfirmButtonProps {
 	onClick(): void;
 }
 
-/** Botão do que não tem volta: o primeiro toque pede confirmação, e sair dele cancela */
+/** Espera (s) pelo segundo toque */
+const CONFIRM_TIME = 4;
+
+/** Botão do que não tem volta: o primeiro toque pede confirmação; sair dele ou demorar cancela */
 export function ConfirmButton({ children, confirm, className = "", shortcut, onClick }: ConfirmButtonProps) {
-	const [armed, setArmed] = useState(false);
+	/** Largura (px) antes de pedir a confirmação, mantida para ele não encolher sob o cursor; 0 = não pediu */
+	const [width, setWidth] = useState(0);
+	const armed = width > 0;
+	const disarm = () => setWidth(0);
+	useEffect(() => {
+		if (!armed) return;
+		const timer = setTimeout(() => setWidth(0), 1000 * CONFIRM_TIME);
+		return () => clearTimeout(timer);
+	}, [armed]);
 	const text = armed ? confirm : children;
-	const click = (event: MouseEvent) => {
+	const click = (event: MouseEvent<HTMLButtonElement>) => {
 		// o segundo clique de um duplo não é uma confirmação
 		if (event.detail > 1) return;
-		setArmed(!armed);
+		setWidth(armed ? 0 : event.currentTarget.offsetWidth);
 		if (armed) onClick();
 	};
 	return (
@@ -200,12 +211,13 @@ export function ConfirmButton({ children, confirm, className = "", shortcut, onC
 			data-nav
 			data-shortcut={shortcut}
 			data-armed={armed || undefined}
+			style={{ minWidth: width || undefined }}
 			onClick={click}
 			// Enter preso repete o clique
 			onKeyDown={(event) => event.repeat && event.preventDefault()}
-			onBlur={() => setArmed(false)}
+			onBlur={disarm}
 			// no toque, o dedo "sai" do botão antes de cada clique
-			onPointerLeave={(event) => event.pointerType === "mouse" && setArmed(false)}
+			onPointerLeave={(event) => event.pointerType === "mouse" && disarm()}
 		>
 			{shortcut ? <Hint of={shortcut}>{text}</Hint> : text}
 		</button>

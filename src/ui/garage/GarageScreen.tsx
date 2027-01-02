@@ -77,7 +77,7 @@ function ChoosingScreen({
 	const { bays, focus } = useSyncExternalStore(garage.store.subscribe, garage.store.getState);
 	const { game, units } = useSyncExternalStore(settings.subscribe, settings.getState);
 	const { progress: saved, status } = useSyncExternalStore(progress.subscribe, progress.getState);
-	/** Muda quando o jogador desiste: o botão que pedia confirmação volta ao começo */
+	/** Muda quando o jogador desiste. Como trocar de carro ou de destino, desfaz o pedido de confirmação */
 	const [attempt, setAttempt] = useState(0);
 	const id = bays[focus];
 	const offer = id && offerText(saved, id);
@@ -147,7 +147,7 @@ function ChoosingScreen({
 				<div className="garage-actions">
 					{id && (
 						<CarActions
-							key={`${id} ${attempt}`}
+							key={`${id} ${game.trackId} ${attempt}`}
 							vehicleId={id}
 							progress={saved}
 							garage={garage}
