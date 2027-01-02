@@ -14,10 +14,10 @@ interface SkyDefinition {
 }
 
 /**
- * De trás e da direita de quem segue a estrada: a paisagem à frente fica iluminada, não na contraluz. A 27° do chão,
+ * De trás e da direita de quem segue a estrada: a paisagem à frente fica iluminada, não na contraluz. A 32° do chão,
  * mais alto que o sol das fotos (6°): mais baixo, a sombra das árvores cobriria a pista inteira.
  */
-const BEHIND: Triple = [-0.574, 0.5, 0.819];
+const BEHIND: Triple = [-0.574, 0.62, 0.819];
 
 export const SKIES: Readonly<Record<SkyId, SkyDefinition>> = {
 	tarde: {
