@@ -33,8 +33,7 @@ cd tools/determinism && npm install && npx playwright install && node compare.mj
 python tools/audio/build_engine_bank.py tools/audio/bmw_s55.json <pasta das gravações> public/audio/engines  # banco do motor
 python tools/audio/build_impact_bank.py tools/audio/body_impacts.json <pasta das gravações> public/audio/impacts  # batidas e raspagens
 cd tools/assets && npm install && node build_models.mjs [modelo]  # compila assets-src/models em public/assets/models
-node build_sky.mjs ../../assets-src/sky/dawn_4k.hdr ../../public/textures/sky  # céu HDR em base + ganho (dentro de tools/assets)
-node build_sky.mjs <céu .hdr> ../../public/textures/sky --puro  # céus das paisagens: sol no lugar certo (dentro de tools/assets)
+node build_sky.mjs <céu .hdr> ../../public/textures/sky --puro  # céu HDR das paisagens em base + ganho (dentro de tools/assets)
 node build_ground.mjs  # asfaltos fotografados em public/textures/ground (dentro de tools/assets)
 node build_nature.mjs <pasta com os originais> [nome]  # plantas e pedras em public/assets/nature (dentro de tools/assets)
 node build_garage.mjs <pasta com os originais> <pasta temporária>  # sala da garagem com a luz pronta; depois, build_sky.mjs na vista que ela gera (dentro de tools/assets)
@@ -87,7 +86,7 @@ Antes de declarar uma tarefa concluída:
 
 1. `npm run build` sem erros (inclui `tsc`, que também verifica `test/`), `npm run lint` sem erros e `npm run format:check` verde.
 2. `npm test` verde; testes novos para comportamento novo de simulação. Teste de física monta o mundo pelo harness de `test/support/`, não pela classe `Game`.
-3. Mudança que afeta física, veículo, câmera ou input: rodar o jogo (`npm run dev`), dirigir — acelerar, frear, ré, curvar, freio de mão, trocar veículo (1/2), trocar câmera (C), reset (R), telemetria (F2) — e verificar o console sem erros novos.
+3. Mudança que afeta física, veículo, câmera ou input: rodar o jogo (`npm run dev`), dirigir — acelerar, frear, ré, curvar, freio de mão, trocar veículo na garagem, trocar câmera (C), reset (R), telemetria (F2) — e verificar o console sem erros novos.
 4. Mudança de renderização: comparar visualmente antes/depois (screenshot) nos três modos de câmera.
 5. Relatar o que foi verificado e o que **não** foi. Nunca declare “funciona” sem ter executado.
 

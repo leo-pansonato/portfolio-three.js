@@ -55,7 +55,7 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 | Menus: escolher / voltar / trocar de aba | Enter / Esc / Q, E | A / B / LB, RB (Cruz / Círculo / L1, R1) |
 | Menus: atalhos do botão marcado / rolar | T, Z / roda | X, Y / analógico direito |
 | Garagem: vaga / destino | ←, → ou Q, E / ↑, ↓ | D-pad ou LB, RB / D-pad |
-| Garagem: dirigir / tunagem | Enter ou W / T | A ou RT / X (Cruz / Quadrado) |
+| Garagem: dirigir ou comprar / tunagem / vender | Enter ou W (dirigir) / T / Z | A ou RT (dirigir) / X / Y (Cruz / Quadrado / Triângulo) |
 | Tunagem: trocar de área / voltar | Q, E / Esc | LB, RB / B |
 | Acelerar / frear e ré | W, ↑ / S, ↓ | RT / LT (analógico) |
 | Direção | A, ← / D, → | Analógico esquerdo |
@@ -66,7 +66,6 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 | Trocar câmera (3ª pessoa → capô → 1ª pessoa) | C, V | Y / Triângulo |
 | Olhar em volta (clique trava o mouse) | Mouse | Analógico direito |
 | Zoom / voltar a câmera ao padrão | Roda / clique da roda | — / R3 |
-| BMW M4 / Mercedes G63 | 1 / 2 | D-pad ← / → |
 | Reposicionar carro | R | Back / Share |
 | Telemetria (abre e fecha) | F2 | D-pad ↓ |
 | Página da telemetria: anterior / próxima | Page Up / Page Down | — / D-pad ↑ |

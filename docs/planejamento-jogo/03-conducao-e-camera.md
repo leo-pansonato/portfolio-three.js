@@ -104,7 +104,7 @@ T03.2, 2026-12-30: função do piso contra raio na malha, no mesmo carro, trajet
 
 Volta fechada de cerca de 1,6 km, desenhada à mão com dados no mesmo formato da estrada gerada. Vira cenário fixo de teste.
 
-**Implementada (T03.1).** Abre em Esc → Jogo → Pista de testes. Dados em `src/data/world/testTrack.ts`; forma e consulta em `src/world/road/`. Medido:
+**Implementada (T03.1).** Saiu do jogo a pedido do usuário; continua nos testes e na volta que mede a classe. Dados em `src/data/world/testTrack.ts`; forma e consulta em `src/world/road/`. Medido:
 
 - Volta de 1.606 m. Os dois carros a completam no jogo e nos testes, com as quatro rodas no chão. A crista curta alivia a carga, mas nos ritmos testados não há salto.
 - A 250 km/h numa rampa constante, a carga da roda oscila até 0,4% com alturas arredondadas em 0,1 mm (meta: menos de 5%). Com 1 mm, chega a 3,8%: por isso o arredondamento é de 0,1 mm.

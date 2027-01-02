@@ -199,9 +199,9 @@ Dez minutos de corrida simulada pagam de 1.200 a 6.700 créditos. *Hipótese*, a
 - **Transações:** cada ganho ou compra tem identificador único e é gravado junto com o saldo, na mesma operação. Repetir não soma duas vezes.
 - **Quando:** ao encerrar corrida, chegar, comprar e a cada 30 s de viagem.
 - **Versão:** número próprio; conversões em cadeia, com cópia do estado anterior até a próxima gravação boa.
-- **Arquivo corrompido:** volta à cópia; se não der, avisa e oferece importar. Nunca apaga em silêncio.
+- **Arquivo corrompido:** volta à cópia; se não der, avisa e oferece começar de novo. Nunca apaga em silêncio.
 - **Duas abas:** só uma grava; a outra avisa.
-- **Perda pelo navegador:** pedir armazenamento persistente e oferecer exportar e importar arquivo. O [Safari pode apagar dados](01-diagnostico-e-referencias.md#documentação-técnica) de quem fica dias sem interagir.
+- **Perda pelo navegador:** pedir armazenamento persistente. Exportar e importar arquivo saíram a pedido do usuário; a proteção completa vem com a conta online. O [Safari pode apagar dados](01-diagnostico-e-referencias.md#documentação-técnica) de quem fica dias sem interagir.
 
 ### Conta online
 
@@ -223,7 +223,7 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 | --- | --- | --- | --- | --- |
 | T10.1 | **Concluída.** Montagem: base + peças = definição nova, com validação | — | M | `src/data/vehicles/`, `src/game/garage/` |
 | T10.2 | **Concluída.** Índice por volta simulada; fixar limites das classes | T10.1, T03.1, T06.6 | M | `src/game/garage/` (novo) |
-| T10.3 | **Concluída.** Progresso salvo, transações, versões, exportar e importar | — | G | `src/persistence/` (novo) |
+| T10.3 | **Concluída.** Progresso salvo, transações e versões | — | G | `src/persistence/` (novo) |
 | T10.4 | **Em parte:** passeio, pontos de corrida, compra de peças, compra e venda de carros. Créditos, ganhos e compras | T10.3, T08.2, T09.1 | M | `src/game/economy/` (novo) |
 | T10.5 | **Em parte:** tunagem na garagem e compra de carros no menu; falta a concessionária no bairro. Oficina, concessionária e configurações por carro | T10.2, T10.4, T09.3 | G | `src/ui/` |
 | T10.6 | **Em parte:** contas refeitas com os ganhos do jogo; falta confirmar com jogadores. Simulação da economia como teste, com dados do protótipo | T10.4, T08.6 | P | `test/` |
@@ -236,7 +236,7 @@ Só existe a partir da [etapa 12](12-bairros-persistentes-e-disputas-online.md).
 | Poucos carros para sustentar 50 h | Prioridade para T10.7; medir quanto custa cada carro antes de prometer lista |
 | Índice errado abre combinação imbatível | O índice é o próprio desempenho; revisar percursos em que o vencedor foge do padrão |
 | Aerodinâmica e peças não existem na física atual | Pressão vertical entra como contrato novo, com teste, antes da peça |
-| Perda do progresso local | Exportação, cópia anterior e aviso |
+| Perda do progresso local | Cópia anterior e aviso |
 
 ## Critérios de aceite
 

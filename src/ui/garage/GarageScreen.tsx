@@ -172,8 +172,7 @@ function ChoosingScreen({
 /** Situação do carro em foco; vazio quando é do jogador */
 function offerText(progress: Progress, vehicleId: string): string {
 	if (ownsCar(progress, vehicleId)) return "";
-	if (progress.garage.length === 0)
-		return "O primeiro carro é grátis, e é seu para sempre. Dirija todos antes de escolher";
+	if (progress.garage.length === 0) return "O primeiro carro é grátis. Experimente antes de escolher";
 	const missing = carCost(progress, vehicleId) - progress.credits;
 	if (missing <= 0) return `À venda · você tem ${price(progress.credits)} créditos`;
 	return `À venda por ${price(carCost(progress, vehicleId))} · faltam ${price(missing)} créditos. Dirigir rende ${CRUISE_PAY} por minuto`;

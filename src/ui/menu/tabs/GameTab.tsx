@@ -34,7 +34,7 @@ export default function GameTab({ settings, state, place, progress, actions }: G
 					)}
 					<Choice
 						label="Paisagem"
-						hint="Na viagem, uma vira a outra. Muda quando você voltar ao jogo"
+						hint="Na viagem, uma vira a outra. Muda ao voltar ao jogo"
 						value={landscape}
 						options={LANDSCAPE_IDS.map((id) => ({
 							value: id,
@@ -63,7 +63,7 @@ export default function GameTab({ settings, state, place, progress, actions }: G
 					/>
 					<Action
 						label={`${TRACKS[trackId].name.split(" ")[0]} nº ${roadSeed}`}
-						hint="Cada número tem curvas e relevo próprios. Muda quando você voltar ao jogo"
+						hint="Outras curvas e outro relevo. Muda ao voltar ao jogo"
 						button="Sortear outra"
 						onClick={() =>
 							settings.set("game", { roadSeed: 1 + Math.floor(Math.random() * MAX_ROAD_SEED) })
