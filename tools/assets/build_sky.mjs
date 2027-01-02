@@ -7,9 +7,10 @@
  * radiância = base(linear) · 2^(minStops + ganho · (maxStops − minStops)); os limites vão em `<nome>.json`.
  *
  * Com `--puro`, para céus sem paisagem: sol no azimute da luz do jogo, brilho dele limitado (a luz
- * direcional já o representa) e, abaixo do horizonte, a cor dele escurecendo até a do chão.
+ * direcional já o representa) e, abaixo do horizonte, a cor dele escurecendo até a do chão. Com `--quente`, também
+ * deixa alaranjado o que o sol ilumina (nuvens, horizonte e o clarão dele); o azul do céu fica como na foto.
  *
- * Uso: cd tools/assets && npm install && node build_sky.mjs <entrada.hdr> <pasta de saída> [--puro]
+ * Uso: cd tools/assets && npm install && node build_sky.mjs <entrada.hdr> <pasta de saída> [--puro | --quente]
  */
 import { Buffer } from "node:buffer";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -27,14 +28,16 @@ const FLOOR = 2 ** -8;
 const SUN_TURN = 0.5 + Math.atan2(0.819, -0.574) / (2 * Math.PI);
 /** Radiância máxima do sol num céu puro */
 const SUN_PEAK = 60;
+/** Cor que multiplica o que é branco ou dourado num céu quente */
+const WARM = [1.18, 0.98, 0.72];
 
 const [input, outputDir, option] = process.argv.slice(2);
-if (!input || !outputDir) throw new Error("Uso: node build_sky.mjs <entrada.hdr> <pasta de saída> [--puro]");
+if (!input || !outputDir) throw new Error("Uso: node build_sky.mjs <entrada.hdr> <pasta de saída> [--puro | --quente]");
 const name = path.basename(input, ".hdr");
 const file = readFileSync(input);
 const loader = new HDRLoader().setDataType(FloatType);
 const parsed = loader.parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
-const { width, height, data } = option === "--puro" ? preparePureSky(parsed) : parsed;
+const { width, height, data } = option ? preparePureSky(parsed, option === "--quente") : parsed;
 const ratio = width / GAIN_WIDTH;
 const gainHeight = height / ratio;
 const wrap = (x) => (x + GAIN_WIDTH) % GAIN_WIDTH;
@@ -81,7 +84,7 @@ function gainAt(u, v) {
 	return 2 ** (minStops + (top * (1 - fy) + bottom * fy) * (maxStops - minStops));
 }
 
-function preparePureSky({ width: w, height: h, data: source }) {
+function preparePureSky({ width: w, height: h, data: source }, warm) {
 	let sun = 0;
 	for (let i = 0; i < w * h; i++) if (source[i * 4 + 1] > source[sun * 4 + 1]) sun = i;
 	const turn = (sun % w) - Math.round(SUN_TURN * w);
@@ -95,7 +98,10 @@ function preparePureSky({ width: w, height: h, data: source }) {
 			const at = (Math.min(y, horizonRow) * w + ((x + turn + w) % w)) * 4;
 			const peak = Math.max(source[at], source[at + 1], source[at + 2]);
 			const scale = (y > horizonRow ? shade : 1) * Math.min(1, SUN_PEAK / peak);
-			for (let c = 0; c < 3; c++) result[(y * w + x) * 4 + c] = source[at + c] * scale;
+			// 0 no azul do céu, 1 no que é branco ou dourado
+			const lit = warm ? Math.max(0, Math.min(1, (source[at] / source[at + 2] - 0.5) / 0.5)) : 0;
+			for (let c = 0; c < 3; c++)
+				result[(y * w + x) * 4 + c] = source[at + c] * scale * (1 + lit * (WARM[c] - 1));
 		}
 	}
 	return { width: w, height: h, data: result };

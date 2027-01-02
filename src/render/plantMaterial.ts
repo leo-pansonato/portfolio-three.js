@@ -3,6 +3,7 @@ import { FADE_GLSL } from "./distanceFade";
 import { HAZE_GLSL, horizon } from "./haze";
 import type { PlantPart } from "./PlantModel";
 import { withRoughReflection } from "./roughReflection";
+import { SHADOW_VIEW_GLSL, shadowView } from "./shadowView";
 
 /** Valores comuns a todas as plantas */
 export const plantUniforms = {
@@ -222,18 +223,33 @@ export function createPlantMaterial(part: PlantPart, fade: THREE.Vector4, look: 
 	return material;
 }
 
-/** Sombra do quadro de longe, virado para a luz; quem chama é dono dele */
+/** Sombra do quadro de longe, virado para a luz, só onde a câmera pode vê-la; quem chama é dono dele */
 export function createFarShadowMaterial(part: PlantPart): THREE.MeshDepthMaterial {
+	part.geometry.computeBoundingBox();
+	const { max } = part.geometry.boundingBox!;
+	const size = new THREE.Vector2(Math.hypot(max.x, max.y / 2), max.y);
 	const material = new THREE.MeshDepthMaterial({ map: part.material.map, alphaTest: 0.4, side: THREE.DoubleSide });
 	material.customProgramCacheKey = () => "plant-far";
 	material.onBeforeCompile = (shader) => {
-		shader.uniforms.plantFrames = { value: frameVector(part) };
+		Object.assign(shader.uniforms, shadowView, {
+			plantFrames: { value: frameVector(part) },
+			plantSize: { value: size },
+		});
 		shader.vertexShader = shader.vertexShader
-			.replace("#include <common>", `#include <common>\n${BILLBOARD}`)
+			.replace(
+				"#include <common>",
+				`#include <common>\n${BILLBOARD}\n${SHADOW_VIEW_GLSL}\nuniform vec2 plantSize; // raio e altura (m)`,
+			)
 			.replace(
 				"#include <begin_vertex>",
 				/* glsl */ `
 			${ROOT}
+			vec2 plantExtent = plantSize * length(instanceMatrix[1].xyz);
+			// metade a mais da altura: o terreno pode descer
+			if (shadowUnseen(plantRoot + vec3(0.0, 0.5 * plantExtent.y, 0.0), plantExtent.x, 1.5 * plantExtent.y)) {
+				gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+				return;
+			}
 			vec3 plantToward = plantFront(plantRoot);
 			vMapUv = plantFrameUv(plantToward, uv);
 			vec3 transformed = position.x * vec3(plantToward.z, 0.0, -plantToward.x) + vec3(0.0, position.y, 0.0);

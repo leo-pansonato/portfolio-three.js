@@ -1,4 +1,4 @@
-export type SkyId = "nuvens" | "deserto" | "garagem";
+export type SkyId = "tarde" | "deserto" | "garagem";
 
 type Triple = readonly [number, number, number];
 
@@ -13,15 +13,18 @@ interface SkyDefinition {
 	readonly air: Triple;
 }
 
-/** De trás e da direita de quem segue a estrada: a paisagem à frente fica iluminada, não na contraluz */
-const BEHIND: Triple = [-0.574, 1, 0.819];
+/**
+ * De trás e da direita de quem segue a estrada: a paisagem à frente fica iluminada, não na contraluz. A 32° do chão,
+ * mais alto que o sol das fotos (6°): mais baixo, a sombra das árvores cobriria a pista inteira.
+ */
+const BEHIND: Triple = [-0.574, 0.62, 0.819];
 
 export const SKIES: Readonly<Record<SkyId, SkyDefinition>> = {
-	nuvens: {
-		file: "nuvens",
-		exposure: -0.1,
-		sun: { color: [1, 0.92, 0.79], intensity: 6.5, from: BEHIND },
-		air: [0.34, 0.38, 0.5],
+	tarde: {
+		file: "tarde",
+		exposure: 0.45,
+		sun: { color: [1, 0.78, 0.53], intensity: 6, from: BEHIND },
+		air: [0.34, 0.31, 0.33],
 	},
 	/** A sala vista do meio dela: só as lâmpadas iluminam os carros */
 	garagem: {
@@ -33,7 +36,7 @@ export const SKIES: Readonly<Record<SkyId, SkyDefinition>> = {
 	deserto: {
 		file: "deserto",
 		exposure: 0.1,
-		sun: { color: [1, 0.8, 0.56], intensity: 7, from: BEHIND },
+		sun: { color: [1, 0.7, 0.42], intensity: 6.5, from: BEHIND },
 		air: [0.42, 0.45, 0.5],
 	},
 };
