@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { applyLightHalo, LightHalo } from "./lightHalo";
+import { applyMetallicPaint } from "./metallicPaint";
 import { applyTunnelLight, WORLD_POSITION } from "./tunnelLight";
 import { applyVertexOcclusion } from "./vertexOcclusion";
 
@@ -23,6 +24,7 @@ function vehicleShader(halo?: LightHalo): THREE.Material["onBeforeCompile"] {
 	return (shader, renderer) => {
 		applyVertexOcclusion(shader, renderer);
 		applyLightHalo(shader, halo);
+		applyMetallicPaint(shader);
 		applyTunnelLight(shader, WORLD_POSITION);
 	};
 }
