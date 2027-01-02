@@ -306,6 +306,11 @@ export default class Player extends Entity {
 		return this.view.wheels;
 	}
 
+	/** Faíscas dos freios do carro em uso */
+	get sparksMesh(): VehicleView["sparksMesh"] {
+		return this.view.sparksMesh;
+	}
+
 	/** Definição (imutável) do veículo atual, com as peças instaladas */
 	getDefinition(): Readonly<VehicleDefinition> {
 		return this.vehicleData;
