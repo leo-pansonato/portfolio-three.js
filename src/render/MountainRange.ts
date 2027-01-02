@@ -5,6 +5,8 @@ import type RoadWorld from "../world/RoadWorld";
 const STEP = 160;
 const HALF = 40 * STEP;
 const LINE = (2 * HALF) / STEP + 1;
+/** Pontos novos calculados por quadro, no máximo (~1,5 ms): a primeira vez são 6,6 mil, e um passo pede 81 */
+const POINTS_PER_FRAME = 200;
 
 /** Resto sempre positivo: a casa de um índice numa grade que dá a volta */
 function wrap(index: number): number {
@@ -17,9 +19,10 @@ function wrap(index: number): number {
  */
 export default class MountainRange {
 	readonly mesh: THREE.Mesh;
-	/** Centro da malha, em passos do mundo */
+	/** Centro da malha, em passos do mundo, e se ela já está pronta nele */
 	private centerI = NaN;
 	private centerJ = NaN;
+	private ready = false;
 	/** Alturas já calculadas, na casa `wrap(i), wrap(j)`, com o índice que cada casa guarda */
 	private readonly known = new Int32Array(2 * LINE * LINE).fill(0x7fffffff);
 	private readonly heights = new Float32Array(LINE * LINE);
@@ -49,6 +52,7 @@ export default class MountainRange {
 		this.mesh = new THREE.Mesh(geometry, material);
 		this.mesh.name = "mountains";
 		this.mesh.frustumCulled = false;
+		this.mesh.visible = false;
 		// depois de tudo o que pode cobri-las, antes do céu
 		this.mesh.renderOrder = 900;
 	}
@@ -57,28 +61,47 @@ export default class MountainRange {
 	follow(x: number, z: number): void {
 		const i = Math.round(x / STEP);
 		const j = Math.round(z / STEP);
-		if (i === this.centerI && j === this.centerJ) return;
-		this.centerI = i;
-		this.centerJ = j;
+		if (i !== this.centerI || j !== this.centerJ) {
+			this.centerI = i;
+			this.centerJ = j;
+			this.ready = false;
+		}
+		if (this.ready || !this.measure()) return;
+		this.ready = true;
 		this.mesh.position.set(i * STEP, 0, j * STEP);
 		this.mesh.updateMatrix();
-		this.fill();
+		this.shape();
+		this.mesh.visible = true;
 	}
 
-	private fill(): void {
-		const { world, known, heights, rises, mesh, centerI, centerJ } = this;
+	/** Calcula as alturas que faltam, aos poucos; verdadeiro quando não falta nenhuma */
+	private measure(): boolean {
+		const { world, known, heights, rises, centerI, centerJ } = this;
+		let left = POINTS_PER_FRAME;
+		const firstI = centerI - HALF / STEP;
+		const firstJ = centerJ - HALF / STEP;
+		for (let i = firstI; i < firstI + LINE; i++) {
+			for (let j = firstJ; j < firstJ + LINE; j++) {
+				const at = wrap(i) * LINE + wrap(j);
+				if (known[2 * at] === i && known[2 * at + 1] === j) continue;
+				if (left-- === 0) return false;
+				known[2 * at] = i;
+				known[2 * at + 1] = j;
+				rises[at] = world.mountains.height(i * STEP, j * STEP);
+				heights[at] = rises[at] + world.relief.height(i * STEP, j * STEP);
+			}
+		}
+		return true;
+	}
+
+	private shape(): void {
+		const { heights, rises, mesh, centerI, centerJ } = this;
 		const { position, normal, rise } = mesh.geometry.attributes;
 		const firstI = centerI - HALF / STEP;
 		const firstJ = centerJ - HALF / STEP;
 		for (let i = firstI; i < firstI + LINE; i++) {
 			for (let j = firstJ; j < firstJ + LINE; j++) {
 				const at = wrap(i) * LINE + wrap(j);
-				if (known[2 * at] !== i || known[2 * at + 1] !== j) {
-					known[2 * at] = i;
-					known[2 * at + 1] = j;
-					rises[at] = world.mountains.height(i * STEP, j * STEP);
-					heights[at] = rises[at] + world.relief.height(i * STEP, j * STEP);
-				}
 				const point = (i - firstI) * LINE + j - firstJ;
 				position.setXYZ(point, (i - centerI) * STEP, heights[at], (j - centerJ) * STEP);
 				rise.setX(point, rises[at]);
@@ -86,8 +109,10 @@ export default class MountainRange {
 		}
 		for (let i = 0, point = 0; i < LINE; i++) {
 			for (let j = 0; j < LINE; j++, point++) {
-				const [left, right] = [Math.max(0, i - 1), Math.min(LINE - 1, i + 1)];
-				const [back, front] = [Math.max(0, j - 1), Math.min(LINE - 1, j + 1)];
+				const left = Math.max(0, i - 1);
+				const right = Math.min(LINE - 1, i + 1);
+				const back = Math.max(0, j - 1);
+				const front = Math.min(LINE - 1, j + 1);
 				const slopeX =
 					(position.getY(right * LINE + j) - position.getY(left * LINE + j)) / ((right - left) * STEP);
 				const slopeZ =

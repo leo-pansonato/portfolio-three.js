@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import RoadTrack from "../../src/components/tracks/RoadTrack";
 import { LandscapeId } from "../../src/data/biomes/biomes";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
+import { HIGHWAY, RoadShape } from "../../src/data/world/roads";
 import { createRaycastHit, PhysicsWorld } from "../../src/physics/PhysicsWorld";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import Ground from "../../src/render/Ground";
@@ -12,12 +13,12 @@ import { createSurfaceSample, SurfaceProbe } from "../../src/world/SurfaceProbe"
 import { steerToward } from "../support/trackPilot";
 import { createVehicleRig, VehicleRig } from "../support/vehicleRig";
 
-function createTrack(physicsWorld: PhysicsWorld, roadSeed = 7, landscape: LandscapeId = "campo") {
+function createTrack(physicsWorld: PhysicsWorld, roadSeed = 7, landscape: LandscapeId = "campo", shape?: RoadShape) {
 	const scene = new THREE.Scene();
 	const ground = new Ground();
 	const night = new NightStage(scene);
 	const context = { scene, physicsWorld, ground, night, roadSeed, landscape, scenery: null };
-	return { scene, ground, night, track: new RoadTrack(context) };
+	return { scene, ground, night, track: new RoadTrack(context, shape) };
 }
 
 /** Monta tudo o que a vista alcança a partir de um ponto da simulação */
@@ -194,6 +195,55 @@ describe("estrada sem fim no mundo físico", () => {
 					expect(farthest).toBeLessThan(7.5);
 				}
 			}
+			rig.dispose();
+		},
+	);
+
+	it.each(Object.entries(VEHICLE_DEFINITIONS))(
+		"%s passa por cima de uma duna a 180 km/h: fica leve na crista, sem tirar roda do chão",
+		{ timeout: 20000 },
+		async (_id, definition) => {
+			let track: RoadTrack | null = null;
+			const surface: SurfaceProbe = {
+				sample: (x, z, maxY, out) => track!.surface.sample(x, z, maxY, out),
+				roadDirection: (position, margin, out) => track!.surface.roadDirection(position, margin, out),
+			};
+			const rig = await createVehicleRig(definition, 1 / 60, 1000, surface, false);
+			({ track } = createTrack(rig.physicsWorld, 1, "deserto", HIGHWAY));
+			const { path, origin } = track.surface;
+			let index = 1;
+			while (!path.hills.slot(index)) index++;
+			const hill = path.hills.slot(index)!;
+			const from = hill.from - 50;
+			path.extendRows(hill.to + 500);
+			const [x, z, rightX, rightZ] = path.axis.subarray(4 * from, 4 * from + 4);
+			track.follow(x - origin.x, z - origin.z);
+			const forward = { x: rightZ, z: -rightX };
+			const start = { x: x + 1.9 * rightX - origin.x, y: path.height(from), z: z + 1.9 * rightZ - origin.z };
+			expect(rig.physics.placeOnSurface(start, forward)).toBe(true);
+			rig.physicsWorld.update(1 / 60);
+			const speed = 180 / 3.6;
+			rig.physics.chassisBody.setLinearVelocity({ x: forward.x * speed, y: 0, z: forward.z * speed });
+
+			const weight = definition.physics.mass * 9.81;
+			const { wheels } = rig.physics.suspension;
+			let lightest = Infinity;
+			let row = from;
+			for (let step = 0; step < 1500 && row < hill.to; step++) {
+				const p = rig.snapshot().position;
+				track.follow(p.x, p.z);
+				const { offset, x } = steerAlong(path, origin, rig);
+				row = path.rowAt(x);
+				expect(Math.abs(offset)).toBeLessThan(HIGHWAY.halfWidth);
+				rig.input.throttle = rig.physics.forwardSpeed() < speed;
+				rig.steps(1);
+				if (row < hill.from) continue;
+				expect(wheels.every((wheel) => wheel.inContact)).toBe(true);
+				lightest = Math.min(lightest, wheels.reduce((sum, wheel) => sum + wheel.force, 0) / weight);
+			}
+			expect(row).toBeGreaterThanOrEqual(hill.to);
+			expect(lightest).toBeLessThan(0.92);
+			expect(lightest).toBeGreaterThan(0.45);
 			rig.dispose();
 		},
 	);

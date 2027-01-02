@@ -65,11 +65,11 @@ export function createMountainMaterial(uniforms: Record<string, THREE.IUniform>)
 				gl_FragColor = vec4(sky, 1.0);
 				float clear = smoothstep(${range(APPEAR)}, distance_) * (1.0 - smoothstep(${range(VANISH)}, distance_)) *
 					smoothstep(${range(MIST)}, vRise);
-				if (clear <= 0.0) return;
-
 				// ravinas: a foto das manchas do piso, esticada pela encosta
 				vec4 folds = texture2D(macroMap, vWorld.xz / 512.0);
 				vec4 detail = texture2D(macroMap, vec2(vWorld.x + vWorld.z, vWorld.z - vWorld.x) / 256.0);
+				if (clear <= 0.0) return;
+
 				vec3 normal = normalize(vNormal + 0.9 * vec3(folds.r - 0.5, 0.0, folds.g - 0.5) + 0.6 * vec3(detail.b - 0.5, 0.0, detail.r - 0.5));
 				float turned = clamp(vWorld.x * soilRamp.x + soilRamp.y, 0.0, 1.0);
 				float rocky = smoothstep(0.1, 0.3, 1.0 - normal.y + 0.12 * (detail.a - 0.5));
