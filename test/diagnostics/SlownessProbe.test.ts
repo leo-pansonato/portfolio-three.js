@@ -7,13 +7,24 @@ describe("SlownessProbe", () => {
 		const probe = new SlownessProbe((cut) => cuts.push(cut));
 		probe.start();
 		let time = 0;
-		// só sem as sombras o aparelho imaginário dá conta
-		for (; probe.running && time < 90; time += probe.cut === "sombras" ? 1 / 60 : 1 / 30)
-			probe.update(probe.cut === "sombras" ? 1 / 60 : 1 / 30, 0.004);
+		// só sem o chão o aparelho imaginário dá conta
+		for (; probe.running && time < 90; time += probe.cut === "chão" ? 1 / 60 : 1 / 30)
+			probe.update(probe.cut === "chão" ? 1 / 60 : 1 / 30, 0.004);
 		expect(time).toBeLessThan(60);
-		expect(cuts).toEqual(["som", "painel", "resolução", "sombras", "carro", null, "física", "desenho", null]);
+		expect(cuts).toEqual([
+			"bordas",
+			"acabamento",
+			"formato",
+			null,
+			"chão",
+			"céu",
+			"carro",
+			"materiais",
+			"resolução",
+			null,
+		]);
 		const fast = probe.results.filter(({ frame }) => frame < 20);
-		expect(fast.map(({ label }) => label)).toEqual(["Sem sombras"]);
+		expect(fast.map(({ label }) => label)).toEqual(["Sem o chão"]);
 		expect(probe.results).toHaveLength(11);
 	});
 
@@ -21,10 +32,10 @@ describe("SlownessProbe", () => {
 		const cuts: (ProbeCut | null)[] = [];
 		const probe = new SlownessProbe((cut) => cuts.push(cut));
 		probe.start();
-		while (probe.cut !== "som") probe.update(1 / 60, 0.004);
+		while (probe.cut !== "bordas") probe.update(1 / 60, 0.004);
 		probe.stop();
-		expect(cuts).toEqual(["som", null]);
-		expect(probe.results).toHaveLength(2);
+		expect(cuts).toEqual(["bordas", null]);
+		expect(probe.results).toHaveLength(1);
 		expect(probe.progress).toBeNull();
 	});
 });

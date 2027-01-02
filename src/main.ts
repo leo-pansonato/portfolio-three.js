@@ -628,10 +628,18 @@ class Game {
 	}
 
 	private applyProbe(cut: ProbeCut | null): void {
-		this.audio.setMuted(cut === "som" || this.settings.getState().audio.muted);
-		document.getElementById("hud")?.toggleAttribute("hidden", cut === "painel");
-		this.renderer.shadowMap.autoUpdate = cut !== "sombras";
+		const { scene } = this;
+		const image = cut === "bordas" || cut === "acabamento" || cut === "formato" ? cut : null;
+		this.postProcessing?.testWithout(image);
 		this.player.hidden = cut === "carro";
+		const ground = cut !== "chão";
+		// com cores lisas, o céu viraria uma parede na frente de tudo
+		const sky = cut !== "céu" && cut !== "materiais";
+		scene.traverse(({ name, layers }) => {
+			if (name === "road" || name === "terrain") layers.mask = ground ? 1 : 0;
+			else if (name === "sky" || name === "mountains") layers.mask = sky ? 1 : 0;
+		});
+		scene.overrideMaterial = cut === "materiais" ? new THREE.MeshBasicMaterial({ color: 0x777777 }) : null;
 		this.applyPixelRatio();
 	}
 
@@ -1030,7 +1038,7 @@ class Game {
 		if (this.probe.running) this.probe.update(interval, this.workTime);
 		else if (this.adaptiveResolution?.update(deltaTime, this.workTime)) this.applyPixelRatio();
 
-		deltaTime = this.probe.cut === "física" ? 0 : Math.min(deltaTime, MAX_STEP);
+		deltaTime = Math.min(deltaTime, MAX_STEP);
 
 		// ler dispositivos de entrada antes de qualquer consumidor
 		this.inputManager.update();
@@ -1137,7 +1145,6 @@ class Game {
 	}
 
 	render(): void {
-		if (this.probe.cut === "desenho") return;
 		if (!this.canRender) {
 			this.renderer.clear();
 			return;
