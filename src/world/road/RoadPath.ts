@@ -3,6 +3,8 @@ import { random } from "../../core/random";
 import { COUNTRY_ROAD, RoadShape } from "../../data/world/roads";
 import { ROAD_SYSTEM } from "../randomSystems";
 import Relief from "../terrain/Relief";
+import Hills from "./Hills";
+import { SLOT_ROWS } from "./landforms";
 
 /** Distância entre linhas da via (m) */
 export const ROW_STEP = 2;
@@ -49,7 +51,9 @@ export default class RoadPath {
 	axis = new Float64Array(4 * 4096);
 	/** Por linha (1/m; positiva para a direita) */
 	private curvatures = new Float64Array(4096);
-	/** Altura dos pontos do perfil (m); a via é a B-spline cúbica deles */
+	/** Ladeiras e dunas, por cima do perfil */
+	readonly hills: Hills;
+	/** Altura dos pontos do perfil (m), sem as ladeiras: ele é a B-spline cúbica deles */
 	private readonly knots = [0];
 	private grade = 0;
 
@@ -68,11 +72,19 @@ export default class RoadPath {
 		private readonly shape: RoadShape = COUNTRY_ROAD,
 	) {
 		this.z = shape.startZ;
+		this.hills = new Hills(seed, this, shape, relief.biomes);
 		this.addRow(0);
 	}
 
-	/** Traça até haver pelo menos `count` linhas, com perfil */
+	/** Traça até haver pelo menos `count` linhas, com perfil e ladeiras */
 	extendRows(count: number): void {
+		this.extendProfile(count);
+		// a ladeira de um trecho depende do perfil dele inteiro
+		this.hills.slot(Math.floor(count / SLOT_ROWS));
+	}
+
+	/** O mesmo, ainda sem decidir as ladeiras */
+	extendProfile(count: number): void {
 		const knot = Math.floor(count / KNOT_ROWS) + 2;
 		this.traceRows(count);
 		while (this.knots.length <= knot) this.addKnot();
@@ -97,6 +109,11 @@ export default class RoadPath {
 
 	/** Altura do eixo (m) numa linha, inteira ou não, já coberta por `extendRows` */
 	height(row: number): number {
+		return this.profile(row) + this.hills.height(row);
+	}
+
+	/** Altura do eixo sem as ladeiras (m) */
+	profile(row: number): number {
 		const along = row / KNOT_ROWS;
 		const knot = Math.floor(along);
 		const t = along - knot;

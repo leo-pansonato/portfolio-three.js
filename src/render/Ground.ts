@@ -2,10 +2,13 @@ import * as THREE from "three";
 import { LANE_WIDTH, PAVED_EDGE } from "../data/world/roads";
 import { RoadMeshData } from "../world/road/roadMesh";
 import { StructureMeshData } from "../world/structures/structureMesh";
+import type RoadWorld from "../world/RoadWorld";
 import { TerrainMeshData } from "../world/terrain/terrainMesh";
 import GroundTextures, { AsphaltSet } from "./GroundTextures";
 import { HAZE_GLSL, horizon } from "./haze";
 import { DrawOrder } from "./layers";
+import MountainRange from "./MountainRange";
+import { createMountainMaterial } from "./mountainMaterial";
 import { withRoughReflection } from "./roughReflection";
 import { createStructureMaterial } from "./structureMaterial";
 import { createWireMaterial } from "./wireMaterial";
@@ -32,12 +35,16 @@ export const GROUND = {
 
 /** Parte da transição entre paisagens em que um solo vira o outro: a mesma da aderência, em `RoadWorld` */
 const SOIL_TURN = [0.1, 0.6] as const;
+/** Areia seca de duna (linear), e a distância entre as ondinhas dela (m): divide o passo com que o zero do mundo anda */
+const SAND = { color: "vec3(0.47, 0.315, 0.17)", ripple: 0.4 };
 
 /** Solo de uma paisagem; sem a foto, usa a do plano */
 export interface Soil {
 	readonly set: AsphaltSet | null;
 	readonly tint: readonly [number, number, number];
 	readonly bare: readonly [number, number, number];
+	/** Encostas das serras ao longe */
+	readonly slopes: readonly [number, number, number];
 	/** Fator sobre a cor do acostamento */
 	readonly verge: readonly [number, number, number];
 }
@@ -70,6 +77,7 @@ const PARS = /* glsl */ `
 		uniform sampler2D nextSoilSurface;
 		uniform vec3 nextSoilTint;
 		uniform vec3 nextSoilBare;
+		varying float vSand; // areia de duna, 0 a 1
 	#endif
 	#ifdef USE_RELIEF
 		varying vec3 vRelief; // normal da malha, no mundo
@@ -269,10 +277,23 @@ const PARS = /* glsl */ `
 		float steep = smoothstep(0.06, 0.16, 1.0 - up.y + 0.05 * (macro.a - 0.5));
 		vec3 albedo = mix(color, bare * (0.45 + 2.2 * luminance(color)), steep);
 		albedo *= mix(0.78, 1.15, macro.r) * mix(0.85, 1.1, wide.b);
+		vec3 slope = 2.0 * vec3(relief.x, 0.0, -relief.y);
+
+		if (vSand > 0.0) {
+			// areia solta: lisa e dourada, com as ondinhas que o vento deixa; longe, elas somem na cor média
+			float sand = smoothstep(0.1, 0.6, vSand + 0.35 * (macro.b - 0.5));
+			vec2 wind = vec2(0.8, 0.6);
+			float ripple = 6.2832 * (dot(p, wind) + 0.9 * macro.g + 0.5 * macro.a) / ${float(SAND.ripple)};
+			float seen = 1.0 - smoothstep(0.08, 0.3, max(fwidth(p.x), fwidth(p.y)));
+			vec3 grains = ${SAND.color} * mix(0.88, 1.1, macro.r) * mix(0.92, 1.06, wide.g) * (0.85 + 0.5 * luminance(color));
+			grains *= 1.0 + 0.07 * seen * sin(ripple + 0.9);
+			albedo = mix(albedo, grains, sand);
+			slope = mix(slope, 0.35 * slope + seen * 0.2 * cos(ripple) * vec3(wind.x, 0.0, wind.y), sand);
+		}
 
 		GroundSurface surface;
 		surface.albedo = albedo;
-		surface.normal = normalize(up + 2.0 * vec3(relief.x, 0.0, -relief.y));
+		surface.normal = normalize(up + slope);
 		surface.roughness = 0.95;
 		return surface;
 	}
@@ -294,6 +315,7 @@ export default class Ground {
 	private readonly terrainMaterial: THREE.MeshStandardMaterial;
 	private readonly structureMaterial: THREE.MeshStandardMaterial;
 	private readonly wireMaterial = createWireMaterial();
+	private readonly mountainMaterial: THREE.ShaderMaterial;
 	private textures: GroundTextures | null = null;
 	/** Cascalho do acostamento das vias; sem ele, a foto do plano */
 	private verge: AsphaltSet | null = null;
@@ -316,6 +338,8 @@ export default class Ground {
 		nextSoilBare: { value: new THREE.Vector3() },
 		concreteColor: { value: null as THREE.Texture | null },
 		concreteSurface: { value: null as THREE.Texture | null },
+		slopeTint: { value: new THREE.Vector3() },
+		nextSlopeTint: { value: new THREE.Vector3() },
 		soilRamp: { value: new THREE.Vector2() },
 		vergeTint: { value: new THREE.Vector3(1, 1, 1) },
 		nextVergeTint: { value: new THREE.Vector3(1, 1, 1) },
@@ -351,7 +375,14 @@ export default class Ground {
 			shader.fragmentShader = withRoughReflection(shader.fragmentShader);
 		};
 		this.structureMaterial = createStructureMaterial(this.uniforms);
-		for (const material of [this.roadMaterial, this.terrainMaterial, this.structureMaterial, this.wireMaterial])
+		this.mountainMaterial = createMountainMaterial(this.uniforms);
+		for (const material of [
+			this.roadMaterial,
+			this.terrainMaterial,
+			this.structureMaterial,
+			this.wireMaterial,
+			this.mountainMaterial,
+		])
 			this.samples.add(new THREE.Mesh(this.mesh.geometry, material));
 	}
 
@@ -395,12 +426,19 @@ export default class Ground {
 		const geometry = new THREE.BufferGeometry();
 		geometry.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
 		geometry.setAttribute("normal", new THREE.BufferAttribute(data.normals, 3));
+		// sem o atributo, o shader lê zero
+		if (data.sand) geometry.setAttribute("sand", new THREE.BufferAttribute(data.sand, 1, true));
 		geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
 		const terrain = new THREE.Mesh(geometry, this.terrainMaterial);
 		terrain.name = "terrain";
 		terrain.receiveShadow = true;
 		terrain.renderOrder = DrawOrder.GROUND;
 		return terrain;
+	}
+
+	/** Serras no horizonte de uma estrada; a malha é de quem pediu, o material não */
+	createMountains(world: RoadWorld): MountainRange {
+		return new MountainRange(world, this.mountainMaterial);
 	}
 
 	/** Pontes, túneis e guarda-corpos de um trecho da via; a geometria é de quem pediu, o material não */
@@ -488,6 +526,8 @@ export default class Ground {
 		uniforms.nextVergeTint.value.fromArray(next.verge);
 		uniforms.soilTint.value.fromArray(soil.tint);
 		uniforms.soilBare.value.fromArray(soil.bare);
+		uniforms.slopeTint.value.fromArray(soil.slopes);
+		uniforms.nextSlopeTint.value.fromArray(next.slopes);
 		uniforms.nextSoilTint.value.fromArray(next.tint);
 		uniforms.nextSoilBare.value.fromArray(next.bare);
 	}
@@ -523,6 +563,10 @@ export default class Ground {
 				#ifdef USE_RELIEF
 					varying vec3 vRelief;
 				#endif
+				#ifdef USE_TERRAIN
+					attribute float sand;
+					varying float vSand;
+				#endif
 				#ifdef USE_ROAD_GRID
 					attribute vec2 roadCoord;
 					attribute vec4 roadZone;
@@ -538,6 +582,9 @@ export default class Ground {
 				vGroundPosition = (modelMatrix * vec4(position, 1.0)).xyz;
 				#ifdef USE_RELIEF
 					vRelief = normal;
+				#endif
+				#ifdef USE_TERRAIN
+					vSand = sand;
 				#endif
 				#ifdef USE_ROAD_GRID
 					vRoad = roadCoord;
@@ -609,6 +656,7 @@ export default class Ground {
 		this.terrainMaterial.dispose();
 		this.structureMaterial.dispose();
 		this.wireMaterial.dispose();
+		this.mountainMaterial.dispose();
 		this.textures?.dispose();
 		this.textures = null;
 	}

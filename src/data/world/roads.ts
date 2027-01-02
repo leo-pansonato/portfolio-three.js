@@ -24,6 +24,8 @@ export interface RoadShape {
 	/** Inclinação máxima (m por m) e raio mínimo de cristas e vales (m) */
 	readonly maxGrade: number;
 	readonly minVerticalRadius: number;
+	/** Os mesmos limites nas ladeiras e dunas, que são poucas: na crista o carro fica leve, sem decolar */
+	readonly steep: { readonly maxGrade: number; readonly minVerticalRadius: number };
 	/** Curvatura em que a superelevação chega à metade do limite (1/m) */
 	readonly halfBankCurvature: number;
 }
@@ -44,6 +46,7 @@ export const COUNTRY_ROAD: RoadShape = {
 	],
 	maxGrade: 0.07,
 	minVerticalRadius: 1400,
+	steep: { maxGrade: 0.13, minVerticalRadius: 600 },
 	halfBankCurvature: 0.0025,
 };
 
@@ -63,5 +66,6 @@ export const HIGHWAY: RoadShape = {
 	],
 	maxGrade: 0.045,
 	minVerticalRadius: 5000,
+	steep: { maxGrade: 0.1, minVerticalRadius: 700 },
 	halfBankCurvature: 0.0012,
 };

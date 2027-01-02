@@ -23,6 +23,8 @@ export interface Plant {
 export interface PlantingGround {
 	/** Altura (m; NaN onde não há chão) e inclinação do terreno em (x, z) */
 	height(x: number, z: number, slope: { x: number; z: number }): number;
+	/** Areia de duna (0–1), onde nada cria raiz */
+	sand(x: number, z: number): number;
 	/** Distância até o fim do acostamento (m; negativa sobre a via); Infinity longe da estrada */
 	roadClearance(x: number, z: number): number;
 }
@@ -85,6 +87,7 @@ export function scatter(
 					biomes.at(x, blend);
 					if (blend.from !== blend.to)
 						density *= biome === blend.to ? stage(blend.t, 0.35, 1) : 1 - stage(blend.t, 0, 0.65);
+					density *= 1 - ground.sand(x, z);
 					if (chance >= density || ground.roadClearance(x, z) < rule.clearance) continue;
 					const y = ground.height(x, z, slope);
 					if (Number.isNaN(y)) continue;

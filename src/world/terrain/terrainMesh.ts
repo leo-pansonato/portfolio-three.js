@@ -11,6 +11,8 @@ export interface TerrainMeshData {
 	/** x, y, z a partir do canto do quadrado (m) */
 	positions: Float32Array;
 	normals: Float32Array;
+	/** Areia de duna (0–255); null onde não há */
+	sand: Uint8Array | null;
 	indices: Uint16Array;
 }
 
@@ -63,7 +65,7 @@ export function buildTerrainMesh(chunk: TerrainChunk): TerrainMeshData | null {
 			indices[count++] = opposite;
 		}
 	}
-	return count > 0 ? { positions, normals, indices: indices.subarray(0, count) } : null;
+	return count > 0 ? { positions, normals, sand: chunk.grid.sand, indices: indices.subarray(0, count) } : null;
 }
 
 /** Colisores de um pedaço do terreno: um por quadrado de 128 m que é dele */

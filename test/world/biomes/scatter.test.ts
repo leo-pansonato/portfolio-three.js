@@ -9,6 +9,7 @@ const flat: PlantingGround = {
 		slope.x = slope.z = 0;
 		return 3;
 	},
+	sand: () => 0,
 	roadClearance: (_x, z) => Math.abs(z) - 7,
 };
 

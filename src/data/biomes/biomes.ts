@@ -38,6 +38,10 @@ export interface BiomeDefinition {
 	readonly name: string;
 	/** Fator sobre a altura das serras, dos morros e da ondulação */
 	readonly relief: readonly [number, number, number];
+	/** Altura das maiores dunas (m); 0 = não há */
+	readonly dunes: number;
+	/** Altura das serras no horizonte (m) */
+	readonly mountains: number;
 	/** Piso fora da via */
 	readonly ground: SurfaceMaterial;
 	/** Areia que invade as bordas do asfalto e desgaste dele (0–1) */
@@ -47,13 +51,14 @@ export interface BiomeDefinition {
 	/** Plantas baixas em volta da câmera: só enfeite */
 	readonly undergrowth: readonly ScatterRule[];
 	/**
-	 * Chão fora da via: a foto em `public/textures/ground`, o fator sobre a cor dela, a terra nua dos barrancos e o fator
-	 * sobre o cascalho do acostamento
+	 * Chão fora da via: a foto em `public/textures/ground`, o fator sobre a cor dela, a terra nua dos barrancos, as
+	 * encostas das serras ao longe e o fator sobre o cascalho do acostamento
 	 */
 	readonly soil: {
 		readonly texture: string;
 		readonly tint: readonly [number, number, number];
 		readonly bare: readonly [number, number, number];
+		readonly slopes: readonly [number, number, number];
 		readonly verge: readonly [number, number, number];
 	};
 	readonly sky: SkyId;
@@ -67,6 +72,8 @@ export const BIOMES = {
 	campo: {
 		name: "Campo",
 		relief: [1, 1, 1],
+		dunes: 0,
+		mountains: 1000,
 		ground: SURFACES.grass,
 		road: { sand: 0, worn: 0 },
 		scatter: [
@@ -96,6 +103,7 @@ export const BIOMES = {
 			texture: "leafy_grass",
 			tint: [0.34, 0.64, 0.22],
 			bare: [0.17, 0.125, 0.075],
+			slopes: [0.075, 0.125, 0.035],
 			verge: [0.6, 0.73, 0.74],
 		},
 		sky: "nuvens",
@@ -103,6 +111,8 @@ export const BIOMES = {
 	deserto: {
 		name: "Deserto",
 		relief: [0.9, 0.55, 0.7],
+		dunes: 21,
+		mountains: 1100,
 		ground: SURFACES.looseSand,
 		road: { sand: 0.7, worn: 0.7 },
 		scatter: [
@@ -121,12 +131,20 @@ export const BIOMES = {
 			{ ...LOW, model: "rooibos", spacing: 3.2, density: 0.34, clumping: 0.8, scale: [1.2, 2.6] },
 			{ ...LOW, model: "grass", spacing: 1.7, density: 0.2, clumping: 1, scale: [1.2, 2.2] },
 		],
-		soil: { texture: "sandy_gravel_02", tint: [1, 0.8, 0.58], bare: [0.33, 0.19, 0.1], verge: [0.95, 0.8, 0.62] },
+		soil: {
+			texture: "sandy_gravel_02",
+			tint: [1, 0.8, 0.58],
+			bare: [0.33, 0.19, 0.1],
+			slopes: [0.4, 0.25, 0.13],
+			verge: [0.95, 0.8, 0.62],
+		},
 		sky: "deserto",
 	},
 	floresta: {
 		name: "Floresta",
 		relief: [1, 1.25, 1.3],
+		dunes: 0,
+		mountains: 1400,
 		ground: SURFACES.forestFloor,
 		road: { sand: 0, worn: 0.35 },
 		scatter: [
@@ -172,6 +190,7 @@ export const BIOMES = {
 			texture: "forrest_ground_01",
 			tint: [0.36, 0.47, 0.22],
 			bare: [0.13, 0.095, 0.065],
+			slopes: [0.035, 0.07, 0.022],
 			verge: [0.36, 0.45, 0.43],
 		},
 		sky: "nuvens",

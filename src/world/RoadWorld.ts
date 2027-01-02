@@ -13,6 +13,8 @@ import RoadSurface from "./road/RoadSurface";
 import { SurfaceProbe, SurfaceSample } from "./SurfaceProbe";
 import { BuiltStructures, buildStructures } from "./structures/structureMesh";
 import Structures from "./structures/Structures";
+import Dunes from "./terrain/Dunes";
+import Mountains from "./terrain/Mountains";
 import Relief from "./terrain/Relief";
 import Terrain, { TILE_SIZE } from "./terrain/Terrain";
 import TerrainGrid from "./terrain/TerrainGrid";
@@ -80,6 +82,9 @@ export default class RoadWorld implements SurfaceProbe {
 	readonly path: RoadPath;
 	readonly biomes: BiomeMap;
 	readonly structures: Structures;
+	/** Relevo sem a via, as ladeiras e as dunas */
+	readonly relief: Relief;
+	readonly mountains: Mountains;
 	private readonly terrain: Terrain;
 	private readonly chunks = {
 		road: new Map<number, RoadChunk>(),
@@ -100,10 +105,11 @@ export default class RoadWorld implements SurfaceProbe {
 		landscape: LandscapeId = "campo",
 	) {
 		this.biomes = new BiomeMap(seed, landscape);
-		const relief = new Relief(seed, this.biomes);
+		const relief = (this.relief = new Relief(seed, this.biomes));
 		this.path = new RoadPath(seed, relief, shape);
+		this.mountains = new Mountains(seed, this.path, this.biomes);
 		this.structures = new Structures(seed, this.path, relief, shape.halfWidth);
-		this.terrain = new Terrain(this.structures, this.path, shape.halfWidth);
+		this.terrain = new Terrain(this.structures, this.path, shape.halfWidth, new Dunes(seed, this.biomes));
 	}
 
 	/** Pedaços que ainda faltam na vista */
@@ -210,6 +216,7 @@ export default class RoadWorld implements SurfaceProbe {
 	private planting({ grid, kind }: Pick<TerrainChunk, "grid" | "kind">): PlantingGround {
 		return {
 			height: (x, z, slope) => grid.height(x, z, slope),
+			sand: (x, z) => grid.sandAt(x, z),
 			roadClearance: (x, z) => (kind === "cell" ? this.terrain.roadClearance(x, z) : Infinity),
 		};
 	}

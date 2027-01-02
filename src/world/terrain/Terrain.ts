@@ -1,7 +1,10 @@
 import { CELL_SIZE } from "../../core/coordinates";
 import RoadPath, { ROW_STEP } from "../road/RoadPath";
 import { SHOULDER_OFFSET } from "../road/RoadStrip";
-import Structures, { Structure } from "../structures/Structures";
+import { hillAt } from "../road/Hills";
+import { stage } from "../biomes/BiomeMap";
+import Structures, { Landforms, Structure } from "../structures/Structures";
+import Dunes from "./Dunes";
 import TerrainGrid, { Mouth } from "./TerrainGrid";
 
 /** Lado de um quadro distante (m) e as grades (m) de perto e de longe da estrada */
@@ -29,6 +32,10 @@ const HILL_RISE = 1.2;
 const MOUND_SLOPE = 1.5;
 /** Folga (m) em volta do vão do túnel: a diagonal da grade fina, para nenhum triângulo da encosta entrar nele */
 const MOUTH_MARGIN = 3;
+/** As dunas do campo param à beira da via: começam a tantos metros do acostamento e já são inteiras nestes outros */
+const DUNE_CLEARANCE = [3, 84] as const;
+/** Altura de areia em que o chão já é só dela (m) */
+const SAND_DEPTH = 2.5;
 /** Alturas são guardadas em milímetros */
 const QUANTUM = 1000;
 /** Linhas do eixo entre tentativas ao procurar a mais próxima de um ponto, e até onde a tentada pode estar (m) */
@@ -45,6 +52,8 @@ export default class Terrain {
 	private underRoad = false;
 	/** Resultado de `shape`: de que lado da boca de um túnel o ponto está; 0 longe dela */
 	private mouth: Mouth | 0 = 0;
+	/** Resultado de `shape` e `open`: quanto de areia há no ponto (m) */
+	private sand = 0;
 	/** Resultado de `locate`: linha da via mais próxima, quantas linhas à frente dela e o lado e a distância do eixo (m) */
 	private readonly place = { row: 0, along: 0, offset: 0, beyond: 0 };
 
@@ -52,6 +61,7 @@ export default class Terrain {
 		private readonly structures: Structures,
 		private readonly path: RoadPath,
 		halfWidth: number,
+		private readonly dunes: Dunes,
 	) {
 		this.shoulder = halfWidth + SHOULDER_OFFSET;
 	}
@@ -100,7 +110,7 @@ export default class Terrain {
 	buildTile(i: number, j: number): TerrainGrid {
 		const grid = new TerrainGrid(i * TILE_SIZE, j * TILE_SIZE, FAR_STEP, TILE_SIZE / FAR_STEP);
 		const near = this.structures.near(grid.x, grid.x + TILE_SIZE);
-		this.fill(grid, (x, z) => this.structures.height(x, z, near));
+		this.fill(grid, (x, z) => this.open(x, z, near));
 		return grid;
 	}
 
@@ -113,12 +123,15 @@ export default class Terrain {
 			for (let iz = 0; iz < line; iz++, at++) {
 				this.underRoad = false;
 				this.mouth = 0;
+				this.sand = 0;
 				const x = grid.x + (ix - 1) * step;
 				const z = grid.z + (iz - 1) * step;
 				values[at] = Math.round(height(x, z) * QUANTUM) / QUANTUM;
 				if (ix === 0 || iz === 0 || ix > quads + 1 || iz > quads + 1) continue;
 				const point = iz - 1 + (ix - 1) * (quads + 1);
 				if (this.underRoad) covered[point] = 1;
+				if (this.sand > 0)
+					(grid.sand ??= new Uint8Array(covered.length))[point] = 255 * Math.min(1, this.sand / SAND_DEPTH);
 				if (this.mouth) (grid.mouth ??= new Uint8Array(covered.length))[point] = this.mouth;
 			}
 		}
@@ -207,10 +220,19 @@ export default class Terrain {
 		return true;
 	}
 
+	/** Altura do terreno longe da via, com as dunas inteiras */
+	private open(x: number, z: number, near: Landforms, share = 1): number {
+		const dune = share > 0 ? share * this.dunes.height(x, z) : 0;
+		this.sand = dune;
+		for (const hill of near.hills) if (hill.dune) this.sand += hillAt(hill, x, z);
+		return this.structures.height(x, z, near) + dune;
+	}
+
 	/** Altura do terreno em (x, z) moldado às linhas `from` a `to` da via */
-	private shape(x: number, z: number, from: number, to: number, near: readonly Structure[]): number {
-		const natural = this.structures.height(x, z, near);
-		if (!this.locate(x, z, from, to)) return natural;
+	private shape(x: number, z: number, from: number, to: number, near: Landforms): number {
+		if (!this.locate(x, z, from, to)) return this.open(x, z, near);
+		const clear = this.place.beyond - this.shoulder;
+		const natural = this.open(x, z, near, stage(clear, DUNE_CLEARANCE[0], DUNE_CLEARANCE[1]));
 		const { shoulder, path } = this;
 		const { row, along, offset, beyond } = this.place;
 		const edge = shoulder + VERGE;

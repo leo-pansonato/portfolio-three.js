@@ -15,6 +15,8 @@ export default class TerrainGrid {
 	readonly normals: Float32Array;
 	/** Pontos por baixo da estrada: um triângulo só com eles não precisa ser desenhado */
 	readonly covered: Uint8Array;
+	/** Quanto cada ponto é areia solta de duna (0–255); null onde não há */
+	sand: Uint8Array | null = null;
 	/** Perto da boca de um túnel: o ponto é do chão da via ou do morro sobre ela. null onde não há boca */
 	mouth: Uint8Array | null = null;
 
@@ -43,6 +45,14 @@ export default class TerrainGrid {
 		const seen =
 			this.mouth[corner] | this.mouth[corner + 1] | this.mouth[corner + line] | this.mouth[corner + line + 1];
 		return seen === (Mouth.FLOOR | Mouth.ROOF);
+	}
+
+	/** Areia (0–1) no ponto da grade mais próximo de um ponto do mundo dentro do quadrado */
+	sandAt(x: number, z: number): number {
+		if (!this.sand) return 0;
+		const ix = Math.round((x - this.x) / this.step);
+		const iz = Math.round((z - this.z) / this.step);
+		return this.sand[iz + ix * (this.quads + 1)] / 255;
 	}
 
 	/** Altura (m) num ponto do mundo dentro do quadrado, NaN no vão de um túnel; escreve a inclinação (m por m, em x e z) em `slope` */
