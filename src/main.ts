@@ -70,12 +70,13 @@ import {
 	carOf,
 	classPrize,
 	EMPTY_PROGRESS,
+	carRecord,
 	finishRun,
 	runsOfClass,
 } from "./game/progress/progress";
 import { creditsFor, RUN_MODE_IDS } from "./game/scoring/rules";
 import type { RunResult } from "./game/scoring/ScoreRun";
-import { summarize } from "./ui/score/scoreView";
+import { NO_RECORDS, summarize } from "./ui/score/scoreView";
 import { claimWriter } from "./persistence/claimWriter";
 import IndexedDbStorage from "./persistence/IndexedDbStorage";
 import ProgressStore from "./persistence/ProgressStore";
@@ -833,13 +834,17 @@ class Game {
 		});
 	}
 
-	/** Leva ao placar as melhores corridas na classe do carro */
+	/** Leva ao placar as melhores corridas na classe do carro e o recorde dele */
 	private showBestRuns(): void {
 		const index = this.measuredIndex;
 		const { runs } = this.progressStore.getState().progress;
 		const best = { ...EMPTY_PROGRESS.runs };
-		if (index !== null) for (const mode of RUN_MODE_IDS) best[mode] = runsOfClass(runs[mode], classOf(index));
-		this.ui.setBestRuns(best, index);
+		const records = { ...NO_RECORDS };
+		for (const mode of RUN_MODE_IDS) {
+			if (index !== null) best[mode] = runsOfClass(runs[mode], classOf(index));
+			records[mode] = carRecord(runs[mode], this.player.vehicleId);
+		}
+		this.ui.setBestRuns(best, records, index);
 	}
 
 	private async onRunEnd(result: RunResult): Promise<void> {

@@ -3,6 +3,10 @@ import { creditsFor, PassKind, RunMode } from "../../game/scoring/rules";
 import type ScoreRun from "../../game/scoring/ScoreRun";
 import type { RunEnd, RunResult } from "../../game/scoring/ScoreRun";
 
+/** Maior pontuação de um carro em cada modo; 0 sem corrida guardada */
+export type CarRecords = Readonly<Record<RunMode, number>>;
+export const NO_RECORDS: CarRecords = { livre: 0, sprint: 0, competitiva: 0 };
+
 /** Parte discreta do placar; pontos, combo e tempo são lidos da corrida a cada quadro */
 export interface ScoreView {
 	readonly mode: RunMode;
@@ -10,8 +14,6 @@ export interface ScoreView {
 	readonly lightHits: number;
 	/** Fora das faixas a pontuação está por parar; suspensa, já parou */
 	readonly shoulder: "dentro" | "fora" | "suspensa";
-	readonly interior: boolean;
-	readonly manual: boolean;
 	readonly passes: number;
 	readonly lastPass: PassKind | null;
 	readonly lastPassPoints: number;
@@ -44,13 +46,7 @@ export const END_NAMES: Readonly<Record<RunEnd, string>> = {
 };
 
 /** Placar da corrida em curso; devolve `now` se nada mudou e null se não há corrida */
-export function viewScore(
-	now: ScoreView | null,
-	run: ScoreRun,
-	best: readonly RunRecord[],
-	interior: boolean,
-	manual: boolean,
-): ScoreView | null {
+export function viewScore(now: ScoreView | null, run: ScoreRun, best: readonly RunRecord[]): ScoreView | null {
 	if (!run.active) return null;
 	const { mode, lives, lightHits, passes, lastPass, lastPassPoints } = run;
 	const shoulder = run.suspended ? "suspensa" : run.shoulderTime > 0.5 ? "fora" : "dentro";
@@ -61,12 +57,10 @@ export function viewScore(
 		now.lives === lives &&
 		now.lightHits === lightHits &&
 		now.shoulder === shoulder &&
-		now.interior === interior &&
-		now.manual === manual &&
 		now.passes === passes &&
 		now.rank === rank;
 	if (same) return now;
-	return { mode, lives, lightHits, shoulder, interior, manual, passes, lastPass, lastPassPoints, rank };
+	return { mode, lives, lightHits, shoulder, passes, lastPass, lastPassPoints, rank };
 }
 
 /**
@@ -81,6 +75,11 @@ export function summarize(
 ): RunSummary {
 	const record = result.points > (best[0]?.points ?? 0);
 	return { ...result, credits: creditsFor(result.points) + prize, prize, record, index };
+}
+
+/** Quanto da barra a corrida já encheu (0–1): cheia ao alcançar o recorde do carro, vazia se ele ainda não tem um */
+export function recordProgress(points: number, record: number): number {
+	return record > 0 ? Math.min(1, points / record) : 0;
 }
 
 const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

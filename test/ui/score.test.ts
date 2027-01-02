@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import ScoreRun from "../../src/game/scoring/ScoreRun";
-import { formatClock, formatMultiplier, formatPoints, summarize, viewScore } from "../../src/ui/score/scoreView";
+import {
+	formatClock,
+	formatMultiplier,
+	formatPoints,
+	recordProgress,
+	summarize,
+	viewScore,
+} from "../../src/ui/score/scoreView";
 
 const best = [90_000, 20_000].map((points) => ({ points, vehicleId: "bmw_f82", index: 560 }));
 
@@ -14,17 +21,22 @@ function running(points: number): ScoreRun {
 describe("placar da corrida", () => {
 	it("só gera um estado novo quando algo discreto muda", () => {
 		const run = running(1000);
-		const first = viewScore(null, run, best, false, false);
+		const first = viewScore(null, run, best);
 		run.points = 1500;
-		expect(viewScore(first, run, best, false, false)).toBe(first);
+		expect(viewScore(first, run, best)).toBe(first);
 		run.points = 20_001;
-		expect(viewScore(first, run, best, false, false)).toMatchObject({ rank: 1 });
+		expect(viewScore(first, run, best)).toMatchObject({ rank: 1 });
 		run.hit(1);
-		expect(viewScore(first, run, best, false, false)).toMatchObject({ lightHits: 3 });
+		expect(viewScore(first, run, best)).toMatchObject({ lightHits: 3 });
+	});
+
+	it("a barra enche até o recorde do carro e fica vazia sem um", () => {
+		expect([0, 250, 1000, 5000].map((points) => recordProgress(points, 1000))).toEqual([0, 0.25, 1, 1]);
+		expect(recordProgress(500, 0)).toBe(0);
 	});
 
 	it("fora de corrida não há placar", () => {
-		expect(viewScore(null, new ScoreRun(), best, false, false)).toBeNull();
+		expect(viewScore(null, new ScoreRun(), best)).toBeNull();
 	});
 
 	it("o resultado diz os créditos e se é recorde", () => {

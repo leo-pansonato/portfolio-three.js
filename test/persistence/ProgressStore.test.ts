@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { CLASS_PRIZE } from "../../src/game/scoring/rules";
 import {
+	carRecord,
 	classPrize,
 	earn,
 	EMPTY_PROGRESS,
@@ -97,6 +98,17 @@ describe("corrida terminada", () => {
 });
 
 describe("ProgressStore", () => {
+	it("o recorde de cada carro fica guardado, mesmo fora das melhores da classe", () => {
+		let progress = EMPTY_PROGRESS;
+		const run = (vehicleId: string, points: number) =>
+			(progress = finishRun(progress, "livre", { points, vehicleId, index: 560 }));
+		for (const points of [900, 800, 700]) run("bmw_f82", points);
+		for (const points of [100, 300, 200]) run("mercedes_g63", points);
+		const { livre } = progress.runs;
+		expect(livre.map(({ points }) => points)).toEqual([900, 800, 700, 300]);
+		expect(["bmw_f82", "mercedes_g63", "outro"].map((id) => carRecord(livre, id))).toEqual([900, 300, 0]);
+	});
+
 	it("corridas de antes das classes continuam guardadas, à parte", () => {
 		const old = { credits: 5, garage: [], cars: {}, runs: { livre: [{ points: 9000, vehicleId: "bmw_f82" }] } };
 		const opened = openRecord({ version: 4, savedAt: "", progress: old });

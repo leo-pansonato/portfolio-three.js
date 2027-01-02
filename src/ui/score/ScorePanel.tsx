@@ -8,7 +8,16 @@ import { COMBO_TIME, LIGHT_HITS, LIVES, RUN_MODES } from "../../game/scoring/rul
 import type ScoreRun from "../../game/scoring/ScoreRun";
 import ClassBadge from "../ClassBadge";
 import type HudStore from "../HudStore";
-import { END_NAMES, formatClock, formatMultiplier, formatPoints, PASS_NAMES, RunSummary, ScoreView } from "./scoreView";
+import {
+	END_NAMES,
+	formatClock,
+	formatMultiplier,
+	formatPoints,
+	PASS_NAMES,
+	recordProgress,
+	RunSummary,
+	ScoreView,
+} from "./scoreView";
 
 /** Lugares na lista das melhores corridas */
 const BOARD_ROWS = 3;
@@ -54,6 +63,22 @@ function ComboLine({ store }: { store: HudStore }) {
 	return <i ref={ref} className="score-line" />;
 }
 
+/** Parte roxa da barra de pontos: cresce até o recorde do carro */
+function RecordFill({ store }: { store: HudStore }) {
+	const ref = useRef<HTMLElement>(null);
+	useLayoutEffect(() => {
+		const write = () => {
+			const { run } = store;
+			if (!run || !ref.current) return;
+			const filled = recordProgress(run.points, store.getState().carRecords[run.mode]);
+			ref.current.style.transform = `scaleX(${filled.toFixed(4)})`;
+		};
+		write();
+		return store.onFrame(write);
+	}, [store]);
+	return <i ref={ref} />;
+}
+
 function Blocks({ kind, total, left, children }: { kind: string; total: number; left: number; children: ReactNode }) {
 	return (
 		<div className={`score-side score-side--${kind}`}>
@@ -96,8 +121,7 @@ export default function ScorePanel({ store, score }: { store: HudStore; score: S
 						</strong>
 					</div>
 					<div className="score-bar">
-						{score.interior && <i className="score-bonus--interior" />}
-						{score.manual && <i className="score-bonus--manual" />}
+						<RecordFill store={store} />
 						<strong>
 							<Live store={store} read={readPoints} /> PTS
 						</strong>
