@@ -134,8 +134,9 @@ export default class VehicleControl {
 
 		// resposta do volante cai com a velocidade e o retorno acelera
 		const speedFactor = Math.min(Math.abs(state.forwardSpeed) / 100, 1);
-		let effectiveSteerSpeed = config.steerSpeed * (1 - speedFactor * 0.5);
-		let effectiveReturnSpeed = config.steerReturn * (1 + speedFactor * 0.5);
+		const wheelRate = this.steering.wheelRate(input.steerBy);
+		let effectiveSteerSpeed = wheelRate * config.steerSpeed * (1 - speedFactor * 0.5);
+		let effectiveReturnSpeed = wheelRate * config.steerReturn * (1 + speedFactor * 0.5);
 
 		const requested = targetSteering;
 		let slide = 0;

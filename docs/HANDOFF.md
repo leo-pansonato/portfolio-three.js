@@ -7,7 +7,7 @@ Estado para retomar o trabalho sem depender do histórico da conversa. Atualizar
 Pedidos do usuário; valem para o que vier depois.
 
 - **Menu** (ARCHITECTURE §3.5): saíram as abas Testes e Garagem, o pátio, a pista de testes, os atalhos 1 e 2 e a cópia do progresso. Carro e destino só se trocam na garagem, e nenhuma escolha fecha o menu: as de pista valem quando ele fecha. Não recriar aba de testes.
-- **Direção no teclado e no toque** (ARCHITECTURE §3.3): suavização forte foi sentida como atraso. A tecla começa em 30% do esterço e enche em 0,2 s; o controle ficou como estava, aprovado.
+- **Direção no teclado e no toque** (ARCHITECTURE §3.3): suavização forte foi sentida como atraso. A tecla começa em 50% do comando, chega ao fim em 0,08 s e gira o volante do carro 2,5 vezes mais rápido; metade da curva sai em cerca de 0,1 s, e metade disso é do próprio carro. Mais rápido que isso fica arisco acima de 150 km/h. No controle, o usuário pediu uma redução leve: 0,14 s e volante 1,5 vez mais rápido.
 - **Celular:** setas são o padrão.
 
 ## Bloco de 2027-01-01: gráficos realistas
