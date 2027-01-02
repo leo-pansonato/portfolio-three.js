@@ -9,6 +9,7 @@ import { compileMaterials, Priority } from "./gpuWarmup";
 import { ANTIALIASING, GRAPHICS_PRESETS, GraphicsDetail, GraphicsPreset, MOTION_BLUR } from "./graphicsOptions";
 import MotionBlurPass from "./motion/MotionBlurPass";
 import SceneMotion from "./motion/SceneMotion";
+import type { SunShadows } from "./sunShadows";
 
 /** Pós-processamento ligado/desligado e qualidade, lidos da URL */
 export interface PostSettings {
@@ -64,6 +65,7 @@ export default class PostProcessing {
 		readonly options: PostOptions,
 		/** O que se mexeu no quadro, atualizado por quem chama antes de `render` */
 		private readonly motion = new SceneMotion(),
+		sunShadows: SunShadows | null = null,
 	) {
 		const { samples, screen } = ANTIALIASING[options.antialiasing];
 		renderer.getDrawingBufferSize(this.size);
@@ -78,7 +80,7 @@ export default class PostProcessing {
 		const { quality } = MOTION_BLUR[options.motionBlur];
 		if (quality) {
 			this.sceneTarget.depthTexture = new THREE.DepthTexture(this.size.x, this.size.y, THREE.UnsignedIntType);
-			this.motionBlur = new MotionBlurPass(motion, quality, this.sceneTarget, camera);
+			this.motionBlur = new MotionBlurPass(motion, quality, this.sceneTarget, camera, sunShadows);
 		}
 
 		this.passes.push(new RenderPass(scene, camera));
@@ -166,12 +168,19 @@ export default class PostProcessing {
 		const motionBlur = this.motionReady && this.motion.active ? this.motionBlur : null;
 		// juntar as amostras da profundidade custa: só quando alguém vai lê-la
 		sceneTarget.resolveDepthBuffer = motionBlur !== null;
+		// brilhos finos entram depois do desfoque: borrados, virariam manchas
+		const sharp = motionBlur && this.motion.sharp?.visible ? this.motion.sharp : null;
+		if (sharp) sharp.visible = false;
 		let source = sceneTarget;
 		for (const pass of this.passes) {
 			if (!pass.enabled) continue;
 			pass.render(renderer, ready, source, 0, false);
 			if (pass instanceof RenderPass && motionBlur) {
 				motionBlur.render(renderer);
+				if (sharp) {
+					sharp.visible = true;
+					motionBlur.drawSharp(renderer, sharp);
+				}
 				source = motionBlur.output;
 			}
 			if (pass === output) source = ready;

@@ -16,12 +16,23 @@ const BOX_REACH = 110;
 const WHEEL_REACH = 35;
 /** Chave do carro do jogador em `SceneMotion`; as do trânsito são os índices deles */
 const PLAYER_KEY = -1;
+/** O pneu acaba isto acima do piso, para não levar o piso junto (m) */
+const TIRE_LIFT = 0.006;
+/** Sombras de carros mais longe que isto da câmera borram com o piso (m) */
+const SHADOW_REACH = 30;
+/** Chaves das rodas em `SceneMotion`: as do jogador e, a partir de uma por carro, as do trânsito */
+const PLAYER_WHEELS = -10;
+const TRAFFIC_WHEELS = 1000;
+const UP = new THREE.Vector3(0, 1, 0);
 /** O aro fica recuado em relação à lateral do pneu (m) */
 const RIM_INSET = 0.05;
 
 interface CarShape {
 	readonly box: BoxShape;
 	readonly wheel: WheelShape;
+	/** O pneu inteiro, e tudo o que faz sombra, até o piso */
+	readonly tire: BoxShape;
+	readonly shadow: BoxShape;
 }
 
 function shapeOf({ physics }: VehicleDefinition): CarShape {
@@ -31,12 +42,25 @@ function shapeOf({ physics }: VehicleDefinition): CarShape {
 		for (let i = 0; i < hull.length; i += 3) bounds.expandByPoint(point.fromArray(hull, i));
 	bounds.min.add(point.set(-SLACK, CLEARANCE, -MIRRORS));
 	bounds.max.add(point.set(SLACK, SLACK, MIRRORS));
+	const { wheelRadius: radius, treadWidth } = physics;
+	const box = boxOf(bounds);
+	bounds.min.y -= radius;
 	return {
-		box: {
-			center: bounds.getCenter(new THREE.Vector3()),
-			half: bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5),
+		box,
+		wheel: { radius, width: treadWidth - RIM_INSET },
+		tire: {
+			center: new THREE.Vector3(0, TIRE_LIFT / 2, 0),
+			half: new THREE.Vector3(radius, radius - TIRE_LIFT / 2, treadWidth / 2 + SLACK / 2),
+			round: true,
 		},
-		wheel: { radius: physics.wheelRadius, width: physics.treadWidth - RIM_INSET },
+		shadow: boxOf(bounds.expandByScalar(SLACK)),
+	};
+}
+
+function boxOf(bounds: THREE.Box3): BoxShape {
+	return {
+		center: bounds.getCenter(new THREE.Vector3()),
+		half: bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5),
 	};
 }
 
@@ -44,6 +68,11 @@ function shapeOf({ physics }: VehicleDefinition): CarShape {
 export default class MotionLayer extends GameComponent {
 	private readonly shapes = new WeakMap<VehicleDefinition, CarShape>();
 	private readonly wheelPosition = new THREE.Vector3();
+	private readonly wheelPose: { position: THREE.Vector3; quaternion: THREE.Quaternion } = {
+		position: new THREE.Vector3(),
+		quaternion: new THREE.Quaternion(),
+	};
+	private readonly steered = new THREE.Quaternion();
 	private on = false;
 
 	constructor(
@@ -51,6 +80,7 @@ export default class MotionLayer extends GameComponent {
 		private readonly camera: THREE.PerspectiveCamera,
 		private readonly player: Player,
 		private readonly trafficLayer: TrafficLayer,
+		private readonly sun: { readonly direction: THREE.Vector3 },
 	) {
 		super();
 	}
@@ -67,13 +97,33 @@ export default class MotionLayer extends GameComponent {
 		const { motion, camera, player } = this;
 		camera.updateMatrixWorld();
 		motion.begin(deltaTime, camera);
-		const { box, wheel } = this.shapeFor(player.getDefinition());
+		motion.sharp = player.sparksMesh;
+		const { box, wheel, tire, shadow } = this.shapeFor(player.getDefinition());
 		motion.addBox(PLAYER_KEY, player.chassisPose, box);
+		motion.addShadow(player.chassisPose, shadow, this.sun.direction);
 		const { wheels } = player.getTelemetry();
-		player.wheelPoses.forEach(({ worldPosition, worldQuaternion }, i) =>
-			motion.addWheel(worldPosition, worldQuaternion, wheel, wheels[i].angularVelocity),
-		);
+		player.wheelPoses.forEach(({ worldPosition, worldQuaternion, steering }, i) => {
+			this.addTire(PLAYER_WHEELS + i, worldPosition, player.chassisPose.quaternion, tire, steering);
+			motion.addWheel(worldPosition, worldQuaternion, wheel, wheels[i].angularVelocity);
+		});
 		this.addTraffic();
+	}
+
+	/**
+	 * Sem o giro: a borracha é lisa, e ele não se vê
+	 * @param steering esterço (rad)
+	 */
+	private addTire(
+		key: number,
+		position: Readonly<THREE.Vector3>,
+		quaternion: Readonly<THREE.Quaternion>,
+		shape: BoxShape,
+		steering = 0,
+	): void {
+		const { wheelPose, steered } = this;
+		wheelPose.position.copy(position);
+		wheelPose.quaternion.copy(quaternion).multiply(steered.setFromAxisAngle(UP, steering));
+		this.motion.addBox(key, wheelPose, shape);
 	}
 
 	private addTraffic(): void {
@@ -86,14 +136,17 @@ export default class MotionLayer extends GameComponent {
 			const away = pose.position.distanceTo(camera.position);
 			if (away > BOX_REACH) return;
 			const { definition, height } = TRAFFIC_MODELS[car.model];
-			const { box, wheel } = this.shapeFor(definition);
+			const { box, wheel, tire, shadow } = this.shapeFor(definition);
 			motion.addBox(i, pose, box);
+			if (away < SHADOW_REACH) motion.addShadow(pose, shadow, this.sun.direction);
 			if (away > WHEEL_REACH) return;
 			const { wheelRadius } = definition.physics;
-			for (const { position } of definition.wheels.adjustments) {
+			definition.wheels.adjustments.forEach(({ position }, j) => {
 				wheelPosition.set(position.x, wheelRadius - height, position.z).applyQuaternion(pose.quaternion);
-				motion.addWheel(wheelPosition.add(pose.position), pose.quaternion, wheel, car.speed / wheelRadius);
-			}
+				wheelPosition.add(pose.position);
+				this.addTire(TRAFFIC_WHEELS + 4 * i + j, wheelPosition, pose.quaternion, tire);
+				motion.addWheel(wheelPosition, pose.quaternion, wheel, car.speed / wheelRadius);
+			});
 		});
 	}
 

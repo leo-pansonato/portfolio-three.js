@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { HAZE_GLSL } from "./haze";
 import { LAMP_GLSL, tunnelUniforms } from "./tunnelLight";
 
+/** Quanto da luz das lâmpadas o bloom espalha em volta delas */
+const LAMP_HALO = 1;
 /** Lado da foto do concreto (m) */
 const CONCRETE_TILE = 4;
 
@@ -111,7 +113,8 @@ export function createStructureMaterial(uniforms: Record<string, THREE.IUniform>
 			)
 			.replace(
 				"#include <opaque_fragment>",
-				"#include <opaque_fragment>\ngl_FragColor.rgb = haze(gl_FragColor.rgb, vStructureWorld);",
+				"#include <opaque_fragment>\ngl_FragColor.rgb = haze(gl_FragColor.rgb, vStructureWorld);\n" +
+					`// luz espalhada no ar do túnel em volta das lâmpadas (ver \`lightHalo\`)\ngl_FragColor.a += vTrait.y * ${LAMP_HALO.toFixed(1)};`,
 			);
 	};
 	return material;

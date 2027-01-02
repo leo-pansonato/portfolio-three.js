@@ -306,6 +306,7 @@ class Game {
 				this.camera,
 				this.graphics,
 				this.motion,
+				this.lightingManager.sunShadows,
 			);
 		}
 		this.applyShadows();
@@ -364,7 +365,13 @@ class Game {
 			this.physicsManager,
 		);
 		this.cameraController.reducedMotion = this.reducedMotion;
-		this.motionLayer = new MotionLayer(this.motion, this.camera, this.player, this.trafficLayer);
+		this.motionLayer = new MotionLayer(
+			this.motion,
+			this.camera,
+			this.player,
+			this.trafficLayer,
+			this.environment.sun,
+		);
 		this.motionLayer.enabled = this.graphics.motionBlur !== "off";
 		this.opening = new GarageOpening(this.cameraController, this.player, this.dawn);
 		const parked = new ParkedCars(
@@ -557,7 +564,8 @@ class Game {
 		if (graphics !== this.graphics) return;
 		const { options } = this.postProcessing ?? {};
 		if (options && POST_OPTIONS.some((key) => options[key] !== graphics[key])) {
-			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics, this.motion);
+			const { sunShadows } = this.lightingManager;
+			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics, this.motion, sunShadows);
 			await next.compileOutput();
 			await next.compileEffects();
 			if (graphics !== this.graphics) {
