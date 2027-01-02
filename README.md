@@ -78,6 +78,14 @@ O Vite serve em `http://localhost:5173`. Clique na tela para capturar o mouse (p
 
 Funciona com controles de PS5, PS4, Xbox e Nintendo, e com genéricos. A tela troca sozinha entre teclas e botões conforme o que está em uso, com os símbolos do controle ligado. Em Esc > Controles dá para trocar teclas e botões, escolher um esquema, os símbolos e a força da vibração, e ensinar os botões de um controle que o navegador não reconhece. A vibração depende do navegador: Firefox e Safari no iPhone não a oferecem.
 
+### No celular
+
+O jogo reconhece a tela de toque sozinho. Um polegar dirige, o outro cuida dos pedais, e o dedo que desliza de um pedal para o outro não precisa levantar; arrastar na pista move a câmera. Em Esc > Controles > Toque (ou no botão de pausa) há quatro modos de direção (deslizar, volante, setas e inclinar o aparelho), aceleração automática, lados invertidos, tamanho, opacidade e sensibilidade.
+
+- **Android (Chrome):** entra em tela cheia e em paisagem ao tocar em Dirigir. Dá para instalar pela mesma aba.
+- **iPhone:** o Safari não oferece tela cheia nem vibração. Para jogar sem as barras: Compartilhar > Adicionar à Tela de Início.
+- A imagem começa na qualidade Baixa, a 60 quadros, e muda em Vídeo.
+
 ## Build e verificações
 
 | Comando | O que faz |

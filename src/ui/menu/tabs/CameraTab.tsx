@@ -1,6 +1,6 @@
 import { CameraMode } from "../../../data/vehicles";
-import { keyLabel, resolveKeys } from "../../../settings/keys";
 import { SENSITIVITY_RANGE } from "../../../settings/settings";
+import { useControlName } from "../../prompts/Prompt";
 import { Choice, Range, Toggle } from "../controls";
 import { TabProps } from "./TabProps";
 
@@ -12,20 +12,21 @@ const CAMERAS = [
 
 export default function CameraTab({ settings, state }: TabProps) {
 	const { camera } = state;
+	const shortcut = useControlName()("cycleCamera");
 	return (
 		<>
 			<h2>Câmera</h2>
 			<div className="menu-rows">
 				<Choice
 					label="Posição"
-					hint={`Tecla ${keyLabel(resolveKeys(state.keys).cycleCamera[0] ?? "—")} durante o jogo`}
+					hint={shortcut ? `${shortcut} durante o jogo` : undefined}
 					value={camera.mode}
 					options={CAMERAS}
 					onChange={(mode) => settings.set("camera", { mode })}
 				/>
 				<Range
 					label="Sensibilidade"
-					hint="Mouse e analógico direito"
+					hint="Ao olhar em volta"
 					min={SENSITIVITY_RANGE[0]}
 					max={SENSITIVITY_RANGE[1]}
 					step={0.1}

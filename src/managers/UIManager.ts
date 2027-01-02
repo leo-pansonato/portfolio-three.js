@@ -15,7 +15,7 @@ import type SettingsStore from "../settings/SettingsStore";
 import type { HudMode } from "../settings/settings";
 import type { UnitSettings } from "../settings/units";
 import { MenuActions, MountedMenu, mountMenu } from "../ui/menu/mountMenu";
-import type { PadInput } from "../input/InputManager";
+import type { PadInput, TouchInput } from "../input/InputManager";
 import type { PromptSource } from "../ui/prompts/Prompt";
 import type { TelemetryPageId } from "../ui/telemetry/pages";
 import type { GarageControls } from "../ui/garage/GarageScreen";
@@ -60,9 +60,9 @@ export default class UIManager extends GameComponent {
 	}
 
 	/** Monta o HUD de corrida (React) no elemento `#hud` */
-	mountRaceHud(prompts: PromptSource, container = document.getElementById("hud")): void {
+	mountRaceHud(prompts: PromptSource, input: TouchInput, container = document.getElementById("hud")): void {
 		if (!container || this.raceHud) return;
-		this.raceHud = mountHud(container, prompts);
+		this.raceHud = mountHud(container, prompts, input);
 	}
 
 	disposeRaceHud(): void {

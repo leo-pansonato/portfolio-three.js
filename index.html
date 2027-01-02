@@ -4,6 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<title>joguinho three.js</title>
+		<!-- instalado na tela inicial do celular -->
+		<link rel="manifest" href="./manifest.webmanifest" />
+		<link rel="apple-touch-icon" href="./icons/apple-180.png" />
+		<meta name="theme-color" content="#05070c" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+		<meta name="apple-mobile-web-app-title" content="joguinho" />
 		<!-- magia inexplicavel -->
 		<link rel="preload" as="fetch" crossorigin href="./assets/models/bmw_m4_f82.light.glb" />
 		<link rel="preload" as="fetch" crossorigin href="./assets/models/wheel.light.glb" />
@@ -14,6 +22,77 @@
 				margin: 0;
 				background: #05070c;
 				color: #fff;
+				overscroll-behavior: none;
+			}
+			#turn-phone,
+			#image-lost {
+				font:
+					600 18px/1.4 system-ui,
+					sans-serif;
+				text-align: center;
+			}
+			#turn-phone {
+				display: none;
+				position: fixed;
+				inset: 0;
+				z-index: 20;
+				place-content: center;
+				justify-items: center;
+				gap: 20px;
+				background: #05070c;
+			}
+			#turn-phone small {
+				display: none;
+				font-weight: 400;
+				opacity: 0.75;
+			}
+			#turn-phone[data-tap] small {
+				display: block;
+			}
+			#turn-phone svg {
+				width: 72px;
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 2;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+				animation: turn-phone 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+			}
+			@keyframes turn-phone {
+				0%,
+				25% {
+					transform: none;
+				}
+				60%,
+				100% {
+					transform: rotate(-90deg);
+				}
+			}
+			/* a mesma condição de MobilePlatform.ts */
+			@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+				#turn-phone {
+					display: grid;
+				}
+			}
+			#image-lost {
+				max-width: 30em;
+				padding: 28px;
+				border: 0;
+				border-radius: 12px;
+				background: #1b1917;
+				color: inherit;
+			}
+			#image-lost::backdrop {
+				background: #05070c;
+			}
+			#image-lost button {
+				margin-top: 16px;
+				padding: 14px 28px;
+				border: 0;
+				border-radius: 8px;
+				background: #ff7a1f;
+				color: #160a02;
+				font: inherit;
 			}
 			#boot {
 				--u: clamp(0.55px, calc(100vmin / 1080), 2.4px);
@@ -84,6 +163,10 @@
 				.boot-sweep {
 					display: none;
 				}
+				#turn-phone svg {
+					animation: none;
+					transform: rotate(-90deg);
+				}
 			}
 		</style>
 		<script type="module" src="/src/main.ts"></script>
@@ -96,6 +179,22 @@
 		<div id="menu"></div>
 
 		<div id="main"></div>
+
+		<!-- CELULAR EM PÉ (src/app/MobilePlatform) -->
+		<div id="turn-phone">
+			<svg viewBox="0 0 48 48" aria-hidden="true">
+				<rect x="14" y="5" width="20" height="38" rx="4" />
+				<path d="M22 38h4" />
+			</svg>
+			Gire o celular para jogar
+			<small>Se a tela não girar, toque aqui</small>
+		</div>
+
+		<!-- PLACA DE VÍDEO TOMADA PELO SISTEMA (src/main) -->
+		<dialog id="image-lost">
+			<div>O aparelho ficou sem memória para a imagem. Seu progresso está salvo.</div>
+			<button type="button" onclick="location.reload()">Recarregar o jogo</button>
+		</dialog>
 
 		<!-- ANEL DE CARREGAMENTO (src/ui/LoadingRing) -->
 		<div id="boot" role="progressbar" aria-label="Carregando o cenário" aria-valuemin="0" aria-valuemax="100">

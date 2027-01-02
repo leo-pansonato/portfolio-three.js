@@ -235,6 +235,7 @@ export default function TuningScreen({ vehicleId, garage, progress: store, actio
 			ref={rootRef}
 			data-page={page}
 			onPointerMove={(event) => (event.currentTarget.dataset.input = "mouse")}
+			onPointerDown={(event) => (event.currentTarget.dataset.input = "mouse")}
 		>
 			<header className="tuning-top">
 				<div>

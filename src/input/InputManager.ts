@@ -1,4 +1,4 @@
-import DeviceStore from "./DeviceStore";
+import DeviceStore, { InputDevice } from "./DeviceStore";
 import {
 	DEFAULT_INPUT_BINDINGS,
 	DrivingControl,
@@ -11,15 +11,22 @@ import GamepadMenuReader, { MenuCommand } from "./GamepadMenuReader";
 import { DEFAULT_STEERING } from "./steering";
 import { PAD, PadLayout } from "./padLayout";
 import PadReader, { PadState } from "./PadReader";
+import TiltSensor from "./TiltSensor";
+import TouchDriving from "./TouchDriving";
 import { createInputFrame, createLookInput, InputFrame, LookInput } from "./InputFrame";
 
 type ActionHandler = () => void;
 
 /** O que as telas de controle usam da entrada */
-export type PadInput = Pick<InputManager, "device" | "pad" | "capturePadButton">;
+export type PadInput = Pick<InputManager, "device" | "pad" | "capturePadButton" | "emit">;
+/** O que os controles de toque usam dela */
+export type TouchInput = Pick<InputManager, "touch" | "tilt" | "emit">;
 
 /** Janela em que o Esc que soltou o ponteiro ainda pode chegar como tecla (ms) */
 const POINTER_ESCAPE_TIME = 200;
+
+/** O dedo percorre menos tela que o mouse para o mesmo giro da câmera */
+const TOUCH_LOOK = 2.2;
 
 /** Movimento que conta como passar a usar o mouse (px) */
 const MOUSE_TRAVEL = 40;
@@ -42,7 +49,7 @@ const MENU_KEYS: Readonly<Record<string, MenuCommand>> = {
 };
 
 /**
- * Lê teclado, mouse e gamepad. Produz um InputFrame e um LookInput por quadro (update)
+ * Lê teclado, mouse, gamepad e toque. Produz um InputFrame e um LookInput por quadro (update)
  * e emite ações discretas para quem as assinou com on(); não conhece quem as trata.
  */
 export default class InputManager {
@@ -66,7 +73,11 @@ export default class InputManager {
 	onPadPress: (() => void) | null = null;
 
 	/** O que o jogador está usando, para a tela mostrar teclas ou botões */
-	readonly device = new DeviceStore();
+	readonly device: DeviceStore;
+
+	/** Dedos nos controles da tela, que os informa */
+	readonly touch = new TouchDriving();
+	readonly tilt = new TiltSensor();
 
 	/** Recebe o próximo botão do controle no lugar do jogo; null devolve os botões a ele */
 	private onPadButton: ((button: number) => void) | null = null;
@@ -101,8 +112,10 @@ export default class InputManager {
 	private lookYawRate = 0; // rad/s
 	private lookPitchRate = 0;
 
-	constructor(bindings: InputBindings = DEFAULT_INPUT_BINDINGS) {
+	/** @param device o que se espera que o jogador use, até ele usar outro */
+	constructor(bindings: InputBindings = DEFAULT_INPUT_BINDINGS, device: InputDevice = "keys") {
 		this.bindings = bindings;
+		this.device = new DeviceStore(device);
 
 		for (const action of INPUT_ACTIONS) this.handlers.set(action, []);
 		this.mapKeys();
@@ -163,6 +176,7 @@ export default class InputManager {
 		this.menu = open;
 		this.menuReader.reset();
 		if (!open) return;
+		this.touch.reset();
 		this.heldKeys.clear();
 		this.releasePointer();
 	}
@@ -189,7 +203,8 @@ export default class InputManager {
 		this.handlers.get(action)!.push(handler);
 	}
 
-	private emit(action: InputAction): void {
+	/** Chamado também pelos botões da tela */
+	emit(action: InputAction): void {
 		if (this.menu && action !== "togglePause") return;
 		for (const handler of this.handlers.get(action)!) {
 			handler();
@@ -211,7 +226,7 @@ export default class InputManager {
 		);
 
 		document.addEventListener("click", () => {
-			if (this.menu) return;
+			if (this.menu || this.device.getState().device === "touch") return;
 			if (document.pointerLockElement !== document.body) this.lockPointer();
 			else this.releasePointer();
 		});
@@ -228,7 +243,10 @@ export default class InputManager {
 			if (this.pointerLocked && this.menu) this.releasePointer();
 		});
 		// as teclas soltas fora da janela não chegam aqui
-		window.addEventListener("blur", () => this.heldKeys.clear());
+		window.addEventListener("blur", () => {
+			this.heldKeys.clear();
+			this.touch.reset();
+		});
 	}
 
 	/**
@@ -252,6 +270,8 @@ export default class InputManager {
 		// um volante sem mapeamento conhecido dirige, e a câmera fica com outro controle
 		const lookPad = pad?.mapped ? pad : this.pads.otherMapped();
 		if (lookPad) this.processLookStick(lookPad);
+		const touching = this.device.getState().device === "touch";
+		if (touching) this.processTouch();
 
 		// teclado sobrescreve o gamepad
 		this.processKeyboard();
@@ -260,14 +280,15 @@ export default class InputManager {
 		frame.throttle = this.throttle;
 		frame.brake = this.brake;
 		frame.steer = this.right - this.left;
-		frame.steerDigital = this.isKeyHeld("left") || this.isKeyHeld("right");
-		frame.handbrake = this.isControlHeld("handbrake");
-		frame.boost = this.isControlHeld("boost");
+		frame.steerDigital = this.isKeyHeld("left") || this.isKeyHeld("right") || (touching && this.touch.steerDigital);
+		frame.handbrake = this.isControlHeld("handbrake") || (touching && this.touch.isHeld("handbrake"));
+		frame.boost = this.isControlHeld("boost") || (touching && this.touch.isHeld("boost"));
 
 		const look = this.look;
 		look.deltaX = this.mouseDeltaX;
 		look.deltaY = this.mouseDeltaY;
-		look.pointerLocked = this.pointerLocked;
+		look.dragging = this.pointerLocked || touching;
+		look.returning = touching;
 		look.yawRate = this.lookYawRate;
 		look.pitchRate = this.lookPitchRate;
 		look.zoomSteps = this.zoomSteps;
@@ -275,6 +296,23 @@ export default class InputManager {
 		this.mouseDeltaX = 0;
 		this.mouseDeltaY = 0;
 		this.zoomSteps = 0;
+	}
+
+	private processTouch(): void {
+		const { touch, tilt } = this;
+		if (touch.scheme === "inclinar") touch.travel = tilt.travel;
+		const { steer, throttle, brake } = touch;
+		if (steer !== 0) {
+			this.left = Math.max(0, -steer);
+			this.right = Math.max(0, steer);
+		}
+		this.throttle = Math.max(this.throttle, throttle);
+		this.brake = Math.max(this.brake, brake);
+		// o navegador ainda imita o mouse em alguns toques
+		this.mouseDeltaX = touch.lookX * TOUCH_LOOK;
+		this.mouseDeltaY = touch.lookY * TOUCH_LOOK;
+		if (touch.isHeld("look")) this.lastMoveTime = Date.now();
+		touch.lookX = touch.lookY = 0;
 	}
 
 	/** Roda: entalhe de mouse ≈ 1 passo; trackpad soma frações. Limitado a ±1 por evento. */

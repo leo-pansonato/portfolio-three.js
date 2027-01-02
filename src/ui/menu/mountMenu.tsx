@@ -8,6 +8,7 @@ import type { TrackId } from "../../data/world/tracks";
 import type { VehicleFigures } from "../../game/garage/figures";
 import type { Progress } from "../../game/progress/progress";
 import type ProgressStore from "../../persistence/ProgressStore";
+import type { Installation } from "../../app/MobilePlatform";
 import type { ImageCost } from "../../managers/PerformanceManager";
 import type { StructureKind } from "../../world/structures/Structures";
 import type { Stunt } from "../../vehicle/stunts";
@@ -44,6 +45,9 @@ export interface MenuActions {
 	visit(kind: StructureKind): void;
 	/** Faz o controle vibrar, para sentir a força escolhida */
 	testRumble(): void;
+	/** Como pôr o jogo na tela inicial do aparelho; null = já está ou não dá */
+	installation(): Installation;
+	install(): void;
 	/** Mede o que a imagem atual custa à placa de vídeo */
 	measureImage(): Promise<ImageCost>;
 	/** Mostra as ferramentas de desenvolvimento (endereço com `?dev`) */
@@ -82,7 +86,7 @@ export function mountMenu(
 	const prompts = { device: input.device, settings };
 	root.render(
 		<PromptContext value={prompts}>
-			<GarageScreen {...props} garage={garage} />
+			<GarageScreen {...props} garage={garage} input={input} />
 			<PauseMenu {...props} input={input} />
 		</PromptContext>,
 	);
