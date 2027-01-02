@@ -119,13 +119,7 @@ export default class VehicleControl {
 		const config = this.config;
 		const state = this.state;
 		// no controlador, ângulo positivo (em torno de +Y) vira à esquerda
-		const steerInput = this.steering.filter(
-			-input.steer,
-			input.steerDigital,
-			state.forwardSpeed,
-			frontTravelAngle,
-			timeStep,
-		);
+		const steerInput = this.steering.filter(-input.steer, input.steerBy, state.forwardSpeed, timeStep);
 		// manobrando, o comando é o ângulo; em velocidade, uma parte da aderência
 		const free = 1 - Math.min(1, Math.max(0, (state.forwardSpeed - STEER_LIMIT_SPEED[0]) / STEER_LIMIT_RANGE));
 		const wanted = this.steering.angle(steerInput, state.forwardSpeed, frontTravelAngle, !this.steeringHelp);

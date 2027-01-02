@@ -51,7 +51,7 @@ describe("InputManager — InputFrame", () => {
 			throttle: 1,
 			brake: 0,
 			steer: -1,
-			steerDigital: true,
+			steerBy: "keys",
 			handbrake: true,
 			boost: true,
 		});
@@ -66,7 +66,7 @@ describe("InputManager — InputFrame", () => {
 			throttle: 0,
 			brake: 0,
 			steer: 0,
-			steerDigital: false,
+			steerBy: "keys",
 			handbrake: false,
 			boost: false,
 		});
@@ -84,7 +84,7 @@ describe("InputManager — InputFrame", () => {
 		pad.buttons[0].pressed = true;
 		input.update();
 		expect(input.frame.steer).toBeCloseTo(-0.25, 10);
-		expect(input.frame.steerDigital).toBe(false);
+		expect(input.frame.steerBy).toBe("stick");
 		expect(input.frame.throttle).toBe(0.6);
 		expect(input.frame.brake).toBe(0);
 		expect(input.frame.handbrake).toBe(true);

@@ -62,15 +62,15 @@ describe("TouchDriving", () => {
 		expect(touch.travel).toBeLessThan(0.05);
 		touch.up(1);
 		touch.down(1, "steer", 100, 40);
-		touch.move(1, 160, 100); // um quarto de volta para a direita
-		expect(touch.travel).toBeCloseTo(Math.PI / 2 / WHEEL_TRAVEL, 10);
+		touch.move(1, 100 + 60 * Math.SQRT1_2, 100 - 60 * Math.SQRT1_2); // um oitavo de volta para a direita
+		expect(touch.travel).toBeCloseTo(Math.PI / 4 / WHEEL_TRAVEL, 10);
 	});
 
 	it("setas valem como teclas", () => {
 		const touch = new TouchDriving();
 		touch.scheme = "setas";
 		touch.down(1, "left", 50, 300);
-		expect([touch.steer, touch.steerDigital]).toEqual([-1, true]);
+		expect(touch.steer).toBe(-1);
 		touch.down(2, "right", 150, 300);
 		expect(touch.steer).toBe(0);
 		touch.up(2);

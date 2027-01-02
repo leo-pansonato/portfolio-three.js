@@ -1,5 +1,5 @@
 import { VehicleDefinition } from "../../data/vehicles/types";
-import type { InputFrame } from "../../input/InputFrame";
+import { createInputFrame, type InputFrame } from "../../input/InputFrame";
 import type { PhysicsWorld } from "../../physics/PhysicsWorld";
 import DriverAssists, { createAssistSettings } from "../../vehicle/assists/DriverAssists";
 import { DEFAULT_COUNTER_STEER } from "../../vehicle/assists/counterSteer";
@@ -28,7 +28,7 @@ export interface TestDrive {
 
 /** @param world mundo vazio, com passo de 1/60 s */
 export function createTestDrive(world: PhysicsWorld, surface: SurfaceProbe, definition: VehicleDefinition): TestDrive {
-	const input = { throttle: 0, brake: 0, steer: 0, steerDigital: false, handbrake: false, boost: false };
+	const input = createInputFrame();
 	const state = createVehicleState(definition.powertrain.idleRpm);
 	const control = new VehicleControl(definition, state);
 	const physics = new VehiclePhysics(world, surface, definition);

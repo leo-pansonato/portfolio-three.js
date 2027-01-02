@@ -1,5 +1,5 @@
 /** Jeitos de virar o volante no celular */
-export const TOUCH_SCHEMES = ["arrastar", "volante", "setas", "inclinar"] as const;
+export const TOUCH_SCHEMES = ["setas", "arrastar", "volante", "inclinar"] as const;
 export type TouchScheme = (typeof TOUCH_SCHEMES)[number];
 
 /** Onde o dedo encostou: um botão de dirigir, a área do volante ou a pista */
@@ -11,12 +11,12 @@ const ARROWS: readonly TouchTarget[] = ["left", "right"];
 const PEDALS: readonly TouchTarget[] = ["throttle", "brake", "handbrake", "boost"];
 
 /** Caminho do dedo até o fim do volante, ao arrastar (px, no tamanho normal) */
-export const DRAG_TRAVEL = 80;
+export const DRAG_TRAVEL = 60;
 /** Giro do volante na tela até o fim (rad) */
-export const WHEEL_TRAVEL = 1.9;
+export const WHEEL_TRAVEL = 1.5;
 /** Folga no centro e expoente da curva: o começo do movimento é fino */
 const DEADZONE = 0.04;
-const CURVE = 1.35;
+const CURVE = 1.2;
 
 interface Finger {
 	target: TouchTarget;
@@ -121,14 +121,9 @@ export default class TouchDriving {
 		return this.isHeld("brake") ? 1 : 0;
 	}
 
-	/** Setas são tudo ou nada, como as teclas */
-	get steerDigital(): boolean {
-		return this.scheme === "setas";
-	}
-
 	/** Volante (−1 esquerda, +1 direita) */
 	get steer(): number {
-		if (this.steerDigital) return Number(this.isHeld("right")) - Number(this.isHeld("left"));
+		if (this.scheme === "setas") return Number(this.isHeld("right")) - Number(this.isHeld("left"));
 		return shapeTravel(this.travel);
 	}
 

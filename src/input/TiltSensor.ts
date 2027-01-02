@@ -1,5 +1,5 @@
 /** Inclinação que vira o volante até o fim, com sensibilidade 1 (rad) */
-const FULL_TILT = 0.5;
+const FULL_TILT = 0.4;
 /** Constante de tempo do filtro que tira o tremor da mão (s) */
 const SMOOTH_TIME = 0.06;
 /** Sem leitura depois disto, o aparelho não tem o sensor ou o navegador o bloqueou (ms) */

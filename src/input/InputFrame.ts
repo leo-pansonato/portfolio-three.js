@@ -1,3 +1,6 @@
+/** De onde veio o volante: analógico do controle; tecla ou botão, tudo ou nada; ou o dedo e a inclinação do celular */
+export type SteerSource = "stick" | "keys" | "touch";
+
 /**
  * Contrato `InputFrame` (ARCHITECTURE §5): comandos do motorista, normalizados e independentes de dispositivo.
  * Dono: InputManager, que o reescreve uma vez por quadro antes da física; os consumidores só leem.
@@ -10,8 +13,8 @@ export interface InputFrame {
 	brake: number;
 	/** Volante (−1 esquerda, +1 direita) */
 	steer: number;
-	/** `steer` veio de uma tecla: vale −1, 0 ou +1, e quem dirige o carro o suaviza */
-	steerDigital: boolean;
+	/** Por onde se vira, ou se virou por último: quem dirige o carro suaviza cada um a seu modo */
+	steerBy: SteerSource;
 	handbrake: boolean;
 	boost: boolean;
 }
@@ -36,7 +39,7 @@ export interface LookInput {
 }
 
 export function createInputFrame(): InputFrame {
-	return { throttle: 0, brake: 0, steer: 0, steerDigital: false, handbrake: false, boost: false };
+	return { throttle: 0, brake: 0, steer: 0, steerBy: "stick", handbrake: false, boost: false };
 }
 
 export function createLookInput(): LookInput {

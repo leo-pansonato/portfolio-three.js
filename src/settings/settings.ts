@@ -172,7 +172,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 	keys: {},
 	pad: { buttons: {}, symbols: "auto", rumble: 0.7, layouts: {} },
 	touch: {
-		scheme: "arrastar",
+		scheme: "setas",
 		autoThrottle: false,
 		mirrored: false,
 		size: 1,

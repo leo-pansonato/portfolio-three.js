@@ -1,4 +1,5 @@
 import { PacejkaCurve, VehicleDefinition } from "../data/vehicles/types";
+import type { SteerSource } from "../input/InputFrame";
 import { aerodynamicDownforce } from "./aerodynamics";
 import { magicFormula, peakSlip } from "./Tire";
 import { STANDARD_GRAVITY } from "./VehicleTelemetry";
@@ -7,9 +8,15 @@ import { STANDARD_GRAVITY } from "./VehicleTelemetry";
  * Velocidades entre as quais o comando passa de direto a suavizado (m/s): manobrando, só a rapidez do volante limita
  */
 const SMOOTHING_SPEED = [6, 28] as const;
-/** Tempo do centro ao fim do curso em velocidade (s): segurando uma tecla; e com o analógico ou voltando ao centro */
-const PRESS_TIME = 0.5;
-const MOVE_TIME = 0.2;
+/**
+ * Em velocidade, tempo do centro ao fim do curso (s) e parte do comando que vale na hora. A tecla não tem meio curso:
+ * ela já começa virando, senão um toque rápido não faria nada. O dedo é suave por si.
+ */
+const RESPONSE: Readonly<Record<SteerSource, { readonly time: number; readonly start: number }>> = {
+	stick: { time: 0.2, start: 0 },
+	keys: { time: 0.2, start: 0.3 },
+	touch: { time: 0.08, start: 0 },
+};
 /** Parte da aderência dianteira que o comando inteiro pede: no pico exato o pneu já só arrasta */
 const FULL_SHARE = 0.98;
 const TABLE_SIZE = 32;
@@ -42,21 +49,18 @@ export default class SteeringResponse {
 	}
 
 	/**
-	 * Avança a suavização. A tecla é tudo ou nada: em velocidade o comando enche aos poucos, e um toque vira um desvio
-	 * pequeno. Contraesterçar não espera.
+	 * Avança a suavização
 	 * @param input comando do motorista (−1 a 1; positivo vira à esquerda)
-	 * @param digital ele veio de uma tecla
+	 * @param source por onde ele veio
 	 * @param forwardSpeed velocidade para a frente (m/s)
-	 * @param travel direção em que o eixo dianteiro anda (rad; positiva à esquerda)
 	 * @returns o comando suavizado
 	 */
-	filter(input: number, digital: boolean, forwardSpeed: number, travel: number, dt: number): number {
+	filter(input: number, source: SteerSource, forwardSpeed: number, dt: number): number {
 		const [slow, fast] = SMOOTHING_SPEED;
 		const smoothing = Math.min(1, Math.max(0, (forwardSpeed - slow) / (fast - slow)));
-		const centering = this.command * (input - this.command) < 0;
-		const pressing = digital && !centering ? 1 - this.recovery(Math.sign(input) * travel) : 0;
-		const time = smoothing * (MOVE_TIME + (PRESS_TIME - MOVE_TIME) * pressing);
-		const step = time > 0 ? (dt * this.speed) / time : Infinity;
+		const { time, start } = RESPONSE[source];
+		const step = smoothing > 0 ? (dt * this.speed) / (smoothing * time) : Infinity;
+		if (start > 0 && Math.sign(input) * this.command < start * Math.abs(input)) this.command = start * input;
 		this.command += Math.min(step, Math.max(-step, input - this.command));
 		return this.command;
 	}
@@ -78,15 +82,12 @@ export default class SteeringResponse {
 		// o que o eixo anda para esse lado além da própria curva: o carro está atravessado, e contraesterçar chega ao
 		// pico de aderência a partir dali
 		const sliding = Math.max(0, side * travel - turning);
-		const rear = lookup(this.rearSlip, share) * (1 - this.recovery(sliding));
+		// 1 a partir da deriva do pico
+		const recovery = Math.min(1, sliding / this.frontSlip[TABLE_SIZE]);
+		const rear = lookup(this.rearSlip, share) * (1 - recovery);
 		let angle = turning + lookup(this.frontSlip, share) - rear + share * sliding;
 		if (toLock) angle += share * share * share * Math.max(0, maxSteerVal - angle);
 		return side * Math.min(share * maxSteerVal, angle);
-	}
-
-	/** Quanto (0–1) o carro escorrega para o lado do comando: 1 a partir da deriva do pico */
-	private recovery(sliding: number): number {
-		return Math.min(1, Math.max(0, sliding / this.frontSlip[TABLE_SIZE]));
 	}
 }
 

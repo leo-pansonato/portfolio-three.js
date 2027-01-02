@@ -130,6 +130,14 @@ describe("SettingsStore", () => {
 			expect(after.graphics.quality).toBe("alta");
 		});
 
+		it("o deslize que era o padrão vira setas uma vez só; escolhido depois, fica", () => {
+			const scheme = (version: number, touch: object) =>
+				new SettingsStore(saved({ graphics, touch }, version), HANDHELD_SETTINGS).getState().touch.scheme;
+			expect(scheme(1, { scheme: "arrastar" })).toBe("setas");
+			expect(scheme(1, { scheme: "volante" })).toBe("volante");
+			expect(scheme(2, { scheme: "arrastar" })).toBe("arrastar");
+		});
+
 		it("no computador, a imagem guardada não muda", () => {
 			expect(new SettingsStore(saved({ graphics })).getState().graphics.quality).toBe("alta");
 		});

@@ -6,9 +6,9 @@ import type { MenuActions } from "../mountMenu";
 import { TabProps } from "./TabProps";
 
 const SCHEMES: readonly { value: TouchScheme; label: string; hint: string }[] = [
+	{ value: "setas", label: "Setas", hint: "Um botão para cada lado" },
 	{ value: "arrastar", label: "Deslizar", hint: "Encoste o polegar e leve-o para os lados" },
 	{ value: "volante", label: "Volante", hint: "Gire o volante na tela" },
-	{ value: "setas", label: "Setas", hint: "Um botão para cada lado" },
 	{ value: "inclinar", label: "Inclinar", hint: "Vire o aparelho como um volante" },
 ];
 

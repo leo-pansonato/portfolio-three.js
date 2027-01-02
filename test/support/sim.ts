@@ -1,4 +1,4 @@
-import { InputFrame } from "../../src/input/InputFrame";
+import { InputFrame, SteerSource } from "../../src/input/InputFrame";
 
 /**
  * Contrato entre os cenários de referência e uma implementação de física.
@@ -66,8 +66,8 @@ export class ScriptedInput implements Readonly<InputFrame> {
 		return this.analog.steer ?? (this.state.right ? 1 : 0) - (this.state.left ? 1 : 0);
 	}
 
-	get steerDigital(): boolean {
-		return this.analog.steer === undefined;
+	get steerBy(): SteerSource {
+		return this.analog.steer === undefined ? "keys" : "stick";
 	}
 
 	get handbrake(): boolean {

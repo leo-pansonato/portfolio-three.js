@@ -28,7 +28,7 @@ describe("InputManager — toque", () => {
 			throttle: 1,
 			brake: 0,
 			steer: 1,
-			steerDigital: true,
+			steerBy: "keys",
 			handbrake: false,
 			boost: true,
 		});

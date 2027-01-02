@@ -211,7 +211,7 @@ export default class GarageVisit {
 		}
 		if (!this.choosing && !this.swapping) return;
 		frame.throttle = frame.brake = frame.steer = 0;
-		frame.boost = frame.steerDigital = false;
+		frame.boost = false;
 		frame.handbrake = true;
 	}
 
