@@ -106,7 +106,7 @@ export const BIOMES = {
 			slopes: [0.075, 0.125, 0.035],
 			verge: [0.6, 0.73, 0.74],
 		},
-		sky: "nuvens",
+		sky: "tarde",
 	},
 	deserto: {
 		name: "Deserto",
@@ -193,7 +193,7 @@ export const BIOMES = {
 			slopes: [0.035, 0.07, 0.022],
 			verge: [0.36, 0.45, 0.43],
 		},
-		sky: "nuvens",
+		sky: "tarde",
 	},
 } as const satisfies Record<string, BiomeDefinition>;
 

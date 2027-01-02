@@ -4,6 +4,7 @@ import { CSMHelper } from "three/addons/csm/CSMHelper.js";
 import type { Sun } from "../components/Environment";
 import GameComponent from "../components/GameComponent";
 import { disposeObjects } from "../render/disposeObjects";
+import { updateShadowView } from "../render/shadowView";
 import type { SunShadows } from "../render/sunShadows";
 import { devMode } from "./DevModeManager";
 
@@ -165,6 +166,7 @@ export default class LightingManager extends GameComponent {
 			const aspectChange = Math.abs(this.camera.aspect / this.frustumAspect - 1);
 			if (fovChange > 0.02 || aspectChange > 0.02) this.updateFrustums();
 			this.csm.update();
+			updateShadowView(this.camera);
 			this.scheduleShadows(this.csm.lights);
 		}
 
