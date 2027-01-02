@@ -35,6 +35,29 @@ function skipDarkSun(): void {
 	);
 }
 
+/** As cinco leituras suaves de cada sombra, no shader do Three.js */
+const SOFT_TAPS =
+	/shadow = \(\s*(?:texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( \d, 5, phi \)[^;]*)\) \* 0\.2;/;
+
+/** No celular, três leituras por ponto em vez de cinco. Vale para todos os materiais compilados depois */
+function useFewerTaps(): void {
+	const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
+	const tap = (i: number) =>
+		`texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( ${i}, 3, phi ) * radius, shadowCoord.z ) )`;
+	const lighter = chunk.replace(SOFT_TAPS, `shadow = ( ${[0, 1, 2].map(tap).join(" + ")} ) / 3.0;`);
+	if (lighter === chunk && !chunk.includes("vogelDiskSample( 0, 3, phi )"))
+		throw new Error("As sombras do Three.js mudaram: reveja src/managers/LightingManager.ts");
+	THREE.ShaderChunk.shadowmap_pars_fragment = lighter;
+}
+
+/** Mapa de sombra como o que o Three.js cria, com um canal de cor em vez de quatro: ninguém lê a cor, só a profundidade */
+function createShadowMap(size: number): THREE.WebGLRenderTarget {
+	const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+	depthTexture.compareFunction = THREE.LessEqualCompare;
+	depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
+	return new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture });
+}
+
 /**
  * Gerenciador de iluminação com CSM
  */
@@ -73,13 +96,22 @@ export default class LightingManager extends GameComponent {
 		lightFar: 600,
 	};
 
-	/** @param sun consultado a cada quadro */
+	/**
+	 * @param sun consultado a cada quadro
+	 * @param light para o celular: três cascatas em vez de quatro, e menos leituras por ponto
+	 */
 	constructor(
 		scene: THREE.Scene,
 		camera: THREE.PerspectiveCamera,
 		private readonly sun: Readonly<Sun>,
+		light = false,
 	) {
 		super();
+		if (light) {
+			this.config.cascades = 3;
+			this.config.cascadeSplits = [14, 64, 200];
+			useFewerTaps();
+		}
 		this.scene = scene;
 		this.camera = camera;
 		this.setupCSM();
@@ -119,6 +151,7 @@ export default class LightingManager extends GameComponent {
 			light.shadow.bias = shadowBias ?? 0;
 			light.shadow.radius = shadowRadius;
 		});
+		this.createShadowMaps();
 		this.updateFrustums();
 	}
 
@@ -262,25 +295,37 @@ export default class LightingManager extends GameComponent {
 		}
 	}
 
-	/** Lado de cada mapa de sombra (px); o mapa é recriado no próximo quadro */
+	private createShadowMaps(): void {
+		const { shadowMapSize = 2048 } = this.config;
+		for (const { shadow } of this.csm!.lights) {
+			shadow.map = createShadowMap(shadowMapSize);
+			shadow.needsUpdate = true;
+		}
+	}
+
+	/** Lado de cada mapa de sombra (px) */
 	setShadowMapSize(size: number): void {
 		if (size === this.config.shadowMapSize || !this.csm) return;
 		this.config.shadowMapSize = size;
 		this.csm.shadowMapSize = size;
 		for (const { shadow } of this.csm.lights) {
 			shadow.mapSize.set(size, size);
+			shadow.map?.depthTexture?.dispose();
 			shadow.dispose();
-			shadow.map = null;
 		}
+		this.createShadowMaps();
 		this.updateFrustums();
 	}
 
-	/** Até onde há sombra (m); as duas cascatas de perto não mudam */
+	/** Até onde há sombra (m); só as duas últimas cascatas mudam */
 	setShadowDistance(distance: number): void {
 		const { config, csm } = this;
 		if (distance === config.maxFar || !csm) return;
-		const [near, middle] = config.cascadeSplits;
-		config.cascadeSplits = [near, middle, Math.round(4.525 * Math.sqrt(distance)), distance];
+		config.cascadeSplits = [
+			...config.cascadeSplits.slice(0, -2),
+			Math.round(4.525 * Math.sqrt(distance)),
+			distance,
+		];
 		config.maxFar = csm.maxFar = distance;
 		for (const light of csm.lights) light.shadow.camera.far = Math.max(600, 3 * distance);
 		this.updateFrustums();

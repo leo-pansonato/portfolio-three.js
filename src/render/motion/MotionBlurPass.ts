@@ -485,6 +485,8 @@ export default class MotionBlurPass {
 	private fill(renderer: THREE.WebGLRenderer, material: THREE.Material, target: THREE.WebGLRenderTarget): void {
 		this.quad.material = material;
 		renderer.setRenderTarget(target);
+		// a imagem cobre tudo, mas sem limpar a placa do celular leria antes a anterior
+		renderer.clearColor();
 		this.quad.render(renderer);
 	}
 

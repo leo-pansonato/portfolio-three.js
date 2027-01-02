@@ -21,6 +21,8 @@ export default class SampledEngine {
 	private rpm: AudioParam | null = null;
 	private load: AudioParam | null = null;
 	private activeUrl: string | null = null;
+	/** Último nível pedido */
+	private gain = 0;
 	private disposed = false;
 
 	constructor(
@@ -57,7 +59,10 @@ export default class SampledEngine {
 		if (!this.rpm || !this.load) return;
 		this.rpm.value = rpm;
 		this.load.value = load;
-		this.output.gain.setTargetAtTime(this.activeUrl ? gain : 0, this.context.currentTime, GAIN_TIME);
+		const target = this.activeUrl ? gain : 0;
+		if (target === this.gain) return;
+		this.gain = target;
+		this.output.gain.setTargetAtTime(target, this.context.currentTime, GAIN_TIME);
 	}
 
 	/** Toca o evento na rotação dada (a partida, na rotação gravada) */

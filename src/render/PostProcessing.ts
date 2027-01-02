@@ -10,6 +10,7 @@ import { ANTIALIASING, GRAPHICS_PRESETS, GraphicsDetail, GraphicsPreset, MOTION_
 import MotionBlurPass from "./motion/MotionBlurPass";
 import SceneMotion from "./motion/SceneMotion";
 import type { SunShadows } from "./sunShadows";
+import { discardSamples } from "./tileMemory";
 
 /** Pós-processamento ligado/desligado e qualidade, lidos da URL */
 export interface PostSettings {
@@ -175,6 +176,7 @@ export default class PostProcessing {
 		for (const pass of this.passes) {
 			if (!pass.enabled) continue;
 			pass.render(renderer, ready, source, 0, false);
+			if (pass instanceof RenderPass) discardSamples(renderer, sceneTarget);
 			if (pass instanceof RenderPass && motionBlur) {
 				motionBlur.render(renderer);
 				if (sharp) {

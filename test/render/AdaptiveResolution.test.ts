@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import AdaptiveResolution from "../../src/render/AdaptiveResolution";
 
-/** Simula `seconds` de jogo; `frameTime` recebe a escala atual (s) */
-function run(resolution: AdaptiveResolution, seconds: number, frameTime: (scale: number) => number): number {
+/** Simula `seconds` de jogo; `frameTime` recebe a escala e o instante (s); `workTime` é o do processador (s) */
+function run(
+	resolution: AdaptiveResolution,
+	seconds: number,
+	frameTime: (scale: number, time: number) => number,
+	workTime = 0.004,
+): number {
 	let changes = 0;
 	for (let time = 0; time < seconds;) {
-		const dt = frameTime(resolution.scale);
+		const dt = frameTime(resolution.scale, time);
 		time += dt;
-		if (resolution.update(dt)) changes++;
+		if (resolution.update(dt, workTime)) changes++;
 	}
 	return changes;
 }
@@ -45,10 +50,27 @@ describe("AdaptiveResolution", () => {
 	});
 
 	it("desfaz a redução quando o limite é a CPU ou um monitor de 30 Hz", () => {
+		const limits = [
+			{ frame: 1 / 30, work: 0.004 },
+			{ frame: 0.026, work: 0.022 },
+		];
+		for (const { frame, work } of limits) {
+			const resolution = new AdaptiveResolution();
+			run(resolution, 15, () => frame, work);
+			expect(resolution.scale).toBe(1);
+			expect(run(resolution, 300, () => frame, work)).toBeLessThanOrEqual(10);
+			expect(resolution.scale).toBe(1);
+		}
+	});
+
+	it("celular que esquenta enquanto se mede não volta à resolução cheia", () => {
 		const resolution = new AdaptiveResolution();
-		run(resolution, 15, () => 1 / 30);
-		expect(resolution.scale).toBe(1);
-		expect(run(resolution, 300, () => 1 / 30)).toBeLessThanOrEqual(10);
-		expect(resolution.scale).toBe(1);
+		// a placa de vídeo perde metade da força em 10 s, e metade do custo não depende da resolução
+		const hot = (scale: number, time: number) => 0.022 * (1 + Math.min(1, time / 10)) * (0.5 + 0.5 * scale * scale);
+		run(resolution, 15, hot);
+		for (let i = 0; i < 30; i++) {
+			run(resolution, 5, (scale) => hot(scale, 10));
+			expect(resolution.scale).toBeLessThan(0.8);
+		}
 	});
 });

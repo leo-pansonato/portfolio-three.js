@@ -49,6 +49,7 @@ export default class PerformanceManager {
 	constructor(
 		private readonly renderer: THREE.WebGLRenderer,
 		private readonly describe: () => Record<string, unknown>,
+		private readonly soundDelay: () => number | null = () => null,
 	) {
 		this.gpuTimer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext);
 		// um quadro tem vários passes; a contagem é a soma deles
@@ -127,6 +128,7 @@ export default class PerformanceManager {
 		drawCalls: this.drawCalls,
 		triangles: this.triangles,
 		heapMB: readHeap(),
+		soundDelayMs: this.soundDelay(),
 		resolution: [this.renderer.domElement.width, this.renderer.domElement.height],
 	});
 

@@ -28,6 +28,8 @@ export default class BodyContactSampler {
 	private loops: Record<"rub" | "gouge", Loop> | null = null;
 	/** Última variação tocada: a próxima é sempre outra */
 	private lastStart = -1;
+	/** Sem raspagem desde o último quadro: nada a mudar */
+	private silent = true;
 	private disposed = false;
 
 	constructor(
@@ -78,8 +80,11 @@ export default class BodyContactSampler {
 	 */
 	setScrape(contact: Readonly<ScrapeContact>, pan: number): void {
 		if (!this.loops) return;
-		const now = this.context.currentTime;
 		const { rate, cutoff } = scrapeSound(contact, this.scrape);
+		const silent = this.scrape.rub === 0 && this.scrape.gouge === 0;
+		if (silent && this.silent) return;
+		this.silent = silent;
+		const now = this.context.currentTime;
 		for (const name of ["rub", "gouge"] as const) {
 			const { source, gain } = this.loops[name];
 			gain.gain.setTargetAtTime(LEVEL.scrape * this.scrape[name], now, SCRAPE_TIME);

@@ -130,9 +130,11 @@ const PARS = /* glsl */ `
 		wide = texture2D(macroMap, vec2(p.x - p.y, p.x + p.y) / 512.0);
 	}
 
+	uniform float tileSoft;
+
 	/** Mistura das duas orientações; longe, onde a foto já é só a cor média, quase todo ponto lê uma só */
 	float tileBlend(float patch_, vec2 pixel) {
-		float soft = 0.15 * (1.0 - 0.9 * smoothstep(0.1, 0.5, max(pixel.x, pixel.y)));
+		float soft = tileSoft * (1.0 - 0.9 * smoothstep(0.1, 0.5, max(pixel.x, pixel.y)));
 		return smoothstep(0.5 - soft, 0.5 + soft, patch_);
 	}
 
@@ -315,6 +317,8 @@ export default class Ground {
 	private readonly wireMaterial = createWireMaterial();
 	private readonly mountainMaterial: THREE.ShaderMaterial;
 	private textures: GroundTextures | null = null;
+	/** Distância em que um desvio de 1 m no relevo ocupa meio pixel numa tela de 1080 linhas (m) */
+	seenFrom = 2000;
 	/** Cascalho do acostamento das vias; sem ele, a foto do plano */
 	private verge: AsphaltSet | null = null;
 	private concrete: AsphaltSet | null = null;
@@ -341,6 +345,8 @@ export default class Ground {
 		nextVergeTint: { value: new THREE.Vector3(1, 1, 1) },
 		/** Faixas pintadas nas vias */
 		roadLanes: { value: 2 },
+		/** Largura da mistura entre as duas orientações da foto; dentro dela, cada ponto lê as duas */
+		tileSoft: { value: 0.15 },
 	};
 	/** As vias têm acostamento próprio */
 	private readonly roadUniforms = {
@@ -391,6 +397,12 @@ export default class Ground {
 	hidePlane(roadLanes = 2): void {
 		this.mesh.visible = false;
 		this.uniforms.roadLanes.value = roadLanes;
+	}
+
+	/** Para o celular: menos pontos do chão leem a foto nas duas orientações, e o relevo se simplifica mais perto */
+	lighten(): void {
+		this.seenFrom = 800;
+		this.uniforms.tileSoft.value = 0.05;
 	}
 
 	private createMaterial(...defines: string[]): THREE.MeshStandardMaterial {

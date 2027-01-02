@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { TRAFFIC_LEVELS, TrafficLevel } from "../data/traffic/trafficCars";
 import Traffic from "../game/traffic/Traffic";
 import { PhysicsBody, PhysicsWorld } from "../physics/PhysicsWorld";
-import { createTrafficMaterials } from "../render/trafficMaterial";
+import { createTrafficMaterials, TRAFFIC_FADE, TrafficFade, TrafficMaterials } from "../render/trafficMaterial";
 import TrafficView from "../render/TrafficView";
 import type RoadWorld from "../world/RoadWorld";
 import GameComponent from "./GameComponent";
@@ -13,7 +13,7 @@ export default class TrafficLayer extends GameComponent {
 	/** Impulso trocado entre o jogador e o trânsito neste quadro (N·s) */
 	hitImpulse = 0;
 	private view: TrafficView | null = null;
-	private readonly materials = createTrafficMaterials();
+	private readonly materials: TrafficMaterials;
 	/** Uma malha de cada variante de shader, para compilar antes de o trânsito aparecer */
 	readonly samples = new THREE.Group();
 
@@ -22,8 +22,10 @@ export default class TrafficLayer extends GameComponent {
 		private readonly physicsWorld: PhysicsWorld,
 		private readonly camera: THREE.Camera,
 		private readonly driverBody: () => PhysicsBody,
+		private readonly fade: TrafficFade = TRAFFIC_FADE,
 	) {
 		super();
+		this.materials = createTrafficMaterials(fade);
 		const geometry = new THREE.PlaneGeometry();
 		const white = new Float32Array(3 * geometry.attributes.position.count).fill(1);
 		geometry.setAttribute("color", new THREE.BufferAttribute(white, 3));
@@ -43,7 +45,7 @@ export default class TrafficLayer extends GameComponent {
 		const { cars } = TRAFFIC_LEVELS[level];
 		if (!world || cars === 0) return;
 		this.traffic = new Traffic(this.physicsWorld, world, cars, seed, this.driverBody);
-		this.view = new TrafficView(this.scene, this.traffic, this.materials, this.camera);
+		this.view = new TrafficView(this.scene, this.traffic, this.materials, this.camera, this.fade);
 	}
 
 	update(deltaTime: number): void {

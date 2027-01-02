@@ -61,6 +61,8 @@ export default class BloomPass extends UnrealBloomPass {
 		const draw = (material: THREE.Material, target: THREE.WebGLRenderTarget) => {
 			this.quad.material = material;
 			renderer.setRenderTarget(target);
+			// o desenho cobre tudo: sem isto, a placa do celular busca na memória a imagem anterior
+			renderer.clearColor();
 			this.quad.render(renderer);
 		};
 		const { autoClear } = renderer;

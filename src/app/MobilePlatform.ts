@@ -10,7 +10,8 @@ const PHONE_UPRIGHT = "(pointer: coarse) and (orientation: portrait) and (max-wi
 
 /** Celular ou tablet: o dedo é o ponteiro principal */
 export function isHandheld(): boolean {
-	return window.matchMedia("(pointer: coarse)").matches;
+	// nos testes não há janela
+	return globalThis.matchMedia?.("(pointer: coarse)").matches ?? false;
 }
 
 /**
