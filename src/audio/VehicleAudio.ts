@@ -2,6 +2,7 @@ import { VehicleDefinition } from "../data/vehicles/types";
 import { Viewpoint } from "../camera/viewpoint";
 import { PhysicsBody } from "../physics/PhysicsWorld";
 import { VehicleTelemetry } from "../vehicle/VehicleTelemetry";
+import AudioDelay from "./AudioDelay";
 import BodyContactSampler from "./BodyContactSampler";
 import CabinAcoustics from "./CabinAcoustics";
 import ContactImpactDetector, { ContactEventSource } from "./ContactImpactDetector";
@@ -51,6 +52,8 @@ const CONTEXT_OPTIONS: AudioContextOptions = { sampleRate: 48000, latencyHint: "
 /** Constante de tempo do volume geral ao calar e voltar (s) e espera até suspender, já em silêncio (ms) */
 const FADE_TIME = 0.025;
 const SUSPEND_DELAY = 150;
+/** Pausa que esvazia a fila de som do Safari (ms) */
+const RESYNC_TIME = 80;
 /** Duração da amostra de som ao mexer num volume com o jogo pausado (ms) */
 const PREVIEW_TIME = 1200;
 /** Batida que abaixa o motor por um instante: quanto (fração, na mais forte) e constantes de tempo (s) */
@@ -84,7 +87,7 @@ export default class VehicleAudio {
 	private air!: SoundSource;
 	private surface: AudioWorkletNode | null = null;
 	/** Parâmetro do worklet e o campo de `params` que o alimenta */
-	private surfaceParams: { param: AudioParam; name: keyof VehicleSoundParams }[] = [];
+	private surfaceParams: { param: AudioParam; name: keyof VehicleSoundParams; sent: number }[] = [];
 	private sampledEngine: SampledEngine | null = null;
 	private body: BodyContactSampler | null = null;
 
@@ -95,6 +98,9 @@ export default class VehicleAudio {
 	private definition: Readonly<VehicleDefinition> | null = null;
 	private readonly stage = new SoundStage();
 	private readonly hearing: Hearing = { gain: 0, cutoff: 0, pan: 0 };
+	/** Só no Safari e nos navegadores do iPhone, que têm o mesmo motor: nos outros, um engasgo não deixa atraso */
+	private readonly delay = navigator.vendor.startsWith("Apple") ? new AudioDelay() : null;
+	private resyncTimer = 0;
 	/** Batida nova neste quadro (0–1), com ou sem som */
 	impact = 0;
 	private readonly impacts = new ContactImpactDetector();
@@ -158,6 +164,7 @@ export default class VehicleAudio {
 		const context = this.context;
 		const impact = (this.impact = this.impacts.update(this.contacts, this.vehicle.physics.chassisBody, deltaTime));
 		if (!context || context.state !== "running") return;
+		if (this.delay?.update(performance.now() / 1000, context.currentTime)) this.resync(context);
 
 		const definition = this.vehicle.getDefinition();
 		const telemetry = this.vehicle.getTelemetry();
@@ -177,7 +184,10 @@ export default class VehicleAudio {
 		if (event) sampled.play(event, rpm);
 
 		computeVehicleSound(telemetry, definition, this.params);
-		for (const { param, name } of this.surfaceParams) param.value = this.params[name];
+		for (const surface of this.surfaceParams) {
+			const value = this.params[surface.name];
+			if (value !== surface.sent) surface.param.value = surface.sent = value;
+		}
 		this.stage.update(this.listener, this.vehicle.chassisPose, definition.physics.size.x, this.viewpoint);
 		this.placeSources();
 		if (impact > 0) this.duckEngine(this.body!.hit(impact, this.stage.panTo(this.impacts.impactPoint)));
@@ -196,6 +206,7 @@ export default class VehicleAudio {
 	dispose(): void {
 		window.clearTimeout(this.previewTimer);
 		window.clearTimeout(this.suspendTimer);
+		window.clearTimeout(this.resyncTimer);
 		window.removeEventListener("keydown", this.startBound);
 		window.removeEventListener("pointerdown", this.startBound);
 		window.removeEventListener("pointerup", this.startBound);
@@ -240,9 +251,23 @@ export default class VehicleAudio {
 			this.masterBus.gain.setTargetAtTime(0, context.currentTime, FADE_TIME);
 			this.suspendTimer = window.setTimeout(() => void context.suspend(), SUSPEND_DELAY);
 		} else {
+			if (context.state !== "running") this.delay?.reset(performance.now() / 1000);
 			void context.resume();
 			this.applyVolumes();
 		}
+	}
+
+	/** Atraso do som em relação à imagem (ms); null onde não se acumula */
+	get delayMs(): number | null {
+		return this.delay && this.context ? 1000 * this.delay.seconds : null;
+	}
+
+	/** Esvazia a fila de som pronto: parar e voltar é o único jeito que o navegador oferece */
+	private resync(context: AudioContext): void {
+		this.delay!.reset(performance.now() / 1000);
+		window.clearTimeout(this.resyncTimer);
+		void context.suspend();
+		this.resyncTimer = window.setTimeout(() => this.applySuspension(), RESYNC_TIME);
 	}
 
 	private get silent(): boolean {
@@ -338,7 +363,7 @@ export default class VehicleAudio {
 		);
 		this.surface = node;
 		for (const name of Object.keys(this.params) as (keyof VehicleSoundParams)[]) {
-			this.surfaceParams.push({ param: node.parameters.get(name)!, name });
+			this.surfaceParams.push({ param: node.parameters.get(name)!, name, sent: NaN });
 		}
 	}
 }

@@ -151,6 +151,8 @@ class Game {
 	public postProcessing: PostProcessing | null = null;
 	/** null com `?adaptive=0` */
 	private adaptiveResolution: AdaptiveResolution | null = null;
+	/** Tempo de processador do último quadro (s) */
+	private workTime = 0;
 	/** Os shaders da madrugada, a primeira imagem, estão prontos: antes disso, desenhar travaria */
 	private canRender = false;
 	private dawn!: DawnTransition;
@@ -254,7 +256,7 @@ class Game {
 		// instanciando o renderizador e adicionando ao DOM; com pós-processamento o AA é feito na cadeia de passes
 		const postSettings = readPostSettings(window.location.search);
 		if (postSettings.quality) this.graphics = GRAPHICS_PRESETS[postSettings.quality];
-		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled });
+		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled, depth: !postSettings.enabled });
 		// a conferência de erros espera cada shader; em produção eles já foram validados
 		this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
 		this.renderer.shadowMap.enabled = true;
@@ -266,13 +268,17 @@ class Game {
 
 		this.applyPixelRatio();
 		this.renderer.setSize(window.innerWidth, window.innerHeight, true);
-		this.performanceManager = new PerformanceManager(this.renderer, () => ({
-			vehicle: this.player.vehicleId,
-			quality: this.settings.getState().graphics.quality,
-			graphics: this.graphics,
-			resolutionScale: this.adaptiveResolution?.scale ?? 1,
-			track: this.location,
-		}));
+		this.performanceManager = new PerformanceManager(
+			this.renderer,
+			() => ({
+				vehicle: this.player.vehicleId,
+				quality: this.settings.getState().graphics.quality,
+				graphics: this.graphics,
+				resolutionScale: this.adaptiveResolution?.scale ?? 1,
+				track: this.location,
+			}),
+			() => this.audio.delayMs,
+		);
 
 		// o sistema tomou a placa de vídeo, o que no celular acontece por falta de memória: só recarregando a imagem volta
 		this.renderer.domElement.addEventListener("webglcontextlost", () => {
@@ -981,7 +987,8 @@ class Game {
 		const interval = deltaTime;
 		const { performanceManager } = this;
 		performanceManager.begin(interval);
-		if (this.adaptiveResolution?.update(deltaTime)) this.applyPixelRatio();
+		const started = performance.now();
+		if (this.adaptiveResolution?.update(deltaTime, this.workTime)) this.applyPixelRatio();
 
 		// limitar deltaTime para evitar saltos grandes
 		if (deltaTime > 0.1) {
@@ -1023,6 +1030,7 @@ class Game {
 		performanceManager.beginDraw();
 		this.render();
 		performanceManager.endDraw();
+		this.workTime = (performance.now() - started) / 1000;
 	}
 
 	/** O analógico direito rola a tela aberta */

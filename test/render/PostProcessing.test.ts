@@ -31,6 +31,8 @@ describe("PostProcessing — cadeia de passes", () => {
 			getDrawingBufferSize: (target: THREE.Vector2) => target.copy(size),
 			getRenderTarget: () => null,
 			setRenderTarget: () => {},
+			getContext: () => ({}),
+			properties: { get: () => ({}) },
 		};
 		for (const [name, type] of Object.entries({ cena: RenderPass, saída: OutputPass, bordas: FXAAPass })) {
 			vi.spyOn(type.prototype as Pass, "render").mockImplementation(function (

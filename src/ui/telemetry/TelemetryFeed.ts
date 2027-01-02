@@ -14,6 +14,8 @@ export interface PerformanceReading {
 	readonly triangles: number;
 	/** Memória JavaScript em uso (MB); null fora do Chrome e do Edge */
 	readonly heapMB: number | null;
+	/** Atraso do som (ms); null fora do Safari e do iPhone */
+	readonly soundDelayMs: number | null;
 	/** Largura e altura da imagem (px) */
 	readonly resolution: readonly [number, number];
 }
