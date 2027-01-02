@@ -265,11 +265,6 @@ export default class VehicleView {
 		return this.wheelPoses;
 	}
 
-	/** Faíscas dos freios, que o desfoque de movimento não pode borrar */
-	get sparksMesh(): BrakeSparks["mesh"] {
-		return this.sparks.mesh;
-	}
-
 	/** Cobre o modelo completo com o carro de luz, o único que aparece na madrugada; desfaz com `revealModel` */
 	async turnToLight(): Promise<void> {
 		const requestId = this.loadRequestId;

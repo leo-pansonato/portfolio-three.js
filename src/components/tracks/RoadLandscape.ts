@@ -3,9 +3,11 @@ import { BiomeId, BIOMES, NatureId } from "../../data/biomes/biomes";
 import type Ground from "../../render/Ground";
 import type { Soil } from "../../render/Ground";
 import Vegetation from "../../render/Vegetation";
-import { TRANSITION } from "../../world/biomes/BiomeMap";
+import WindLeaves from "../../render/WindLeaves";
+import { createBiomeBlend, TRANSITION } from "../../world/biomes/BiomeMap";
 import type RoadWorld from "../../world/RoadWorld";
 import type { TerrainChunk } from "../../world/RoadWorld";
+import { createSurfaceSample } from "../../world/SurfaceProbe";
 import type { Scenery } from "./Track";
 
 /** Solo e plantas em volta do carro numa estrada sem fim: pede cada paisagem antes de ela entrar na vista */
@@ -13,6 +15,9 @@ export default class RoadLandscape {
 	/** Resolve com a paisagem da largada pronta; não rejeita */
 	readonly ready: Promise<void>;
 	private readonly vegetation: Vegetation;
+	private readonly leaves = new WindLeaves((x, z) => this.leafFloor(x, z));
+	private readonly floor = createSurfaceSample();
+	private readonly blend = createBiomeBlend();
 	private from: BiomeId;
 	private to: BiomeId;
 	private disposed = false;
@@ -29,6 +34,8 @@ export default class RoadLandscape {
 			scenery.vegetation,
 			scenery.prepare,
 		);
+		scene.add(this.leaves.mesh);
+		void scenery.prepare(this.leaves.mesh);
 		({ from: this.from, to: this.to } = world.biomes.nearest(world.origin.x));
 		this.ready = this.load(this.from);
 		void this.ready.then(() => this.load(this.to));
@@ -56,6 +63,21 @@ export default class RoadLandscape {
 		else ground.setSoilRamp(1 / TRANSITION, (world.origin.x - middle) / TRANSITION + 0.5);
 		this.vegetation.setOrigin(world.origin.x, world.origin.z);
 		this.vegetation.update(x, z, deltaTime);
+		this.leaves.mesh.position.set(-world.origin.x, 0, -world.origin.z);
+		this.leaves.update(x, z, deltaTime, this.scenery.vegetation.amount * this.fallenLeaves(x));
+	}
+
+	/** Quanto há de folha caída em `x` (0–1), misturado na transição entre duas paisagens */
+	private fallenLeaves(x: number): number {
+		const { from, to, t } = this.world.biomes.at(x, this.blend);
+		return BIOMES[from].fallenLeaves + t * (BIOMES[to].fallenLeaves - BIOMES[from].fallenLeaves);
+	}
+
+	/** O vento limpa as pontes, e nos túneis não caem folhas */
+	private leafFloor(x: number, z: number): number | null {
+		const { world, floor } = this;
+		if (world.structures.at(Math.round(world.path.rowAt(x)))) return null;
+		return world.sample(x - world.origin.x, z - world.origin.z, Infinity, floor) ? floor.height : null;
 	}
 
 	private async load(id: BiomeId): Promise<void> {
@@ -85,5 +107,6 @@ export default class RoadLandscape {
 		this.disposed = true;
 		this.ground.setSoils(null, null, null);
 		this.vegetation.dispose();
+		this.leaves.dispose();
 	}
 }

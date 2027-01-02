@@ -8,6 +8,7 @@ import { HAZE_GLSL, horizon } from "./haze";
 import { DrawOrder } from "./layers";
 import { withRoughReflection } from "./roughReflection";
 import { createStructureMaterial } from "./structureMaterial";
+import { createWireMaterial } from "./wireMaterial";
 import { LAMP_GLSL, ROAD_LAMP_GLSL, tunnelUniforms } from "./tunnelLight";
 
 /** Medidas do piso (m) */
@@ -293,6 +294,7 @@ export default class Ground {
 	private readonly roadMaterial: THREE.MeshStandardMaterial;
 	private readonly terrainMaterial: THREE.MeshStandardMaterial;
 	private readonly structureMaterial: THREE.MeshStandardMaterial;
+	private readonly wireMaterial = createWireMaterial();
 	private textures: GroundTextures | null = null;
 	/** Cascalho do acostamento das vias; sem ele, a foto do pátio */
 	private verge: AsphaltSet | null = null;
@@ -352,7 +354,7 @@ export default class Ground {
 			shader.fragmentShader = withRoughReflection(shader.fragmentShader);
 		};
 		this.structureMaterial = createStructureMaterial(this.uniforms);
-		for (const material of [this.roadMaterial, this.terrainMaterial, this.structureMaterial])
+		for (const material of [this.roadMaterial, this.terrainMaterial, this.structureMaterial, this.wireMaterial])
 			this.samples.add(new THREE.Mesh(this.mesh.geometry, material));
 	}
 
@@ -419,6 +421,19 @@ export default class Ground {
 		structure.castShadow = true;
 		structure.receiveShadow = true;
 		return structure;
+	}
+
+	/** Fios entre os postes: pares de pontos (m); a geometria é de quem pediu, o material não */
+	createWires(points: Float32Array): THREE.LineSegments {
+		const geometry = new THREE.BufferGeometry();
+		geometry.setAttribute("position", new THREE.BufferAttribute(points, 3));
+		const wires = new THREE.LineSegments(geometry, this.wireMaterial);
+		wires.name = "wires";
+		const size = new THREE.Vector2();
+		wires.onBeforeRender = (renderer) => {
+			this.wireMaterial.uniforms.screenHeight.value = renderer.getDrawingBufferSize(size).y;
+		};
+		return wires;
 	}
 
 	/** Passa a usar estas texturas; o piso vira dono delas */
@@ -597,6 +612,7 @@ export default class Ground {
 		this.roadMaterial.dispose();
 		this.terrainMaterial.dispose();
 		this.structureMaterial.dispose();
+		this.wireMaterial.dispose();
 		this.textures?.dispose();
 		this.textures = null;
 	}
