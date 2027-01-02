@@ -98,7 +98,7 @@ export const BIOMES = {
 			bare: [0.17, 0.125, 0.075],
 			verge: [0.6, 0.73, 0.74],
 		},
-		sky: "nuvens",
+		sky: "tarde",
 	},
 	deserto: {
 		name: "Deserto",
@@ -174,7 +174,7 @@ export const BIOMES = {
 			bare: [0.13, 0.095, 0.065],
 			verge: [0.36, 0.45, 0.43],
 		},
-		sky: "nuvens",
+		sky: "tarde",
 	},
 } as const satisfies Record<string, BiomeDefinition>;
 

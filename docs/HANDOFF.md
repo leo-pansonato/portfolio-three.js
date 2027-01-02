@@ -18,6 +18,7 @@ Pedidos do usuário; valem para o que vier depois.
 - **Reflexo dos carros no piso da garagem** (Esc → Vídeo → Reflexos no piso; ARCHITECTURE §3.5, Garagem): de 0,1 a 0,2 ms com o carro parado; até 0,5 ms na Ultra e 0,4 ms na Média com a câmera em movimento.
 - **Vegetação viva** (Esc → Vídeo → Vegetação; ARCHITECTURE §3.5, Paisagens): a luz atravessa as folhas, e o campo tem capim fechado na cor do chão. Na Baixa, o capim continua em tufos soltos.
 - **Pintura metálica e halo nas lâmpadas do túnel** (ARCHITECTURE §3.5): o brilho granulado só aparece de perto, na garagem.
+- **Fim de tarde nas estradas** (`data/biomes/skies.ts`): pedido do usuário, que achava o mapa claro demais; meio-termo, com céu ainda azul e luz dourada. Trocou o céu `nuvens`.
 - **Postes com fios** (ARCHITECTURE §3.5; estradas sem fim): os postes seguram o carro. Folhas levantadas pelo carro entraram e saíram: o usuário não gostou. Balizadores ficaram de fora: sem corpo o carro os atravessaria, e com corpo rígido cada toque seria uma batida.
 - **Feixes de luz, testados e deixados de fora** (branch `feat/feixes-de-luz`): calculados pelos mapas de sombra. Com o sol alto e folhas miúdas, fracos não se veem e fortes acinzentam a floresta. Valem de novo quando houver sol baixo ou neblina.
 
