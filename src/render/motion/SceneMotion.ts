@@ -60,8 +60,6 @@ export default class SceneMotion {
 	shadowCount = 0;
 	/** Da tela ao mundo, neste quadro */
 	readonly toWorld = new THREE.Matrix4();
-	/** Brilhos finos, desenhados por cima da imagem já borrada; aceitam a profundidade em `depthMap` */
-	sharp: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
 
 	private readonly view = new THREE.Matrix4();
 	private readonly toClip = new THREE.Matrix4();
@@ -209,7 +207,6 @@ export default class SceneMotion {
 		this.active = false;
 		this.started = false;
 		this.exposure = this.boxCount = this.wheelCount = this.shadowCount = 0;
-		this.sharp = null;
 		this.lastPoses.clear();
 	}
 }

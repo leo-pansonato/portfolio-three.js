@@ -30,7 +30,7 @@ const TUNNEL_VIEW_ROWS = 400;
 
 /** O que um pedaço do mundo tem na cena e na física */
 interface Placed {
-	readonly meshes: readonly THREE.Mesh[];
+	readonly meshes: readonly (THREE.Mesh | THREE.LineSegments)[];
 	readonly bodies: readonly PhysicsBody[];
 }
 
@@ -189,6 +189,7 @@ export default class RoadTrack implements Track, WorldSink {
 			mesh.updateMatrix();
 			mesh.matrixAutoUpdate = false;
 			this.group.add(mesh);
+			if (!(mesh instanceof THREE.Mesh)) continue;
 			this.context.night?.coverRoad(mesh, mesh.name === "road" ? "road" : "terrain");
 		}
 		const bodies = chunk.kind === "road" ? this.createStructureBodies(chunk) : this.createGroundBodies(chunk);
@@ -203,7 +204,7 @@ export default class RoadTrack implements Track, WorldSink {
 		if (chunk.kind !== "road") this.landscape?.remove(chunk);
 		for (const body of bodies) this.context.physicsWorld.removeRigidBody(body);
 		for (const mesh of meshes) {
-			this.context.night?.uncover(mesh);
+			if (mesh instanceof THREE.Mesh) this.context.night?.uncover(mesh);
 			mesh.removeFromParent();
 			mesh.geometry.dispose();
 		}
@@ -239,11 +240,14 @@ export default class RoadTrack implements Track, WorldSink {
 		return [body];
 	}
 
-	private createRoad({ strip, structures }: RoadChunk): THREE.Mesh[] {
+	private createRoad({ strip, structures }: RoadChunk): (THREE.Mesh | THREE.LineSegments)[] {
 		const [x, z] = strip.axis;
 		const { ground } = this.context;
-		const meshes = [ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, { x, z }))];
+		const meshes: (THREE.Mesh | THREE.LineSegments)[] = [
+			ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, { x, z })),
+		];
 		if (structures.mesh) meshes.push(ground.createStructure(structures.mesh));
+		if (structures.wires.length > 0) meshes.push(ground.createWires(structures.wires));
 		for (const mesh of meshes) mesh.position.set(x, 0, z);
 		return meshes;
 	}
