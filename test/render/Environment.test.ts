@@ -6,7 +6,7 @@ import { SKIES } from "../../src/data/biomes/skies";
 import type Ground from "../../src/render/Ground";
 import GroundTextures, { TextureDetail } from "../../src/render/GroundTextures";
 import NightStage from "../../src/render/NightStage";
-import { NO_DEPTH } from "../../src/render/imageTexture";
+import { horizon } from "../../src/render/haze";
 import { airLight } from "../../src/render/sunDirection";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { collectGpuResources, GpuResource } from "../../src/render/disposeObjects";
@@ -49,8 +49,8 @@ describe("Environment", () => {
 		await wait(10);
 
 		const resources = collectGpuResources(scene.children);
-		// de todos, nunca liberada
-		resources.delete(NO_DEPTH);
+		// sem o céu de verdade, o horizonte dos fios é o cinza comum a todos, que nunca é liberado
+		resources.delete(horizon.value);
 		const disposed = trackDisposal(resources);
 		expect(scene.getObjectByName("sky")).toBeDefined();
 		expect([...resources].filter((resource) => resource instanceof THREE.Texture)).toHaveLength(2);
