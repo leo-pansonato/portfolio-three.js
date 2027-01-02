@@ -83,6 +83,8 @@ import ProgressStore from "./persistence/ProgressStore";
 import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
 import { resolveButtons } from "./settings/padButtons";
+import { skipRepeatedUniforms } from "./render/uniformCache";
+import SlownessProbe, { ProbeCut } from "./diagnostics/SlownessProbe";
 import { useFirstVertex } from "./render/tileMemory";
 import { HANDHELD_REACH, scaleTrafficFade } from "./render/trafficMaterial";
 import { DEFAULT_SETTINGS, GameSettings, HANDHELD_SETTINGS, HUD_MODES } from "./settings/settings";
@@ -160,6 +162,7 @@ class Game {
 	private adaptiveResolution: AdaptiveResolution | null = null;
 	/** Tempo de processador do último quadro (s) */
 	private workTime = 0;
+	private readonly probe = new SlownessProbe((cut) => this.applyProbe(cut));
 	/** Os shaders da madrugada, a primeira imagem, estão prontos: antes disso, desenhar travaria */
 	private canRender = false;
 	private dawn!: DawnTransition;
@@ -265,6 +268,7 @@ class Game {
 		if (postSettings.quality) this.graphics = GRAPHICS_PRESETS[postSettings.quality];
 		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled, depth: !postSettings.enabled });
 		useFirstVertex(this.renderer);
+		skipRepeatedUniforms(this.renderer);
 		// a conferência de erros espera cada shader; em produção eles já foram validados
 		this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
 		this.renderer.shadowMap.enabled = true;
@@ -286,6 +290,7 @@ class Game {
 				track: this.location,
 			}),
 			() => this.audio.delayMs,
+			this.probe,
 		);
 
 		// o sistema tomou a placa de vídeo, o que no celular acontece por falta de memória: só recarregando a imagem volta
@@ -610,6 +615,26 @@ class Game {
 		return this.performanceManager.measureImage(() => this.redrawPaused());
 	}
 
+	/** Começa o teste de lentidão com o jogador na pista e o resultado na página Desempenho */
+	private findSlowness(): void {
+		if (this.garage.active) {
+			this.ui.notify("Vá para a estrada e teste de novo");
+			return;
+		}
+		this.settings.set("telemetry", { open: true, page: "desempenho" });
+		this.setPaused(false);
+		this.probe.start();
+		this.applyPixelRatio();
+	}
+
+	private applyProbe(cut: ProbeCut | null): void {
+		this.audio.setMuted(cut === "som" || this.settings.getState().audio.muted);
+		document.getElementById("hud")?.toggleAttribute("hidden", cut === "painel");
+		this.renderer.shadowMap.autoUpdate = cut !== "sombras";
+		this.player.hidden = cut === "carro";
+		this.applyPixelRatio();
+	}
+
 	private resetCar(): void {
 		if (this.garage.active) {
 			this.garage.enter();
@@ -642,6 +667,7 @@ class Game {
 					this.rumble.update(this.inputManager.pad?.source ?? null, TEST_FEEL, performance.now()),
 				measureImage: () => this.measureImage(),
 				developer: this.developer,
+				findSlowness: () => this.findSlowness(),
 				exportPerformance: () => this.performanceManager.download(),
 			},
 			{
@@ -738,6 +764,7 @@ class Game {
 	 * @param destination lugar para onde ir na volta
 	 */
 	private setPaused(paused: boolean, destination?: PlaceId): void {
+		if (paused) this.probe.stop();
 		if (paused === this.paused) return;
 		if (paused) this.relockPointer = this.inputManager.isPointerLocked;
 		this.paused = paused;
@@ -971,7 +998,9 @@ class Game {
 		const plain = this.handheld ? HANDHELD_PIXEL_RATIO : 1;
 		const native = Math.min(window.devicePixelRatio, this.graphics.highDensity ? MAX_PIXEL_RATIO : plain);
 		const { resolutionScale } = this.settings.getState().graphics;
-		this.renderer.setPixelRatio(native * resolutionScale * (this.adaptiveResolution?.scale ?? 1));
+		const { probe } = this;
+		const automatic = probe.running ? 1 : (this.adaptiveResolution?.scale ?? 1);
+		this.renderer.setPixelRatio(probe.cut === "resolução" ? 0.3 : native * resolutionScale * automatic);
 	}
 
 	gameLoop(now: number): void {
@@ -998,9 +1027,10 @@ class Game {
 		const { performanceManager } = this;
 		performanceManager.begin(interval);
 		const started = performance.now();
-		if (this.adaptiveResolution?.update(deltaTime, this.workTime)) this.applyPixelRatio();
+		if (this.probe.running) this.probe.update(interval, this.workTime);
+		else if (this.adaptiveResolution?.update(deltaTime, this.workTime)) this.applyPixelRatio();
 
-		deltaTime = Math.min(deltaTime, MAX_STEP);
+		deltaTime = this.probe.cut === "física" ? 0 : Math.min(deltaTime, MAX_STEP);
 
 		// ler dispositivos de entrada antes de qualquer consumidor
 		this.inputManager.update();
@@ -1107,6 +1137,7 @@ class Game {
 	}
 
 	render(): void {
+		if (this.probe.cut === "desenho") return;
 		if (!this.canRender) {
 			this.renderer.clear();
 			return;

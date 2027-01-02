@@ -191,6 +191,12 @@ export default function VideoTab({ settings, state, actions }: VideoTabProps) {
 							format={percent}
 							onChange={(value) => settings.set("graphics", { brightness: value / 100 })}
 						/>
+						<Action
+							label="Jogo lento?"
+							hint="Dirija por 50 segundos: o jogo desliga uma parte por vez e mostra qual pesa"
+							button="Testar"
+							onClick={actions.findSlowness}
+						/>
 					</div>
 					{actions.developer && (
 						<>

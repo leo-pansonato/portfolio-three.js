@@ -291,6 +291,11 @@ export default class Player extends Entity {
 		this.view.interior = interior;
 	}
 
+	/** Não desenha o carro; só para o teste de lentidão */
+	set hidden(hidden: boolean) {
+		this.view.hidden = hidden;
+	}
+
 	/** O que faz a sombra do carro no quadro; null se nada dele aparece */
 	get shadowCaster(): ShadowCaster | null {
 		return this.view.shadowCaster;
