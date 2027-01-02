@@ -549,8 +549,18 @@
 
 	.tuning-main {
 		grid-area: main;
+		justify-content: start;
 		gap: 8px;
 		overflow-y: auto;
+	}
+
+	/* embaixo quando sobra espaço; quando falta, a rolagem começa do alto */
+	.tuning:not([data-page="tune"]) .tuning-main > :first-child {
+		margin-top: auto;
+	}
+
+	.tuning-hint {
+		white-space: normal;
 	}
 
 	.tuning-tiles {

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { TouchScheme } from "../../../input/TouchDriving";
 import { GameSettings, TOUCH_RANGES } from "../../../settings/settings";
 import { Action, Range, SkewButton, Toggle } from "../controls";
@@ -17,7 +18,11 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 export default function TouchPanel({ settings, state, actions }: TabProps & { actions: MenuActions }) {
 	const { touch } = state;
 	const set = (change: Partial<GameSettings["touch"]>) => settings.set("touch", change);
-	const installation = actions.installation();
+	const [installation, setInstallation] = useState(actions.installation);
+	const install = () => {
+		actions.install();
+		setInstallation(actions.installation());
+	};
 	return (
 		<>
 			<h2>Direção</h2>
@@ -96,7 +101,7 @@ export default function TouchPanel({ settings, state, actions }: TabProps & { ac
 						label="Jogar pela tela inicial"
 						hint="Abre em tela cheia, como um aplicativo"
 						button="Instalar"
-						onClick={actions.install}
+						onClick={install}
 					/>
 				)}
 				{installation === "compartilhar" && (

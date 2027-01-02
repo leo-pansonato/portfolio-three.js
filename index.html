@@ -41,6 +41,14 @@
 				gap: 20px;
 				background: #05070c;
 			}
+			#turn-phone small {
+				display: none;
+				font-weight: 400;
+				opacity: 0.75;
+			}
+			#turn-phone[data-tap] small {
+				display: block;
+			}
 			#turn-phone svg {
 				width: 72px;
 				fill: none;
@@ -179,6 +187,7 @@
 				<path d="M22 38h4" />
 			</svg>
 			Gire o celular para jogar
+			<small>Se a tela não girar, toque aqui</small>
 		</div>
 
 		<!-- PLACA DE VÍDEO TOMADA PELO SISTEMA (src/main) -->

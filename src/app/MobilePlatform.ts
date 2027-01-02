@@ -24,6 +24,7 @@ export default class MobilePlatform {
 	onUpright: (() => void) | null = null;
 	private installPrompt: InstallPromptEvent | null = null;
 	private awake = false;
+	private wakeLock: WakeLockSentinel | null = null;
 
 	constructor() {
 		window.addEventListener("beforeinstallprompt", (event) => {
@@ -34,14 +35,28 @@ export default class MobilePlatform {
 		window.matchMedia(PHONE_UPRIGHT).addEventListener("change", ({ matches }) => matches && this.onUpright?.());
 		// o navegador solta a trava quando a página some
 		document.addEventListener("visibilitychange", () => {
-			if (this.awake && !document.hidden) void this.keepAwake();
+			if (this.awake && !document.hidden) void this.holdScreen();
 		});
+		const notice = document.querySelector<HTMLElement>("#turn-phone")!;
+		// com a rotação travada no aparelho, girar não basta: a tela cheia pode ser posta em paisagem
+		notice.toggleAttribute("data-tap", document.fullscreenEnabled);
+		notice.addEventListener("click", () => void this.goLandscape());
 	}
 
 	/** Chamar dentro de um toque em que o jogador vai dirigir: o navegador não aceita em outro momento */
 	async enter(): Promise<void> {
-		void this.keepAwake();
-		if (!this.fullscreen || isInstalled()) return;
+		if (this.fullscreen && !isInstalled()) await this.goLandscape();
+	}
+
+	/** Tela acesa só enquanto se dirige: no menu, o aparelho pode dormir */
+	stayAwake(awake: boolean): void {
+		if (awake === this.awake) return;
+		this.awake = awake;
+		if (awake) void this.holdScreen();
+		else void this.wakeLock?.release();
+	}
+
+	private async goLandscape(): Promise<void> {
 		try {
 			if (!document.fullscreenElement) {
 				await document.documentElement.requestFullscreen({ navigationUI: "hide" });
@@ -63,10 +78,11 @@ export default class MobilePlatform {
 		this.installPrompt = null; // cada pedido vale uma vez
 	}
 
-	private async keepAwake(): Promise<void> {
-		this.awake = true;
+	private async holdScreen(): Promise<void> {
 		try {
-			await navigator.wakeLock.request("screen");
+			this.wakeLock = await navigator.wakeLock.request("screen");
+			// o jogador pausou enquanto o navegador respondia
+			if (!this.awake) void this.wakeLock.release();
 		} catch {
 			// sem suporte ou pouca bateria
 		}

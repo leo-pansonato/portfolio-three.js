@@ -438,6 +438,11 @@ class Game {
 		// na escolha do carro não há o que pausar
 		window.addEventListener("blur", () => this.leaveWheel());
 		this.mobile.onUpright = () => this.leaveWheel();
+		// largou o controle e passou à tela já dirigindo: o sensor só liga ao levantar o dedo
+		window.addEventListener("pointerup", () => {
+			const { scheme } = this.settings.getState().touch;
+			if (this.isTouching && this.isDriving && scheme === "inclinar") this.startTilt();
+		});
 
 		// inicia o loop do jogo
 		this.gameLoopBound(performance.now());
@@ -543,9 +548,13 @@ class Game {
 
 	/** O jogador vai dirigir, e isto roda dentro do toque dele */
 	private takeWheel(): void {
-		if (this.inputManager.device.getState().device !== "touch") return;
+		if (!this.isTouching) return;
 		void this.mobile.enter();
 		if (this.settings.getState().touch.scheme === "inclinar") this.startTilt();
+	}
+
+	private get isTouching(): boolean {
+		return this.inputManager.device.getState().device === "touch";
 	}
 
 	/** O jogador não está mais olhando: pausa, a não ser na escolha do carro, onde não há o que pausar */
@@ -604,7 +613,6 @@ class Game {
 			this.progressStore,
 			{
 				resume: () => {
-					this.takeWheel();
 					this.setPaused(false);
 				},
 				resetVehicle: () => {
@@ -756,6 +764,11 @@ class Game {
 		inputManager.onMenuCommand = (paused ? this.menuStore?.command : garage.command) ?? null;
 		inputManager.menuOpen = paused || garage.choosing;
 		this.audio.setPaused(paused || garage.choosing);
+		if (this.handheld) this.mobile.stayAwake(this.isDriving);
+	}
+
+	private get isDriving(): boolean {
+		return !this.paused && !this.garage.choosing;
 	}
 
 	/** Muro de testes à direita do carro, paralelo a ele, para ouvir batidas e raspagens */
@@ -778,6 +791,7 @@ class Game {
 		if (paused === this.paused) return;
 		if (paused) this.relockPointer = this.inputManager.isPointerLocked;
 		this.paused = paused;
+		if (!paused) this.takeWheel();
 		this.rumble.stop();
 		this.showScreen();
 		if (paused) this.progressStore.save();

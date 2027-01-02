@@ -306,3 +306,33 @@
 	left: calc(var(--tele-margin) + var(--tele-width) + var(--hud-u) * 40);
 	right: auto;
 }
+
+/* O placar dos pontos dá o meio do alto à telemetria e fica sob os botões */
+.hud[data-device="touch"]:has(.tele) .score {
+	top: calc(max(14px, env(safe-area-inset-top, 0px)) + 52px);
+	left: auto;
+	right: var(--side);
+	scale: 0.7;
+	translate: 35%;
+	transform-origin: top right;
+}
+
+/* Com os lados trocados, tudo isso passa para a direita, e o placar, para a esquerda */
+.hud[data-device="touch"][data-mirrored] .tele-title,
+.hud[data-device="touch"][data-mirrored]
+	:is(.tele-column[data-side="right"], .tele-wheel[data-wheel="1"], .tele-wheel[data-wheel="3"]) {
+	left: auto;
+	right: var(--tele-margin);
+}
+
+.hud[data-device="touch"][data-mirrored]
+	:is(.tele-column:not([data-side="right"]), .tele-wheel[data-wheel="0"], .tele-wheel[data-wheel="2"]) {
+	left: auto;
+	right: calc(var(--tele-margin) + var(--tele-width) + var(--hud-u) * 40);
+}
+
+.hud[data-device="touch"][data-mirrored]:has(.tele) .score {
+	left: var(--side);
+	right: auto;
+	transform-origin: top left;
+}
