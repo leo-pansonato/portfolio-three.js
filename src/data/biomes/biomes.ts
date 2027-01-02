@@ -57,8 +57,6 @@ export interface BiomeDefinition {
 		readonly verge: readonly [number, number, number];
 	};
 	readonly sky: SkyId;
-	/** Folhas secas no asfalto, que o ar do carro levanta (0–1) */
-	readonly fallenLeaves: number;
 }
 
 const TREE = { clearance: 3, maxSlope: 0.7, clumping: 0.6 };
@@ -101,7 +99,6 @@ export const BIOMES = {
 			verge: [0.6, 0.73, 0.74],
 		},
 		sky: "nuvens",
-		fallenLeaves: 0.12,
 	},
 	deserto: {
 		name: "Deserto",
@@ -126,7 +123,6 @@ export const BIOMES = {
 		],
 		soil: { texture: "sandy_gravel_02", tint: [1, 0.8, 0.58], bare: [0.33, 0.19, 0.1], verge: [0.95, 0.8, 0.62] },
 		sky: "deserto",
-		fallenLeaves: 0,
 	},
 	floresta: {
 		name: "Floresta",
@@ -179,7 +175,6 @@ export const BIOMES = {
 			verge: [0.36, 0.45, 0.43],
 		},
 		sky: "nuvens",
-		fallenLeaves: 1,
 	},
 } as const satisfies Record<string, BiomeDefinition>;
 

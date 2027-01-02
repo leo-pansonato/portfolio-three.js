@@ -75,7 +75,7 @@ Vistas da versão 3447f6a em Ultra, 1080p, com o carro parado e a 160 km/h.
 - **Aqui rende:** folhas secas que o carro levanta ao passar. Fumaça que se funde à lataria foi avaliada e rende pouco: ela já some junto ao piso e raramente encosta no carro.
 - **Orçamento:** 0,1 ms.
 - **Aceite:** folhas só onde há árvores, que seguem o vento do carro; zero custo parado.
-- **Feito**, com a folha desenhada no shader: em movimento ela tem poucos pontos na tela, e uma foto não se distinguiria.
+- **Retirado** a pedido do usuário depois de pronto: não trazer de volta.
 
 ### 1. Geometria procedural
 

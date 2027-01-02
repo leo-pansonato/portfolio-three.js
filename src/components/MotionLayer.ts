@@ -9,8 +9,8 @@ import type TrafficLayer from "./TrafficLayer";
 /** Retrovisores, fora do sólido de colisão, e folga nos outros lados (m) */
 const MIRRORS = 0.14;
 const SLACK = 0.06;
-/** O fundo da caixa fica entre o para-choque e o piso, que não anda com o carro (m) */
-const CLEARANCE = -0.02;
+/** Protetores das rodas e peças de baixo passam do sólido de colisão; o piso, que não anda com o carro, fica fora (m) */
+const UNDERSIDE = 0.08;
 /** Trânsito mais longe que isto da câmera fica com o movimento da paisagem; rodas, só nos mais próximos (m) */
 const BOX_REACH = 110;
 const WHEEL_REACH = 35;
@@ -18,6 +18,8 @@ const WHEEL_REACH = 35;
 const PLAYER_KEY = -1;
 /** O pneu acaba isto acima do piso, para não levar o piso junto (m) */
 const TIRE_LIFT = 0.006;
+/** A borracha do modelo passa do raio da física, que é o do pneu já amassado pelo peso (m) */
+const TIRE_BULGE = 0.02;
 /** Sombras de carros mais longe que isto da câmera borram com o piso (m) */
 const SHADOW_REACH = 30;
 /** Chaves das rodas em `SceneMotion`: as do jogador e, a partir de uma por carro, as do trânsito */
@@ -40,17 +42,21 @@ function shapeOf({ physics }: VehicleDefinition): CarShape {
 	const point = new THREE.Vector3();
 	for (const hull of physics.hulls)
 		for (let i = 0; i < hull.length; i += 3) bounds.expandByPoint(point.fromArray(hull, i));
-	bounds.min.add(point.set(-SLACK, CLEARANCE, -MIRRORS));
+	bounds.min.add(point.set(-SLACK, -UNDERSIDE, -MIRRORS));
 	bounds.max.add(point.set(SLACK, SLACK, MIRRORS));
 	const { wheelRadius: radius, treadWidth } = physics;
 	const box = boxOf(bounds);
-	bounds.min.y -= radius;
+	bounds.min.y -= radius - UNDERSIDE;
 	return {
 		box,
-		wheel: { radius, width: treadWidth - RIM_INSET },
+		wheel: { radius: radius + TIRE_BULGE, width: treadWidth - RIM_INSET },
 		tire: {
-			center: new THREE.Vector3(0, TIRE_LIFT / 2, 0),
-			half: new THREE.Vector3(radius, radius - TIRE_LIFT / 2, treadWidth / 2 + SLACK / 2),
+			center: new THREE.Vector3(0, (TIRE_BULGE + TIRE_LIFT) / 2, 0),
+			half: new THREE.Vector3(
+				radius + TIRE_BULGE,
+				radius + (TIRE_BULGE - TIRE_LIFT) / 2,
+				treadWidth / 2 + SLACK / 2,
+			),
 			round: true,
 		},
 		shadow: boxOf(bounds.expandByScalar(SLACK)),
@@ -97,6 +103,7 @@ export default class MotionLayer extends GameComponent {
 		const { motion, camera, player } = this;
 		camera.updateMatrixWorld();
 		motion.begin(deltaTime, camera);
+		motion.sharp = player.sparksMesh;
 		const { box, wheel, tire, shadow } = this.shapeFor(player.getDefinition());
 		motion.addBox(PLAYER_KEY, player.chassisPose, box);
 		motion.addShadow(player.chassisPose, shadow, this.sun.direction);

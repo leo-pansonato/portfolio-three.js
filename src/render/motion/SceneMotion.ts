@@ -18,7 +18,7 @@ const TELEPORT = 6;
 export const MAX_BOXES = 60;
 export const MAX_WHEELS = 36;
 export const MAX_SHADOWS = 8;
-/** Números por caixa: da caixa à tela, da tela à caixa, da caixa à tela do quadro anterior e se ela é um cilindro */
+/** Números por caixa: da caixa à tela, da tela à caixa, da caixa à tela do quadro anterior e, se é um cilindro, altura sobre diâmetro */
 export const BOX_STRIDE = 49;
 /** Números por roda: da roda à tela e o giro do rastro */
 export const WHEEL_STRIDE = 17;
@@ -31,7 +31,7 @@ const SHADOW_REACH = 8;
 export interface BoxShape {
 	readonly center: THREE.Vector3;
 	readonly half: THREE.Vector3;
-	/** Só o cilindro dentro dela, de eixo Z */
+	/** Só o cilindro de eixo Z e raio `half.x` que encosta no alto dela; o fundo da caixa o corta */
 	readonly round?: boolean;
 }
 
@@ -60,6 +60,8 @@ export default class SceneMotion {
 	shadowCount = 0;
 	/** Da tela ao mundo, neste quadro */
 	readonly toWorld = new THREE.Matrix4();
+	/** Brilhos finos, desenhados por cima da imagem já borrada; aceitam a profundidade em `depthMap` */
+	sharp: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
 
 	private readonly view = new THREE.Matrix4();
 	private readonly toClip = new THREE.Matrix4();
@@ -140,7 +142,7 @@ export default class SceneMotion {
 			result.invert().toArray(boxes, at + 16);
 			placed.compose(last.position, last.quaternion, scale).multiply(box);
 			result.multiplyMatrices(this.toPreviousClip, placed).toArray(boxes, at + 32);
-			boxes[at + 48] = round ? 1 : 0;
+			boxes[at + 48] = round ? half.y / half.x : 0;
 		}
 		last.position.copy(position);
 		last.quaternion.copy(quaternion);
@@ -207,6 +209,7 @@ export default class SceneMotion {
 		this.active = false;
 		this.started = false;
 		this.exposure = this.boxCount = this.wheelCount = this.shadowCount = 0;
+		this.sharp = null;
 		this.lastPoses.clear();
 	}
 }
