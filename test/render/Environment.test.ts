@@ -50,7 +50,7 @@ describe("Environment", () => {
 		const resources = collectGpuResources(scene.children);
 		const disposed = trackDisposal(resources);
 		expect(scene.getObjectByName("sky")).toBeDefined();
-		expect([...resources].filter((resource) => resource instanceof THREE.Texture)).toHaveLength(2);
+		expect([...resources].filter((resource) => resource instanceof THREE.Texture)).toHaveLength(3);
 		expect(scene.getObjectByName("road")).toBeDefined();
 
 		environment.dispose();
