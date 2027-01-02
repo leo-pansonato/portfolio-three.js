@@ -59,11 +59,13 @@ Vistas da versão 3447f6a em Ultra, 1080p, com o carro parado e a 160 km/h.
 - **Aqui:** feixes entre as árvores, na boca do túnel e no amanhecer do pátio, pelos mapas de sombra que já existem. O efeito só pode escurecer ou acender de leve: a cena clara e lavada já foi rejeitada.
 - **Orçamento:** Média 0,4 ms, Ultra 0,8 ms.
 - **Aceite:** feixes visíveis na floresta; céu, contraste e cores médias da imagem mudam menos de 3%.
+- **Resultado:** fica de fora. Com menos de 3% os feixes não se veem; mais fortes, acinzentam a floresta. Código na branch `feat/feixes-de-luz`.
 
 ### 3. Materiais PBR
 
 - **Hoje:** todos já são PBR, com fotos no asfalto, solos e concreto, verniz na pintura e oclusão assada.
 - **Aqui rende:** grãos metálicos na pintura, sob o verniz ([modelo em camadas](https://help.autodesk.com/cloudhelp/2016/ENU/mental-ray-docs/mr_docs/shaders/paint/paint.html)). Somem com a distância, porque [menores que um ponto da tela eles cintilam](https://help.maxon.net/r3d/3dsmax/en-us/Content/html/Shader+Flakes.html).
+- **Feito**, com o halo das lâmpadas do túnel.
 - **Orçamento:** 0,1 ms.
 - **Aceite:** de perto a pintura tem brilho granulado; a 5 m e em movimento não há cintilação; só a pintura metálica muda (o G63 branco é sólido).
 
