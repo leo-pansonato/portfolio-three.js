@@ -54,21 +54,21 @@ describe.each(Object.entries(VEHICLE_DEFINITIONS))("SteeringResponse — %s", (_
 	});
 
 	it("em velocidade, a tecla já começa virando e chega ao fim antes do analógico; manobrando, tudo é na hora", () => {
-		expect(stepsTo(0.3, "keys", FAST)).toBe(1);
-		expect(stepsTo(1, "keys", FAST)).toBe(9);
-		expect(stepsTo(1, "stick", FAST)).toBe(12);
-		expect(stepsTo(1, "touch", FAST)).toBe(5);
-		expect(stepsTo(1, "stick", FAST, 2)).toBe(6);
+		expect(stepsTo(0.5, "keys", FAST)).toBe(1);
+		expect(stepsTo(1, "keys", FAST)).toBe(5);
+		expect(stepsTo(1, "stick", FAST)).toBe(9);
+		expect(stepsTo(1, "touch", FAST)).toBe(3);
+		expect(stepsTo(1, "stick", FAST, 2)).toBe(5);
 		for (const source of ["keys", "stick", "touch"] as const) expect(stepsTo(1, source, 5)).toBe(1);
 	});
 
 	it("trocar de tecla já vira para o outro lado no mesmo passo", () => {
 		const response = new SteeringResponse(definition);
 		for (let i = 0; i < 30; i++) response.filter(1, "keys", FAST, DT);
-		expect(response.filter(-1, "keys", FAST, DT)).toBeLessThan(-0.3);
+		expect(response.filter(-1, "keys", FAST, DT)).toBeLessThan(-0.5);
 		// o analógico passa pelo centro aos poucos
 		for (let i = 0; i < 30; i++) response.filter(1, "stick", FAST, DT);
-		expect(response.filter(-1, "stick", FAST, DT)).toBeGreaterThan(0.9);
+		expect(response.filter(-1, "stick", FAST, DT)).toBeGreaterThan(0.8);
 	});
 
 	it("soltar volta ao centro aos poucos, sem passar dele", () => {
@@ -76,6 +76,6 @@ describe.each(Object.entries(VEHICLE_DEFINITIONS))("SteeringResponse — %s", (_
 		for (let i = 0; i < 30; i++) response.filter(1, "keys", FAST, DT);
 		let steps = 1;
 		while (response.filter(0, "keys", FAST, DT) > 0) steps++;
-		expect(steps).toBe(12);
+		expect(steps).toBe(9);
 	});
 });

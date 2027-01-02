@@ -45,11 +45,11 @@ function gripBeyond(travel: number, angle: number): number {
 }
 
 describe("VehicleControl — volante", () => {
-	it("rampa até o esterço máximo na velocidade do volante; esquerda é ângulo positivo", () => {
+	it("no analógico, rampa até o esterço máximo a 1,5 vez a velocidade do volante; esquerda é ângulo positivo", () => {
 		const { input, run } = setup();
 		input.steer = -1;
 
-		expect(run(15).steeringAngle).toBeCloseTo(CONFIG.steerSpeed * 15 * DT, 10);
+		expect(run(10).steeringAngle).toBeCloseTo(1.5 * CONFIG.steerSpeed * 10 * DT, 10);
 		expect(run(60).steeringAngle).toBe(CONFIG.maxSteerVal);
 
 		input.steer = 1;
@@ -128,7 +128,7 @@ describe("VehicleControl — volante", () => {
 		run(60);
 		input.steer = 0;
 
-		expect(run(6).steeringAngle).toBeCloseTo(CONFIG.maxSteerVal - CONFIG.steerReturn * 6 * DT, 10);
+		expect(run(6).steeringAngle).toBeCloseTo(CONFIG.maxSteerVal - 1.5 * CONFIG.steerReturn * 6 * DT, 10);
 		expect(run(60).steeringAngle).toBe(0);
 		expect(state.steeringAngle).toBe(0);
 	});

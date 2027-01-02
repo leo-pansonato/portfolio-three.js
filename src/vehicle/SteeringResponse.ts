@@ -9,13 +9,16 @@ import { STANDARD_GRAVITY } from "./VehicleTelemetry";
  */
 const SMOOTHING_SPEED = [6, 28] as const;
 /**
- * Em velocidade, tempo do centro ao fim do curso (s) e parte do comando que vale na hora. A tecla não tem meio curso:
- * ela já começa virando, senão um toque rápido não faria nada. O dedo é suave por si.
+ * Em velocidade, tempo do centro ao fim do curso (s) e parte do comando que vale na hora; em qualquer velocidade, fator
+ * sobre a rapidez do volante do carro. A tecla não tem meio curso: ela já começa virando, e esperar o volante parece
+ * atraso. O dedo é suave por si.
  */
-const RESPONSE: Readonly<Record<SteerSource, { readonly time: number; readonly start: number }>> = {
-	stick: { time: 0.2, start: 0 },
-	keys: { time: 0.2, start: 0.3 },
-	touch: { time: 0.08, start: 0 },
+const RESPONSE: Readonly<
+	Record<SteerSource, { readonly time: number; readonly start: number; readonly wheel: number }>
+> = {
+	stick: { time: 0.14, start: 0, wheel: 1.5 },
+	keys: { time: 0.15, start: 0.5, wheel: 2.5 },
+	touch: { time: 0.05, start: 0, wheel: 2.5 },
 };
 /** Parte da aderência dianteira que o comando inteiro pede: no pico exato o pneu já só arrasta */
 const FULL_SHARE = 0.98;
@@ -63,6 +66,11 @@ export default class SteeringResponse {
 		if (start > 0 && Math.sign(input) * this.command < start * Math.abs(input)) this.command = start * input;
 		this.command += Math.min(step, Math.max(-step, input - this.command));
 		return this.command;
+	}
+
+	/** Fator sobre a rapidez com que o volante do carro gira */
+	wheelRate(source: SteerSource): number {
+		return RESPONSE[source].wheel;
 	}
 
 	/**

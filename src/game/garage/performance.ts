@@ -1,5 +1,5 @@
 /** Volta do M4 de fábrica (s) e o índice que ela vale. A volta muda quando a física muda, e um teste avisa */
-export const REFERENCE_LAP = 55.75;
+export const REFERENCE_LAP = 55.78;
 export const REFERENCE_INDEX = 560;
 const MIN_INDEX = 100;
 const MAX_INDEX = 998;

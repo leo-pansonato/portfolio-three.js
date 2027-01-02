@@ -32,10 +32,10 @@ async function respond(id: string, kmh: number, seconds: number, move: Partial<D
 }
 
 describe.each(Object.keys(VEHICLE_DEFINITIONS))("direção em velocidade — %s", (id) => {
-	it.each(FAST)("a %i km/h, um toque de 0,1 s na tecla já vira, com menos da metade da aderência", async (kmh) => {
+	it.each(FAST)("a %i km/h, um toque de 0,1 s na tecla já vira, sem chegar perto do limite", async (kmh) => {
 		const lateral = await respond(id, kmh, 0.1, { left: true });
 		expect(lateral).toBeGreaterThan(0.15);
-		expect(lateral).toBeLessThan(0.45);
+		expect(lateral).toBeLessThan(0.6);
 	});
 
 	it.each(FAST)("a %i km/h, o analógico pede aderência em proporção", async (kmh) => {
