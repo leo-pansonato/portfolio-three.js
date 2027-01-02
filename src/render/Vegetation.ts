@@ -37,6 +37,8 @@ const ROCK_REACH = 4;
 /** Lado dos quadrados de plantas baixas (m) e tempo por quadro para semear (ms) */
 const PATCH = 16;
 const SOW_BUDGET = 1;
+/** Maior número de quadrados por linha do mundo: junta os dois índices numa chave só */
+const PATCH_ROW = 2 ** 26;
 /** Espera mínima entre refazer a lista por causa de plantas baixas novas (s) */
 const SOW_INTERVAL = 0.12;
 const TREE: PlantLook = { sway: 0.012, shade: 0.01, grounded: 0, tint: [0.9, 1, 0.75] };
@@ -137,8 +139,11 @@ export default class Vegetation {
 	/** Onde começam, em `variants`, as variantes de cada espécie já baixada */
 	private readonly species = new Map<NatureId, { first: number; count: number }>();
 	private readonly variants: Level[][] = [];
+	/** Os níveis das plantas baixas e os das árvores e pedras: cada grupo é refeito quando muda */
+	private readonly low: Level[] = [];
+	private readonly tall: Level[] = [];
 	private readonly chunks = new Map<object, { plants: readonly Plant[]; data: Float32Array | null }>();
-	private readonly patches = new Map<string, { data: Float32Array; x: number; z: number }>();
+	private readonly patches = new Map<number, { data: Float32Array; x: number; z: number }>();
 	private readonly center = { x: NaN, z: NaN };
 	/** Geometrias próprias; as outras são dos modelos */
 	private readonly ownGeometries: THREE.BufferGeometry[] = [];
@@ -170,6 +175,7 @@ export default class Vegetation {
 					: this.createLevels(variant, look);
 				for (const { batches } of levels) for (const { mesh } of batches) added.add(mesh);
 				this.variants.push(levels);
+				(low.has(name) ? this.low : this.tall).push(...levels);
 			}
 		}
 		if (added.children.length === 0) return;
@@ -242,18 +248,22 @@ export default class Vegetation {
 			center.x = x;
 			center.z = z;
 		}
+		if (moved || this.stale) {
+			begin(this.tall);
+			for (const chunk of this.chunks.values()) this.fill((chunk.data ??= this.pack(chunk.plants)));
+			this.end(this.tall);
+		}
+		if (moved || this.staleUndergrowth) {
+			begin(this.low);
+			for (const { data } of this.patches.values()) this.fill(data);
+			this.end(this.low);
+		}
 		this.sinceSown = 0;
 		this.stale = this.staleUndergrowth = false;
-		this.rebuild();
 	}
 
-	private rebuild(): void {
-		const { variants, center } = this;
-		for (const levels of variants) for (const { batches } of levels) for (const batch of batches) batch.begin();
-		for (const chunk of this.chunks.values()) this.fill((chunk.data ??= this.pack(chunk.plants)));
-		for (const { data } of this.patches.values()) this.fill(data);
-		for (const levels of variants)
-			for (const { batches } of levels) for (const batch of batches) batch.end(center.x, center.z);
+	private end(levels: readonly Level[]): void {
+		for (const { batches } of levels) for (const batch of batches) batch.end(this.center.x, this.center.z);
 	}
 
 	private fill(data: Float32Array): void {
@@ -292,13 +302,8 @@ export default class Vegetation {
 	private sow(x: number, z: number): void {
 		const { undergrowth, amount } = this.detail;
 		const reach = undergrowth + MARGIN;
-		const distanceTo = (minX: number, minZ: number) => {
-			const dx = Math.max(minX - x, 0, x - minX - PATCH);
-			const dz = Math.max(minZ - z, 0, z - minZ - PATCH);
-			return Math.sqrt(dx * dx + dz * dz);
-		};
 		for (const [key, patch] of this.patches) {
-			if (distanceTo(patch.x, patch.z) <= reach + PATCH) continue;
+			if (distanceToPatch(patch.x, patch.z, x, z) <= reach + PATCH) continue;
 			this.patches.delete(key);
 			this.staleUndergrowth = true;
 		}
@@ -311,10 +316,10 @@ export default class Vegetation {
 				// nas bordas de cima e de baixo do anel, todos; nas laterais, só os dois extremos
 				const stride = Math.abs(di) === ring ? 1 : 2 * ring;
 				for (let dj = -ring; dj <= ring; dj += stride) {
-					const key = `${i + di},${j + dj}`;
+					const key = (i + di) * PATCH_ROW + j + dj;
 					const minX = (i + di) * PATCH;
 					const minZ = (j + dj) * PATCH;
-					if (this.patches.has(key) || distanceTo(minX, minZ) > reach) continue;
+					if (this.patches.has(key) || distanceToPatch(minX, minZ, x, z) > reach) continue;
 					const plants = this.sowPatch(minX, minZ, PATCH, amount);
 					if (!plants) continue;
 					this.patches.set(key, { data: this.pack(plants), x: minX, z: minZ });
@@ -334,6 +339,17 @@ export default class Vegetation {
 		this.chunks.clear();
 		this.patches.clear();
 	}
+}
+
+/** Do ponto (x, z) ao quadrado de plantas baixas que começa em (minX, minZ) (m) */
+function distanceToPatch(minX: number, minZ: number, x: number, z: number): number {
+	const dx = Math.max(minX - x, 0, x - minX - PATCH);
+	const dz = Math.max(minZ - z, 0, z - minZ - PATCH);
+	return Math.sqrt(dx * dx + dz * dz);
+}
+
+function begin(levels: readonly Level[]): void {
+	for (const { batches } of levels) for (const batch of batches) batch.begin();
 }
 
 /** Um nível começa a surgir onde o anterior começa a sumir */

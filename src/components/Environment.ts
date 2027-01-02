@@ -44,6 +44,8 @@ export interface SceneryDetail {
 interface EnvironmentRenderer {
 	readonly renderer: THREE.WebGLRenderer;
 	readonly detail: SceneryDetail;
+	/** Chão mais leve, para o celular */
+	readonly light: boolean;
 	/** Configura os materiais de um objeto que já está na cena e compila os shaders dele */
 	readonly prepare: (object: THREE.Object3D) => Promise<void>;
 }
@@ -115,6 +117,7 @@ export default class Environment extends GameComponent {
 		this.renderer = drawing?.renderer ?? null;
 		this.detail = drawing?.detail ?? null;
 		this.sky = new Sky(this.renderer);
+		if (drawing?.light) this.ground.lighten();
 		this.scene.add(this.ground.mesh, this.sky.mesh);
 		// tudo o que entra na chave dos shaders já na forma final: eles compilam enquanto os arquivos baixam
 		this.scene.environment = this.sky.environment;

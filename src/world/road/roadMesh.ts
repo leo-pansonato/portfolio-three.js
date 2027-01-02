@@ -1,3 +1,4 @@
+import type { CoarserLevel } from "../meshLevels";
 import { RoadStrip, ZONE_CHANNELS } from "./RoadStrip";
 
 /** Múltiplo comum das repetições da pintura (12 m do tracejado, 3 m da zebra) e do comprimento dos trechos (m) */
@@ -12,7 +13,15 @@ export interface RoadMeshData {
 	/** Areia, zebra, desgaste e falta de luz do dia (0–1) */
 	readonly zones: Float32Array;
 	readonly indices: Uint32Array;
+	/** Os mesmos vértices em menos triângulos, para quando o trecho está longe; do mais fino ao mais grosso */
+	readonly coarser: readonly CoarserLevel<Uint32Array>[];
 }
+
+/** Linhas que cada nível mais leve junta, e o desvio dele numa curva da via (m) */
+const COARSER = [
+	{ step: 2, error: 0.01 },
+	{ step: 4, error: 0.04 },
+];
 
 /**
  * Triângulos da via com a mesma forma que as rodas sentem (RoadSurface): Catmull-Rom entre linhas, reta entre colunas.
@@ -66,11 +75,23 @@ export function buildRoadMesh(
 		}
 	}
 
-	const indices = new Uint32Array((lines - 1) * (columns - 1) * 6);
-	for (let i = 0, line = 0; line < lines - 1; line++) {
+	return {
+		positions,
+		roadCoords,
+		zones,
+		indices: connect(lines, columns, 1),
+		coarser: COARSER.map(({ step, error }) => ({ indices: connect(lines, columns, step), error })),
+	};
+}
+
+/** Triângulos entre uma linha e a `step` adiante; a primeira e a última sempre entram, e os trechos seguem emendados */
+function connect(lines: number, columns: number, step: number): Uint32Array {
+	const indices = new Uint32Array(Math.ceil((lines - 1) / step) * (columns - 1) * 6);
+	for (let i = 0, line = 0; line < lines - 1; line += step) {
+		const gap = Math.min(step, lines - 1 - line) * columns;
 		for (let column = 0; column < columns - 1; column++) {
 			const vertex = line * columns + column;
-			const ahead = vertex + columns;
+			const ahead = vertex + gap;
 			indices[i++] = vertex;
 			indices[i++] = vertex + 1;
 			indices[i++] = ahead;
@@ -79,5 +100,5 @@ export function buildRoadMesh(
 			indices[i++] = ahead + 1;
 		}
 	}
-	return { positions, roadCoords, zones, indices };
+	return indices;
 }

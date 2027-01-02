@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { TRAFFIC_COLORS, TRAFFIC_MODELS } from "../data/traffic/trafficCars";
 import type Traffic from "../game/traffic/Traffic";
 import ModelLoader from "../loaders/ModelLoader";
-import { TRAFFIC_DETAILS, TRAFFIC_FADE, TrafficDetail, TrafficMaterials, TrafficPart } from "./trafficMaterial";
+import { TRAFFIC_DETAILS, TrafficDetail, TrafficFade, TrafficMaterials, TrafficPart } from "./trafficMaterial";
 
 type Parts = Partial<Record<TrafficPart, THREE.InstancedMesh>>;
 /** Até onde um carro projeta sombra (m): além da última cascata, não há onde cair */
@@ -44,6 +44,7 @@ export default class TrafficView {
 		private readonly traffic: Traffic,
 		private readonly materials: TrafficMaterials,
 		private readonly camera: THREE.Camera,
+		private readonly fade: TrafficFade,
 		loader: ModelLoader = new ModelLoader(),
 	) {
 		this.group.name = "transito";
@@ -77,7 +78,7 @@ export default class TrafficView {
 			if (away < SHADOW_REACH) this.place(model.parts.far.shadow);
 			if (!onScreen) return;
 			for (const detail of TRAFFIC_DETAILS) {
-				if (!covers(detail, away)) continue;
+				if (!this.covers(detail, away)) continue;
 				const { paint, trim, glass, light } = model.parts[detail];
 				this.place(paint, this.colors[car.color]);
 				this.place(trim);
@@ -88,7 +89,7 @@ export default class TrafficView {
 			for (const wheel of model.wheels) {
 				turn.setPosition(wheel.position);
 				matrix.multiplyMatrices(pose, turn).multiply(wheel.model);
-				for (const detail of TRAFFIC_DETAILS) if (covers(detail, away)) this.place(wheels[detail]);
+				for (const detail of TRAFFIC_DETAILS) if (this.covers(detail, away)) this.place(wheels[detail]);
 			}
 		});
 		for (const mesh of this.group.children as THREE.InstancedMesh[]) {
@@ -101,6 +102,12 @@ export default class TrafficView {
 				attribute.needsUpdate = true;
 			}
 		}
+	}
+
+	/** O nível aparece a esta distância da câmera (m); nas trocas, dois ao mesmo tempo */
+	private covers(detail: TrafficDetail, away: number): boolean {
+		const [from, , , to] = this.fade[detail];
+		return away > from - MARGIN && away < to + MARGIN;
 	}
 
 	/** Mais uma cópia desta malha, na matriz atual */
@@ -197,10 +204,4 @@ export default class TrafficView {
 		});
 		return parts;
 	}
-}
-
-/** O nível aparece a esta distância da câmera (m); nas trocas, dois ao mesmo tempo */
-function covers(detail: TrafficDetail, away: number): boolean {
-	const [from, , , to] = TRAFFIC_FADE[detail];
-	return away > from - MARGIN && away < to + MARGIN;
 }

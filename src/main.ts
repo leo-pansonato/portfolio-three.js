@@ -83,6 +83,8 @@ import ProgressStore from "./persistence/ProgressStore";
 import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
 import { resolveButtons } from "./settings/padButtons";
+import { useFirstVertex } from "./render/tileMemory";
+import { HANDHELD_REACH, scaleTrafficFade } from "./render/trafficMaterial";
 import { DEFAULT_SETTINGS, GameSettings, HANDHELD_SETTINGS, HUD_MODES } from "./settings/settings";
 
 applyColorLook();
@@ -103,6 +105,11 @@ const NIGHT_TIME = 700;
 const MAX_PIXEL_RATIO = 2;
 /** O mesmo sem a opção de alta densidade; a tela do celular fica perto do olho, mas a placa de vídeo dele é fraca */
 const HANDHELD_PIXEL_RATIO = 1.5;
+/**
+ * O que o jogo anda num quadro, no máximo (s): três passos da física. Recuperar mais que isso deixaria o quadro seguinte
+ * ainda mais lento; abaixo de 20 quadros por segundo, o jogo desacelera.
+ */
+const MAX_STEP = 0.05;
 /** Folga do limite de quadros (ms): os quadros do navegador não chegam em intervalos exatos */
 const FRAME_LIMIT_SLACK = 2;
 /** Rolagem da tela com o analógico direito (px por rad/s da câmera) */
@@ -257,6 +264,7 @@ class Game {
 		const postSettings = readPostSettings(window.location.search);
 		if (postSettings.quality) this.graphics = GRAPHICS_PRESETS[postSettings.quality];
 		this.renderer = new THREE.WebGLRenderer({ antialias: !postSettings.enabled, depth: !postSettings.enabled });
+		useFirstVertex(this.renderer);
 		// a conferência de erros espera cada shader; em produção eles já foram validados
 		this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
 		this.renderer.shadowMap.enabled = true;
@@ -301,12 +309,13 @@ class Game {
 			{
 				renderer: this.renderer,
 				detail: sceneryDetail(this.graphics),
+				light: this.handheld,
 				prepare: (object) => warmup.compile([object]),
 			},
 			night,
 			this.place,
 		);
-		this.lightingManager = new LightingManager(this.scene, this.camera, this.environment.sun);
+		this.lightingManager = new LightingManager(this.scene, this.camera, this.environment.sun, this.handheld);
 		if (postSettings.enabled) {
 			this.postProcessing = new PostProcessing(
 				this.renderer,
@@ -361,6 +370,7 @@ class Game {
 			this.physicsManager,
 			this.camera,
 			() => this.player.physics.chassisBody,
+			scaleTrafficFade(this.handheld ? HANDHELD_REACH : 1),
 		);
 		this.scoreKeeper = new ScoreKeeper(this.physicsManager, this.player, this.trafficLayer);
 		this.scoreKeeper.onEnd = (result) => void this.onRunEnd(result);
@@ -990,10 +1000,7 @@ class Game {
 		const started = performance.now();
 		if (this.adaptiveResolution?.update(deltaTime, this.workTime)) this.applyPixelRatio();
 
-		// limitar deltaTime para evitar saltos grandes
-		if (deltaTime > 0.1) {
-			deltaTime = 0.1;
-		}
+		deltaTime = Math.min(deltaTime, MAX_STEP);
 
 		// ler dispositivos de entrada antes de qualquer consumidor
 		this.inputManager.update();

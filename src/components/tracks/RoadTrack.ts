@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { COUNTRY_ROAD, RoadShape } from "../../data/world/roads";
 import { PhysicsBody } from "../../physics/PhysicsWorld";
+import GroundDetail from "../../render/GroundDetail";
 import MountainRange from "../../render/MountainRange";
 import { tunnelUniforms } from "../../render/tunnelLight";
 import { ROW_STEP } from "../../world/road/RoadPath";
@@ -52,6 +53,7 @@ export default class RoadTrack implements Track, WorldSink {
 	private readonly place = { along: 0, offset: 0 };
 	private readonly pose = createRoadPose();
 	private readonly mountains: MountainRange;
+	private readonly detail: GroundDetail;
 
 	constructor(
 		private readonly context: TrackContext,
@@ -61,6 +63,7 @@ export default class RoadTrack implements Track, WorldSink {
 		context.night?.showPlane(false);
 		context.night?.setRoadLanes(shape.lanes);
 		this.group.name = "estrada";
+		this.detail = new GroundDetail(context.ground.seenFrom);
 		this.built = new Promise((resolve) => (this.setReady = resolve));
 		this.surface = new RoadWorld(context.roadSeed, this, shape, context.landscape);
 		const { offset, height, length, width } = this.surface.structures.tunnel.lamp;
@@ -144,6 +147,7 @@ export default class RoadTrack implements Track, WorldSink {
 		this.car.x = x - shift.x + surface.origin.x;
 		this.car.z = z - shift.z + surface.origin.z;
 		this.mountains.follow(this.car.x, this.car.z);
+		this.detail.follow(this.car.x, this.car.z);
 		if (this.setReady && surface.pending === 0 && this.mountains.mesh.visible) {
 			this.setReady();
 			this.setReady = null;
@@ -210,7 +214,10 @@ export default class RoadTrack implements Track, WorldSink {
 		if (chunk.kind !== "road") this.landscape?.remove(chunk);
 		for (const body of bodies) this.context.physicsWorld.removeRigidBody(body);
 		for (const mesh of meshes) {
-			if (mesh instanceof THREE.Mesh) this.context.night?.uncover(mesh);
+			if (mesh instanceof THREE.Mesh) {
+				this.context.night?.uncover(mesh);
+				this.detail.remove(mesh);
+			}
 			mesh.removeFromParent();
 			mesh.geometry.dispose();
 		}
@@ -249,12 +256,13 @@ export default class RoadTrack implements Track, WorldSink {
 	private createRoad({ strip, structures }: RoadChunk): (THREE.Mesh | THREE.LineSegments)[] {
 		const [x, z] = strip.axis;
 		const { ground } = this.context;
-		const meshes: (THREE.Mesh | THREE.LineSegments)[] = [
-			ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, { x, z })),
-		];
+		const data = buildRoadMesh(strip, ROAD_SUBDIVISIONS, { x, z });
+		const road = ground.createRoad(data);
+		const meshes: (THREE.Mesh | THREE.LineSegments)[] = [road];
 		if (structures.mesh) meshes.push(ground.createStructure(structures.mesh));
 		if (structures.wires.length > 0) meshes.push(ground.createWires(structures.wires));
 		for (const mesh of meshes) mesh.position.set(x, 0, z);
+		this.detail.add(road, data.coarser);
 		return meshes;
 	}
 
@@ -263,6 +271,7 @@ export default class RoadTrack implements Track, WorldSink {
 		if (!data) return [];
 		const mesh = this.context.ground.createTerrain(data);
 		mesh.position.set(chunk.grid.x, 0, chunk.grid.z);
+		this.detail.add(mesh, data.coarser);
 		return [mesh];
 	}
 

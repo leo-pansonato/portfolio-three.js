@@ -1,3 +1,5 @@
+import { isHandheld } from "../app/MobilePlatform";
+
 /** Lado máximo das texturas do cenário (px); as maiores são reduzidas ao carregar */
 export const TEXTURE_LEVELS = {
 	baixa: { name: "Baixas", size: 512 },
@@ -73,7 +75,7 @@ export interface GraphicsDetail {
 	readonly highDensity: boolean;
 }
 
-export const GRAPHICS_PRESETS = {
+const DESKTOP_PRESETS = {
 	baixa: {
 		textures: "media",
 		filter: "x4",
@@ -124,8 +126,21 @@ export const GRAPHICS_PRESETS = {
 	},
 } as const satisfies Record<string, GraphicsDetail>;
 
-export type GraphicsPreset = keyof typeof GRAPHICS_PRESETS;
-export const GRAPHICS_PRESET_IDS = Object.keys(GRAPHICS_PRESETS) as GraphicsPreset[];
+export type GraphicsPreset = keyof typeof DESKTOP_PRESETS;
+
+/** No celular, a Média abre mão do que mais esquenta a placa de vídeo; cada item continua disponível no menu */
+const HANDHELD_MEDIUM: GraphicsDetail = {
+	...DESKTOP_PRESETS.media,
+	antialiasing: "msaa2",
+	motionBlur: "off",
+	highDensity: false,
+};
+
+/** Os níveis prontos deste aparelho */
+export const GRAPHICS_PRESETS: Readonly<Record<GraphicsPreset, GraphicsDetail>> = isHandheld()
+	? { ...DESKTOP_PRESETS, media: HANDHELD_MEDIUM }
+	: DESKTOP_PRESETS;
+export const GRAPHICS_PRESET_IDS = Object.keys(DESKTOP_PRESETS) as GraphicsPreset[];
 
 /** Nível pronto que tem exatamente estes itens; `personalizada` se nenhum tem */
 export function presetOf(detail: GraphicsDetail): GraphicsPreset | "personalizada" {

@@ -33,6 +33,9 @@ export const HAZE_GLSL = /* glsl */ `
 
 	vec3 haze(vec3 color, vec3 world) {
 		vec3 away = world - cameraPosition;
-		return mix(color, horizonColor(away, ${MAX_GLARE.toFixed(4)}), smoothstep(${Math.log(HAZE.start).toFixed(4)}, ${Math.log(HAZE.end).toFixed(4)}, log(length(away))));
+		float amount = smoothstep(${Math.log(HAZE.start).toFixed(4)}, ${Math.log(HAZE.end).toFixed(4)}, log(length(away)));
+		// perto, que é quase toda a tela, não há o que buscar no céu
+		if (amount <= 0.0) return color;
+		return mix(color, horizonColor(away, ${MAX_GLARE.toFixed(4)}), amount);
 	}
 `;

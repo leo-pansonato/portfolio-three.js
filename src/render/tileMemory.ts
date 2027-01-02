@@ -27,3 +27,18 @@ export function discardSamples(renderer: THREE.WebGLRenderer, target: THREE.WebG
 /** `COLOR_ATTACHMENT0` e `DEPTH_ATTACHMENT` */
 const SAMPLES = [0x8ce0, 0x8d00];
 const DEPTH = [0x8d00];
+
+/** Extensão que o TypeScript ainda não descreve */
+interface ProvokingVertex {
+	readonly FIRST_VERTEX_CONVENTION_WEBGL: number;
+	provokingVertexWEBGL(mode: number): void;
+}
+
+/**
+ * Nos aparelhos da Apple, tirar o valor `flat` do último vértice, que é o padrão do WebGL, obriga a refazer os índices a
+ * cada desenho. Aqui ele é sempre igual nos três vértices: pode vir do primeiro.
+ */
+export function useFirstVertex(renderer: THREE.WebGLRenderer): void {
+	const extension = renderer.getContext().getExtension("WEBGL_provoking_vertex") as ProvokingVertex | null;
+	extension?.provokingVertexWEBGL(extension.FIRST_VERTEX_CONVENTION_WEBGL);
+}
