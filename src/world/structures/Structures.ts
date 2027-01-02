@@ -1,6 +1,8 @@
 import { random, randomInteger } from "../../core/random";
 import { stage } from "../biomes/BiomeMap";
 import { STRUCTURE_SYSTEM } from "../randomSystems";
+import { Hill, hillAt } from "../road/Hills";
+import { ACROSS, SLOT_ROWS } from "../road/landforms";
 import RoadPath, { ROW_STEP } from "../road/RoadPath";
 import { SHOULDER_OFFSET } from "../road/RoadStrip";
 import type Relief from "../terrain/Relief";
@@ -45,8 +47,12 @@ export interface TunnelSection {
 	};
 }
 
-/** Um trecho da via tem no máximo uma estrutura: uma a cada 2 km, em média (linhas) */
-const SLOT_ROWS = 1024;
+/** O que muda o relevo em volta da via num pedaço do mundo */
+export interface Landforms {
+	readonly hills: readonly Hill[];
+	readonly structures: readonly Structure[];
+}
+
 /** As estruturas começam e acabam em múltiplos disto (linhas): os vãos e as lâmpadas caem inteiros nelas */
 export const SPAN_ROWS = 8;
 /** Entre uma lâmpada do túnel e a seguinte (m); há lâmpada onde a posição ao longo da via é múltipla disto */
@@ -55,10 +61,8 @@ export const LAMP_SPACING = SPAN_ROWS * ROW_STEP;
 const SLOT_MARGIN = 176;
 const MAX_HALF_ROWS = 160;
 const SEARCH_ROWS = 16;
-/** O vale e o morro começam a sumir a esta distância da via e acabam nesta outra (m) */
-const ACROSS = [150, 600] as const;
-/** Até onde uma estrutura muda o relevo, em x (m) */
-const REACH = 720;
+/** Até onde uma estrutura ou uma ladeira muda o relevo, em x (m) */
+const REACH = 1100;
 /** Profundidade do vale e altura do morro acima do teto: o mínimo e o que o sorteio soma (m) */
 const DEPTH = [15, 11] as const;
 const COVER = [15, 14] as const;
@@ -135,23 +139,26 @@ export default class Structures {
 	}
 
 	/** As que podem mudar o relevo entre `minX` e `maxX` (m) */
-	near(minX: number, maxX: number): Structure[] {
+	near(minX: number, maxX: number): Landforms {
 		const { path } = this;
 		path.extendTo(maxX + REACH);
 		const from = Math.floor(path.rowAt(minX - REACH) / SLOT_ROWS);
 		const to = Math.floor(path.rowAt(maxX + REACH) / SLOT_ROWS);
-		const found: Structure[] = [];
+		const found = { hills: [] as Hill[], structures: [] as Structure[] };
 		for (let index = from; index <= to; index++) {
 			const structure = this.slot(index);
-			if (structure) found.push(structure);
+			if (structure) found.structures.push(structure);
+			const hill = path.hills.slot(index);
+			if (hill) found.hills.push(hill);
 		}
 		return found;
 	}
 
-	/** Relevo natural em (x, z) com os vales e morros de `near` */
-	height(x: number, z: number, near: readonly Structure[]): number {
+	/** Relevo natural em (x, z) com as ladeiras, os vales e os morros de `near` */
+	height(x: number, z: number, near: Landforms): number {
 		let height = this.relief.height(x, z);
-		for (const structure of near) height = reshape(structure, x, z, height);
+		for (const hill of near.hills) height += hillAt(hill, x, z);
+		for (const structure of near.structures) height = reshape(structure, x, z, height);
 		return height;
 	}
 
@@ -178,7 +185,12 @@ export default class Structures {
 
 		let center = 0;
 		let best = -Infinity;
-		for (let row = first + SLOT_MARGIN; row <= first + SLOT_ROWS - SLOT_MARGIN; row += SEARCH_ROWS) {
+		const hill = path.hills.slot(index);
+		for (
+			let row = Math.max(first, hill?.to ?? 0) + SLOT_MARGIN;
+			row <= first + SLOT_ROWS - SLOT_MARGIN;
+			row += SEARCH_ROWS
+		) {
 			const above = path.height(row) - relief.height(axis[4 * row], axis[4 * row + 1]);
 			// prefere reta, e sorteia entre lugares parecidos
 			const score = side * above - 60 * Math.abs(path.bank(row)) + 4 * draw(row);

@@ -62,8 +62,8 @@ export default class BiomeMap {
 	}
 
 	/**
-	 * Transição mais próxima de `x`: as duas paisagens e o meio dela (m). São todas mais longe uma da outra do que a
-	 * vista alcança: esta basta para o que está em volta.
+	 * Transição mais próxima de `x`: as duas paisagens e o meio dela (m). São todas mais longe uma da outra do que o
+	 * terreno alcança: esta basta para ele, não para as serras do horizonte.
 	 */
 	nearest(x: number): Readonly<{ from: BiomeId; to: BiomeId; middle: number }> {
 		const { borders, biomes } = this;

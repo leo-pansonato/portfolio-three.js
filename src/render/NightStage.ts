@@ -6,6 +6,8 @@ import { Pose } from "./VehicleView";
 
 /** Altura e meia-distância entre os faróis (m) */
 const LAMP = { height: 0.65, halfSpacing: 0.68 };
+/** A que distância o céu da noite é desenhado (m): o piso dela já se fundiu ao horizonte antes disso */
+const SKY_DISTANCE = 300;
 
 const float = (value: number) => value.toFixed(4);
 
@@ -185,7 +187,9 @@ export default class NightStage {
 				void main() {
 					vec4 view = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0);
 					vDirection = transpose(mat3(viewMatrix)) * (view.xyz / view.w);
-					gl_Position = vec4(position.xy, 1.0, 1.0);
+					// à frente das serras do horizonte, que já estão na cena enquanto a noite sai
+					vec4 far = projectionMatrix * vec4(0.0, 0.0, -${SKY_DISTANCE.toFixed(1)}, 1.0);
+					gl_Position = vec4(position.xy, far.z / far.w, 1.0);
 				}
 			`,
 			fragmentShader: /* glsl */ `
@@ -205,7 +209,7 @@ export default class NightStage {
 		});
 		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
 		mesh.frustumCulled = false;
-		// primeiro dos transparentes: só cobre o céu, que não escreve profundidade
+		// primeiro dos transparentes
 		mesh.renderOrder = -2;
 		return mesh;
 	}

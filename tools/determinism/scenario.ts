@@ -1,6 +1,8 @@
 import * as math from "../../src/core/math";
 import { random } from "../../src/core/random";
+import { LandscapeId } from "../../src/data/biomes/biomes";
 import { VEHICLE_DEFINITIONS } from "../../src/data/vehicles";
+import { COUNTRY_ROAD } from "../../src/data/world/roads";
 import RoadWorld from "../../src/world/RoadWorld";
 import { DriveInput, idleInput } from "../../test/support/sim";
 import { createTrackRig } from "../../test/support/trackRig";
@@ -67,16 +69,21 @@ function numbers(): string[] {
 }
 
 /** Estrada gerada: via e terreno em volta de cada parada, uma marca por parada */
-function generatedRoad(): string[] {
+function generatedRoad(landscape: LandscapeId): string[] {
 	const marks: string[] = [];
 	const fingerprint = new Fingerprint();
-	const world = new RoadWorld(20261231, {
-		add: (chunk) => {
-			if (chunk.kind !== "road") return fingerprint.add(...chunk.grid.heights, ...chunk.grid.normals);
-			fingerprint.add(...chunk.strip.axis, ...chunk.strip.heights);
+	const world = new RoadWorld(
+		20261231,
+		{
+			add: (chunk) => {
+				if (chunk.kind !== "road") return fingerprint.add(...chunk.grid.heights, ...chunk.grid.normals);
+				fingerprint.add(...chunk.strip.axis, ...chunk.strip.heights);
+			},
+			remove: () => {},
 		},
-		remove: () => {},
-	});
+		COUNTRY_ROAD,
+		landscape,
+	);
 	for (const x of [0, 1500, 3000, 6000]) {
 		world.path.extendTo(x);
 		world.follow(x, world.path.axis[4 * world.path.rowAt(x) + 1]);
@@ -88,7 +95,11 @@ function generatedRoad(): string[] {
 
 /** Impressão digital da simulação neste motor de JavaScript, por cenário */
 export async function run(): Promise<Record<string, string[]>> {
-	const results: Record<string, string[]> = { "matemática e sorteio": numbers(), "estrada gerada": generatedRoad() };
+	const results: Record<string, string[]> = {
+		"matemática e sorteio": numbers(),
+		"estrada gerada": generatedRoad("campo"),
+		"deserto gerado": generatedRoad("deserto"),
+	};
 	for (const [id, definition] of Object.entries(VEHICLE_DEFINITIONS)) {
 		results[`${id}, plano`] = drive(await createVehicleRig(definition));
 		for (const start of TRACK_STARTS) {

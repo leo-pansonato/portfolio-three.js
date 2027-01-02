@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CELL_SIZE } from "../../src/core/coordinates";
 import { COUNTRY_ROAD, HIGHWAY } from "../../src/data/world/roads";
+import { SLOT_ROWS } from "../../src/world/road/landforms";
 import RoadPath, { MAX_HEADING, PATH_START_X, ROW_STEP } from "../../src/world/road/RoadPath";
 import RoadWorld, { TerrainChunk, WorldChunk } from "../../src/world/RoadWorld";
 import { createSurfaceSample } from "../../src/world/SurfaceProbe";
@@ -42,8 +43,9 @@ describe("traçado da estrada sem fim", () => {
 		const rows = 20000 / ROW_STEP;
 		path.extendRows(rows);
 		let tightest = 0;
-		let steepest = 0;
-		let sharpest = 0;
+		/** Maior rampa e maior curvatura fora e dentro das ladeiras */
+		const steepest = [0, 0];
+		const sharpest = [0, 0];
 		let curved = 0;
 		for (let row = 1; row < rows - 1; row++) {
 			const [before, here, after] = [row - 1, row, row + 1].map((r) => path.axis.subarray(4 * r, 4 * r + 4));
@@ -54,12 +56,18 @@ describe("traçado da estrada sem fim", () => {
 			if (turn > 1e-6) curved++;
 			expect(Math.abs(Math.atan2(-here[2], here[3]))).toBeLessThanOrEqual(MAX_HEADING + 0.01);
 			const [low, middle, high] = [row - 1, row, row + 1].map((r) => path.height(r));
-			steepest = Math.max(steepest, Math.abs(high - middle) / ROW_STEP);
-			sharpest = Math.max(sharpest, Math.abs(high - 2 * middle + low) / ROW_STEP ** 2);
+			const hill = path.hills.slot(Math.floor(row / SLOT_ROWS));
+			const on = hill && row >= hill.from - 1 && row <= hill.to + 1 ? 1 : 0;
+			steepest[on] = Math.max(steepest[on], Math.abs(high - middle) / ROW_STEP);
+			sharpest[on] = Math.max(sharpest[on], Math.abs(high - 2 * middle + low) / ROW_STEP ** 2);
 		}
 		expect(tightest).toBeLessThanOrEqual(1.001 / shape.minRadius);
-		expect(steepest).toBeLessThanOrEqual(shape.maxGrade + 1e-9);
-		expect(sharpest).toBeLessThanOrEqual(1.001 / shape.minVerticalRadius);
+		expect(steepest[0]).toBeLessThanOrEqual(shape.maxGrade + 1e-9);
+		expect(sharpest[0]).toBeLessThanOrEqual(1.001 / shape.minVerticalRadius);
+		// as ladeiras são conferidas a cada 8 m: no meio, passam um fio de cabelo
+		expect(steepest[1]).toBeGreaterThan(shape.maxGrade);
+		expect(steepest[1]).toBeLessThanOrEqual(1.02 * shape.steep.maxGrade);
+		expect(sharpest[1]).toBeLessThanOrEqual(1.05 / shape.steep.minVerticalRadius);
 		// nem só reta, nem só curva
 		expect(curved / rows).toBeGreaterThan(0.35);
 		expect(curved / rows).toBeLessThan(0.95);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { COUNTRY_ROAD, RoadShape } from "../../data/world/roads";
 import { PhysicsBody } from "../../physics/PhysicsWorld";
+import MountainRange from "../../render/MountainRange";
 import { tunnelUniforms } from "../../render/tunnelLight";
 import { ROW_STEP } from "../../world/road/RoadPath";
 import { buildRoadMesh } from "../../world/road/roadMesh";
@@ -50,6 +51,7 @@ export default class RoadTrack implements Track, WorldSink {
 	private readonly solidsFrom = { x: NaN, z: NaN };
 	private readonly place = { along: 0, offset: 0 };
 	private readonly pose = createRoadPose();
+	private readonly mountains: MountainRange;
 
 	constructor(
 		private readonly context: TrackContext,
@@ -63,6 +65,9 @@ export default class RoadTrack implements Track, WorldSink {
 		this.surface = new RoadWorld(context.roadSeed, this, shape, context.landscape);
 		const { offset, height, length, width } = this.surface.structures.tunnel.lamp;
 		tunnelUniforms.tunnelLamps.value.set(offset, height, length, width);
+		this.mountains = context.ground.createMountains(this.surface);
+		this.group.add(this.mountains.mesh);
+		this.mountains.follow(0, 0);
 		if (context.scenery) this.setScenery(context.scenery);
 		this.surface.follow(0, 0);
 		context.scene.add(this.group);
@@ -135,13 +140,14 @@ export default class RoadTrack implements Track, WorldSink {
 
 		const end = performance.now() + (this.setReady ? FILL_BUDGET : BUILD_BUDGET);
 		while (surface.build() && performance.now() < end);
-		if (this.setReady && surface.pending === 0) {
-			this.setReady();
-			this.setReady = null;
-		}
 		this.car.y = y;
 		this.car.x = x - shift.x + surface.origin.x;
 		this.car.z = z - shift.z + surface.origin.z;
+		this.mountains.follow(this.car.x, this.car.z);
+		if (this.setReady && surface.pending === 0 && this.mountains.mesh.visible) {
+			this.setReady();
+			this.setReady = null;
+		}
 		this.placeSolids();
 		return shifted ? shift : null;
 	}
@@ -264,6 +270,7 @@ export default class RoadTrack implements Track, WorldSink {
 		this.group.removeFromParent();
 		this.landscape?.dispose();
 		this.landscape = null;
+		this.mountains.dispose();
 		this.surface.clear();
 		for (const body of this.solids.values()) this.context.physicsWorld.removeRigidBody(body);
 		this.solids.clear();

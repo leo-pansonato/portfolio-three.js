@@ -92,7 +92,8 @@ const RENDER_CONFIG = {
 	toneMapping: THREE.AgXToneMapping as THREE.ToneMapping,
 	exposure: 1.3,
 	cameraNear: 0.1,
-	cameraFar: 1000,
+	// até as serras do horizonte; longe assim não custa precisão, que depende do plano de perto
+	cameraFar: 12000,
 };
 
 /** Tempo só em linhas de luz, na troca de carro ou de pista (ms) */
