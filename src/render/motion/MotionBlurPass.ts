@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { createFullscreenMaterial, NO_DEPTH } from "../imageTexture";
 import type { SunShadows } from "../sunShadows";
+import type { SharpMesh } from "./sharpMeshes";
 import SceneMotion, { BOX_STRIDE, SHADOW_STRIDE, WHEEL_STRIDE } from "./SceneMotion";
 
 /** Maior meio rastro, em partes da altura da imagem; também é o lado dos quadros de `tiles` */
@@ -470,7 +471,7 @@ export default class MotionBlurPass {
 	}
 
 	/** Desenha sobre a imagem já borrada, atrás do que estiver na frente */
-	drawSharp(renderer: THREE.WebGLRenderer, mesh: NonNullable<SceneMotion["sharp"]>): void {
+	drawSharp(renderer: THREE.WebGLRenderer, mesh: SharpMesh): void {
 		const { depthMap } = mesh.material.uniforms;
 		const { autoClear } = renderer;
 		depthMap.value = this.uniforms.depthMap.value;

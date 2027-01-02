@@ -1,5 +1,6 @@
 import RoadPath, { ROW_STEP } from "../road/RoadPath";
 import { SHOULDER_OFFSET } from "../road/RoadStrip";
+import { buildWires, CROSSARM, INSULATOR, POLE, POLE_OFFSET, polesBetween, WIRES } from "./powerLine";
 import Structures, { SPAN_ROWS, Structure, TunnelSection } from "./Structures";
 
 /** Ponto de um perfil: distância ao eixo e altura sobre a pista (m) */
@@ -287,6 +288,8 @@ export interface BuiltStructures {
 	/** null se não há nada para desenhar */
 	readonly mesh: StructureMeshData | null;
 	readonly boxes: readonly StructureBox[];
+	/** Fios da rede elétrica: pares de pontos, a partir da mesma origem (m) */
+	readonly wires: Float32Array;
 }
 
 /**
@@ -305,9 +308,16 @@ export function buildStructures(
 	const here: BuildSite = { ...site, ground: (x, z) => structures.height(x, z, near) };
 	const pieces = structuresBetween(structures, from, to);
 	const rails = [...railRuns(here, from, to, 1), ...railRuns(here, from, to, -1)];
+	const poles = polesBetween(structures, from, to);
+	const beside = site.halfWidth + SHOULDER_OFFSET + POLE_OFFSET;
+	const wires = buildWires(structures, poles, (row, wire) => {
+		const [x, y, z] = frameAt(path, row).at(0, beside + WIRES[wire], CROSSARM.top + INSULATOR.height);
+		return [x - origin.x, y, z - origin.z];
+	});
 	return {
-		mesh: buildMesh(here, pieces, rails, origin),
-		boxes: buildBoxes(here, pieces, rails, origin),
+		mesh: buildMesh(here, pieces, rails, poles, origin),
+		boxes: buildBoxes(here, pieces, rails, poles, origin),
+		wires,
 	};
 }
 
@@ -367,6 +377,7 @@ function buildMesh(
 	site: BuildSite,
 	pieces: readonly Piece[],
 	rails: readonly RailRun[],
+	poles: readonly number[],
 	origin: Readonly<{ x: number; z: number }>,
 ): StructureMeshData | null {
 	const { path, structures, halfWidth } = site;
@@ -386,6 +397,7 @@ function buildMesh(
 		for (let row = start + (start % 2); row < end; row += 2)
 			addPost(mesh, frameAt(path, row), side * (shoulder + RAIL_OFFSET + 0.12));
 	}
+	for (const row of poles) addPole(mesh, frameAt(path, row), shoulder + POLE_OFFSET);
 	return mesh.build();
 }
 
@@ -460,6 +472,54 @@ function addColumn(
 function addPost(mesh: MeshBuilder, frame: Frame, offset: number): void {
 	const { half, top, foot } = POST;
 	addColumn(mesh, frame, [-half, half], [offset - half, offset + half], -top - foot, top, STEEL);
+}
+
+/** Poste de concreto que afina para cima, com a travessa e os isoladores */
+function addPole(mesh: MeshBuilder, frame: Frame, offset: number): void {
+	const { at, forward, right } = frame;
+	const { foot, tip, height, depth } = POLE;
+	for (const [[dx, dz], [ex, ez]] of [
+		[
+			[1, 1],
+			[1, -1],
+		],
+		[
+			[1, -1],
+			[-1, -1],
+		],
+		[
+			[-1, -1],
+			[-1, 1],
+		],
+		[
+			[-1, 1],
+			[1, 1],
+		],
+	] as const) {
+		const [out, side] = [(dx + ex) / 2, (dz + ez) / 2];
+		mesh.quad(
+			[
+				[...at(dx * foot, offset + dz * foot, -depth), 0, -depth],
+				[...at(ex * foot, offset + ez * foot, -depth), 2 * foot, -depth],
+				[...at(ex * tip, offset + ez * tip, height), 2 * foot, height],
+				[...at(dx * tip, offset + dz * tip, height), 0, height],
+			],
+			[out * forward[0] + side * right[0], 0, out * forward[2] + side * right[2]],
+			CONCRETE,
+		);
+	}
+	const { length, half, top } = CROSSARM;
+	const ahead = tip + half;
+	addColumn(mesh, frame, [ahead - half, ahead + half], [offset - length, offset + length], -2 * half, top);
+	// vista da pista, a travessa mostra o lado de baixo
+	const under = (x: number, z: number) =>
+		[...at(ahead + x * half, offset + z * length, top - 2 * half), x, z] as const;
+	mesh.quad([under(-1, -1), under(1, -1), under(1, 1), under(-1, 1)], [0, -1, 0], CONCRETE);
+	for (const wire of WIRES) {
+		const middle = offset + wire;
+		const { half: thin, height: tall } = INSULATOR;
+		addColumn(mesh, frame, [ahead - thin, ahead + thin], [middle - thin, middle + thin], -tall, top + tall, STEEL);
+	}
 }
 
 function addTunnel(
@@ -629,6 +689,7 @@ function buildBoxes(
 	site: BuildSite,
 	pieces: readonly Piece[],
 	rails: readonly RailRun[],
+	poles: readonly number[],
 	origin: Readonly<{ x: number; z: number }>,
 ): StructureBox[] {
 	const { path, structures, halfWidth, ground } = site;
@@ -697,6 +758,7 @@ function buildBoxes(
 		}
 	}
 	for (const { side, start, end } of rails) wall(start, end, side, shoulder + RAIL_OFFSET, SOLID.rail);
+	for (const row of poles) block(row, 0, shoulder + POLE_OFFSET, [POLE.foot, POLE.foot], -POLE.depth, POLE.height);
 	for (const { position } of boxes) {
 		position.x -= origin.x;
 		position.z -= origin.z;

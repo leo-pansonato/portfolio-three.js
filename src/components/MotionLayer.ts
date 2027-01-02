@@ -97,7 +97,6 @@ export default class MotionLayer extends GameComponent {
 		const { motion, camera, player } = this;
 		camera.updateMatrixWorld();
 		motion.begin(deltaTime, camera);
-		motion.sharp = player.sparksMesh;
 		const { box, wheel, tire, shadow } = this.shapeFor(player.getDefinition());
 		motion.addBox(PLAYER_KEY, player.chassisPose, box);
 		motion.addShadow(player.chassisPose, shadow, this.sun.direction);
