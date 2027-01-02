@@ -287,6 +287,8 @@ describe("estrada sem fim no mundo físico", () => {
 		const physics = await RapierPhysicsWorld.create(new THREE.Scene());
 		const { scene, track } = createTrack(physics);
 		fill(track, 0, 0);
+		// as serras do horizonte são montadas aos poucos, um tanto por quadro
+		for (let frame = 0; frame < 40; frame++) track.follow(0, 0);
 		await track.ready;
 		expect(physics.countObjects().bodies).toBeGreaterThan(100);
 		const geometries = new Set<THREE.BufferGeometry>();
