@@ -32,12 +32,6 @@ export default class BrakeHeat {
 		return excess <= 0 ? 1 : 1 - (1 - FADED_FORCE) * Math.min(1, excess);
 	}
 
-	/** Esquenta o disco pelo menos até a pastilha só entregar esta parte da força (0,5–1) */
-	warmTo(force: number): void {
-		const temperature = this.fadeTemperature + (FADE_RANGE * (1 - force)) / (1 - FADED_FORCE);
-		this.temperature = Math.max(this.temperature, temperature);
-	}
-
 	/**
 	 * @param power torque do freio × velocidade da roda (W, ≥ 0)
 	 * @param speed velocidade do carro (m/s, ≥ 0)

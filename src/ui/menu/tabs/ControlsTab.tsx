@@ -34,8 +34,6 @@ const CONTROLS: readonly { control: BoundControl; label: string }[] = [
 	{ control: "cycleStability", label: "Controle de estabilidade" },
 	{ control: "toggleTraction", label: "Controle de tração" },
 	{ control: "toggleAbs", label: "Freios ABS" },
-	{ control: "selectVehicle1", label: "BMW M4" },
-	{ control: "selectVehicle2", label: "Mercedes G63" },
 	{ control: "toggleTelemetry", label: "Abrir a telemetria" },
 	{ control: "nextTelemetryPage", label: "Próxima página da telemetria" },
 	{ control: "cycleHud", label: "Painel automático, completo ou oculto" },

@@ -18,12 +18,14 @@ const OUTSIDE = 3;
 
 /** O que a garagem pede ao jogo */
 export interface GarageEvents {
-	/** Carros do jogador, na ordem das vagas */
+	/** Carros na ordem das vagas: os do jogador e os à venda */
 	cars(): readonly string[];
 	/** Carro montado como está guardado; o mesmo objeto enquanto nada muda */
 	definition(vehicleId: string): VehicleDefinition;
 	/** O carro é do jogador, e não um que ele só experimenta */
 	owns(vehicleId: string): boolean;
+	/** O jogador pode sair com ele */
+	canDrive(vehicleId: string): boolean;
 	/** O cenário ainda está coberto pela madrugada */
 	isNight(): boolean;
 	/** Troca o carro em uso */
@@ -36,8 +38,6 @@ export interface GarageEvents {
 	onLeave(): void;
 	/** Escolhe o destino anterior (−1) ou o seguinte (+1) */
 	turnDestination(step: number): void;
-	/** Vaga livre confirmada: mostrar os carros à venda */
-	openShop(vehicleId: string | null): void;
 }
 
 /**
@@ -115,11 +115,7 @@ export default class GarageVisit {
 	tune = (): void => {
 		const { phase, bays, focus } = this.store.getState();
 		const id = bays[focus];
-		if (phase !== "choosing" || !id) return;
-		if (!this.events.owns(id)) {
-			this.events.openShop(id);
-			return;
-		}
+		if (phase !== "choosing" || !id || !this.events.owns(id)) return;
 		if (this.waitForDay(this.tune)) return;
 		this.takeFocused();
 		this.setPhase("tuning");
@@ -146,15 +142,6 @@ export default class GarageVisit {
 		return true;
 	}
 
-	/** Mostra a vaga deste carro; responde false se ele não tem uma */
-	lookAtCar(vehicleId: string): boolean {
-		const bay = this.store.getState().bays.indexOf(vehicleId);
-		if (bay < 0) return false;
-		if (!this.choosing) this.enter();
-		this.look(bay);
-		return true;
-	}
-
 	/** Mostra outra vaga */
 	look = (bay: number): void => {
 		if (!this.choosing) return;
@@ -162,14 +149,11 @@ export default class GarageVisit {
 		this.focusOn(Math.min(garage.bays.length - 1, Math.max(0, bay)));
 	};
 
-	/** Liga o carro da vaga em foco, abre o portão e entrega o volante; na vaga livre, vai aos carros à venda */
+	/** Liga o carro da vaga em foco, abre o portão e entrega o volante */
 	drive = (): void => {
 		const { phase, bays, focus } = this.store.getState();
-		if (phase !== "choosing") return;
-		if (!bays[focus]) {
-			this.events.openShop(null);
-			return;
-		}
+		const id = bays[focus];
+		if (phase !== "choosing" || !id || !this.events.canDrive(id)) return;
 		if (this.waitForDay(this.drive)) return;
 		this.takeFocused();
 		this.track()?.openGate(focus);
@@ -185,9 +169,9 @@ export default class GarageVisit {
 		else if (this.choose()) return;
 		else if (command === "left" || command === "previousTab") this.look(focus - 1);
 		else if (command === "right" || command === "nextTab") this.look(focus + 1);
-		else if (command === "confirm") this.drive();
 		else if (command === "up" || command === "down") this.events.turnDestination(command === "up" ? -1 : 1);
-		else if (command === "action") this.tune();
+		// os demais são os botões da tela
+		else this.store.onCommand?.(command);
 	};
 
 	/** O jogador vai para outro lugar; chamar com a garagem ainda de pé */
@@ -256,27 +240,30 @@ export default class GarageVisit {
 
 	/** Distribui os carros pelas vagas; um carro em uso que não é mais do jogador dá lugar ao primeiro dele */
 	private updateBays(): void {
-		const cars = this.events.cars();
-		if (!cars.includes(this.player.vehicleId)) this.events.takeCar(cars[0]);
+		const { events, player } = this;
+		const cars = events.cars();
 		const bays = garage.bays.map((_, bay) => cars[bay] ?? null);
-		this.playerBay = Math.max(0, bays.indexOf(this.player.vehicleId));
 		this.parked.set(
 			bays.map((id) => id && { id, definition: this.events.definition(id) }).map((car) => car || null),
 		);
 		this.store.set({ bays });
+		const drivable = bays.findIndex((id) => id !== null && events.canDrive(id));
+		if (drivable >= 0 && !events.canDrive(player.vehicleId)) this.takeCar(drivable);
+		else this.playerBay = Math.max(0, bays.indexOf(player.vehicleId));
 	}
 
-	/** Faz do carro em foco o carro em uso; false na vaga livre */
-	private takeFocused(): boolean {
-		const { bays, focus } = this.store.getState();
-		const id = bays[focus];
-		if (!id) return false;
-		if (focus === this.playerBay) return true;
-		this.playerBay = focus;
-		this.swapping = this.player.standIn = this.parked.isLoaded(focus);
-		this.events.takeCar(id);
+	/** Faz do carro em foco o carro em uso */
+	private takeFocused(): void {
+		const { focus } = this.store.getState();
+		if (focus === this.playerBay) return;
+		this.takeCar(focus);
 		this.placePlayer();
-		return true;
+	}
+
+	private takeCar(bay: number): void {
+		this.playerBay = bay;
+		this.swapping = this.player.standIn = this.parked.isLoaded(bay);
+		this.events.takeCar(this.store.getState().bays[bay]!);
 	}
 
 	private placePlayer(): void {

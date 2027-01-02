@@ -229,6 +229,10 @@
 	.garage h1 {
 		font-size: calc(var(--u) * 44);
 	}
+
+	.garage .menu-skew {
+		padding-inline: calc(var(--u) * 20);
+	}
 }
 
 /* No toque: a tela inteira, atrás dos botões, troca de vaga */

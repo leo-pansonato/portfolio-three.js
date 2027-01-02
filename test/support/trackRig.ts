@@ -1,12 +1,25 @@
 import { testTrack } from "../../src/data/world/testTrack";
 import { VehicleDefinition } from "../../src/data/vehicles/types";
 import FlatSurface from "../../src/world/FlatSurface";
-import { buildRoadCollider } from "../../src/world/road/roadMesh";
+import { buildRoadMesh, RoadMeshData } from "../../src/world/road/roadMesh";
 import { buildRoadStrip, RoadStrip } from "../../src/world/road/RoadStrip";
 import RoadSurface from "../../src/world/road/RoadSurface";
 import { createVehicleRig, VehicleRig } from "./vehicleRig";
 
-/** Veículo na pista de prova, montada como em Environment (piso das rodas e malha do chassi), assentado na largada */
+/**
+ * Quanto a malha do chassi fica abaixo do piso das rodas (m): os triângulos cortam as depressões por cima da curva, e
+ * sem a folga o raio das rodas os encontraria antes do piso
+ */
+const COLLIDER_DROP = 0.05;
+
+/** Malha que segura o chassi; as rodas não a usam (RoadSurface) */
+export function buildRoadCollider(strip: RoadStrip): RoadMeshData {
+	const mesh = buildRoadMesh(strip, 1);
+	for (let i = 1; i < mesh.positions.length; i += 3) mesh.positions[i] -= COLLIDER_DROP;
+	return mesh;
+}
+
+/** Veículo na pista de prova (piso das rodas e malha do chassi), assentado na largada */
 export async function createTrackRig(definition: VehicleDefinition): Promise<{ rig: VehicleRig; strip: RoadStrip }> {
 	const strip = buildRoadStrip(testTrack);
 	const rig = await createVehicleRig(definition, 1 / 60, 1000, new RoadSurface(strip, new FlatSurface(1000)));

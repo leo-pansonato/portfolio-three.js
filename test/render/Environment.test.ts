@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Environment from "../../src/components/Environment";
+import { BIOMES } from "../../src/data/biomes/biomes";
 import { SKIES } from "../../src/data/biomes/skies";
 import type Ground from "../../src/render/Ground";
 import GroundTextures, { TextureDetail } from "../../src/render/GroundTextures";
 import NightStage from "../../src/render/NightStage";
+import { horizon } from "../../src/render/haze";
 import { airLight } from "../../src/render/sunDirection";
 import RapierPhysicsWorld from "../../src/physics/RapierPhysicsWorld";
 import { collectGpuResources, GpuResource } from "../../src/render/disposeObjects";
@@ -34,18 +36,25 @@ describe("Environment", () => {
 		mockSkyFiles();
 	});
 
-	it("dispose remove plano, caixas, céu e corpos e libera geometrias, materiais e texturas", async () => {
+	it("dispose remove estrada, céu e corpos e libera geometrias, materiais e texturas", async () => {
 		const scene = new THREE.Scene();
 		const physics = await RapierPhysicsWorld.create(scene);
 		const before = physics.countObjects();
-		const environment = new Environment(scene, physics);
+		const environment = new Environment(scene, physics, null, null, {
+			trackId: "estrada",
+			roadSeed: 1,
+			landscape: "campo",
+		});
+		for (let i = 0; i < 200 && !scene.getObjectByName("road"); i++) environment.follow({ x: 0, y: 0, z: 0 });
 		await wait(10);
 
 		const resources = collectGpuResources(scene.children);
+		// sem o céu de verdade, o horizonte dos fios é o cinza comum a todos, que nunca é liberado
+		resources.delete(horizon.value);
 		const disposed = trackDisposal(resources);
 		expect(scene.getObjectByName("sky")).toBeDefined();
 		expect([...resources].filter((resource) => resource instanceof THREE.Texture)).toHaveLength(2);
-		expect(scene.children).toHaveLength(5);
+		expect(scene.getObjectByName("road")).toBeDefined();
 
 		environment.dispose();
 
@@ -69,23 +78,25 @@ describe("Environment", () => {
 			scene.traverse(() => objects++);
 			return { objects, ...physics.countObjects() };
 		};
-		const yard = count();
-		const boxes = scene.children.filter((child) => child.children.length > 0 && child.name === "");
-		const disposed = trackDisposal(collectGpuResources(boxes));
+		const garage = count();
 		const direction = { x: 0, z: 0 };
 		expect(surface.roadDirection!({ x: 0, y: 1, z: 0.5 }, 1, direction)).toBe(false);
 
-		environment.placeBarrier(new THREE.Vector3(20, 0, 0), new THREE.Quaternion());
-		environment.setPlace({ trackId: "prova", roadSeed: 1, landscape: "campo" });
+		environment.setPlace({ trackId: "estrada", roadSeed: 1, landscape: "campo" });
+		for (let i = 0; i < 200 && !scene.getObjectByName("road"); i++) environment.follow({ x: 0, y: 0, z: 0 });
 		expect(scene.getObjectByName("road")).toBeDefined();
+		const disposed = trackDisposal(
+			[...collectGpuResources([scene.getObjectByName("road")!])].filter(
+				(resource) => resource instanceof THREE.BufferGeometry,
+			),
+		);
 		expect(surface.roadDirection!({ x: 0, y: 1, z: 0.5 }, 1, direction)).toBe(true);
 		expect(direction.x).toBeCloseTo(1, 3);
-		// as caixas foram liberadas; o material da madrugada, compartilhado, não
-		expect([...disposed].filter((resource) => resource instanceof THREE.Material)).toHaveLength(boxes.length);
 
-		environment.setPlace({ trackId: "patio", roadSeed: 1, landscape: "campo" });
+		environment.setPlace({ trackId: "garagem", roadSeed: 1, landscape: "campo" });
 		expect(scene.getObjectByName("road")).toBeUndefined();
-		expect(count()).toEqual(yard);
+		expect(disposed.size).toBe(1);
+		expect(count()).toEqual(garage);
 		environment.dispose();
 		night.dispose();
 		physics.dispose();
@@ -96,12 +107,12 @@ describe("Environment", () => {
 		const physics = await RapierPhysicsWorld.create(scene);
 		const environment = new Environment(scene, physics);
 		await wait(10);
-		expect(airLight.sky.toArray()).toEqual(SKIES.amanhecer.air);
-		environment.setPlace({ trackId: "garagem", roadSeed: 1, landscape: "campo" });
-		await wait(30);
-		environment.follow({ x: 0, y: 0, z: 0 });
 		expect(airLight.sky.toArray()).toEqual(SKIES.garagem.air);
 		expect(airLight.sun.toArray()).toEqual([0, 0, 0]);
+		environment.setPlace({ trackId: "estrada", roadSeed: 1, landscape: "deserto" });
+		await wait(30);
+		environment.follow({ x: 0, y: 0, z: 0 });
+		expect(airLight.sky.toArray()).toEqual(SKIES[BIOMES.deserto.sky].air);
 		environment.dispose();
 		physics.dispose();
 	});
@@ -115,9 +126,9 @@ describe("Environment", () => {
 		await wait(10);
 		expect(load).not.toHaveBeenCalled();
 		const leaving = environment.prepareOutside();
-		environment.setPlace({ ...garage, trackId: "patio" });
+		environment.setPlace({ ...garage, trackId: "rodovia" });
 		expect(environment.prepareOutside()).toBe(leaving);
-		await environment.trackReady;
+		await leaving;
 		expect(load).toHaveBeenCalledTimes(1);
 		environment.dispose();
 		physics.dispose();

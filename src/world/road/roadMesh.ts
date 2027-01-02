@@ -1,11 +1,5 @@
 import { RoadStrip, ZONE_CHANNELS } from "./RoadStrip";
 
-/**
- * Quanto a malha do chassi fica abaixo do piso das rodas (m): os triângulos cortam as depressões por cima da curva, e
- * sem a folga o raio das rodas os encontraria antes do piso
- */
-const COLLIDER_DROP = 0.05;
-
 /** Múltiplo comum das repetições da pintura (12 m do tracejado, 3 m da zebra) e do comprimento dos trechos (m) */
 const PAINT_PERIOD = 3072;
 
@@ -23,13 +17,11 @@ export interface RoadMeshData {
 /**
  * Triângulos da via com a mesma forma que as rodas sentem (RoadSurface): Catmull-Rom entre linhas, reta entre colunas.
  * @param subdivisions vãos desenhados entre duas linhas da grade: mais vãos aproximam melhor a curva
- * @param drop quanto abaixar a malha (m)
  * @param origin ponto do mundo que fica em (0, 0) na malha (m): longe dele, o vértice perderia precisão
  */
 export function buildRoadMesh(
 	strip: RoadStrip,
 	subdivisions: number,
-	drop = 0,
 	origin: Readonly<{ x: number; z: number }> = { x: 0, z: 0 },
 ): RoadMeshData {
 	const { rows, columns, axis, offsets, heights, firstSpan, rowStep } = strip;
@@ -63,7 +55,7 @@ export function buildRoadMesh(
 			const height = b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
 			const offset = offsets[from + column] + u * (offsets[to + column] - offsets[from + column]);
 			positions[vertex * 3] = x - origin.x + offset * rightX;
-			positions[vertex * 3 + 1] = height - drop;
+			positions[vertex * 3 + 1] = height;
 			positions[vertex * 3 + 2] = z - origin.z + offset * rightZ;
 			roadCoords[vertex * 2] = along;
 			roadCoords[vertex * 2 + 1] = offset;
@@ -88,9 +80,4 @@ export function buildRoadMesh(
 		}
 	}
 	return { positions, roadCoords, zones, indices };
-}
-
-/** Malha que segura o chassi e os objetos; as rodas não a usam (RoadSurface) */
-export function buildRoadCollider(strip: RoadStrip): RoadMeshData {
-	return buildRoadMesh(strip, 1, COLLIDER_DROP);
 }

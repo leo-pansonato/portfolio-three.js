@@ -244,7 +244,7 @@ export default class RoadTrack implements Track, WorldSink {
 		const [x, z] = strip.axis;
 		const { ground } = this.context;
 		const meshes: (THREE.Mesh | THREE.LineSegments)[] = [
-			ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, 0, { x, z })),
+			ground.createRoad(buildRoadMesh(strip, ROAD_SUBDIVISIONS, { x, z })),
 		];
 		if (structures.mesh) meshes.push(ground.createStructure(structures.mesh));
 		if (structures.wires.length > 0) meshes.push(ground.createWires(structures.wires));

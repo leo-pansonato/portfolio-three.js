@@ -123,7 +123,7 @@ Ordem de prioridade quando há mais de um piso no mesmo ponto: nó, via, terreno
 
 ## Andamento
 
-**T05.6 implementada sem bifurcações, 2027-01-01**, nas duas estradas sem fim; Esc → Testes leva à próxima ponte ou ao próximo túnel. Código em `src/world/structures`, `src/render/structureMaterial.ts` e `src/render/tunnelLight.ts`.
+**T05.6 implementada sem bifurcações, 2027-01-01**, nas duas estradas sem fim. Código em `src/world/structures`, `src/render/structureMaterial.ts` e `src/render/tunnelLight.ts`.
 
 - **Colisão:** a via das estruturas, as muretas, as paredes, os pilares e os guarda-corpos são caixas de 8 m; as rodas seguem na consulta analítica. Trocar a malha da via por caixas baixou o passo da física no túnel de 1,2 para 1,0 ms (mediana).
 - **Luz:** sem lâmpadas de verdade no Three.js. O shader de cada material sabe quanto falta de luz do dia e soma seis lâmpadas próximas, calculadas pelo lugar na via. A sombra do carro sai da mesma conta.
@@ -132,7 +132,7 @@ Ordem de prioridade quando há mais de um piso no mesmo ponto: nó, via, terreno
 - **Batida contra a mureta:** os dois carros, de lado a 72 km/h e em ângulo a 162 e 234 km/h, sem atravessar.
 
 
-**Implementado, 2026-12-31**, em Esc → Jogo → Estrada sem fim: T04.2, T05.1 a T05.5, T05.7 sem acabamento, T05.9 em EQ-A, T02.6, T06.1, T06.3 e T06.6 em parte. Código em `src/world` e `src/components/tracks/RoadTrack.ts`.
+**Implementado, 2026-12-31**, no destino Estrada sem fim, escolhido na garagem: T04.2, T05.1 a T05.5, T05.7 sem acabamento, T05.9 em EQ-A, T02.6, T06.1, T06.3 e T06.6 em parte. Código em `src/world` e `src/components/tracks/RoadTrack.ts`.
 
 | O que foi medido em EQ-A | Resultado |
 | --- | --- |

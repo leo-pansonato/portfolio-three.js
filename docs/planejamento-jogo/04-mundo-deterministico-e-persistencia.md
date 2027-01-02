@@ -142,7 +142,7 @@ Exemplo reduzido. Posições em milímetros, dentro do setor. Os campos ficam em
 | Cenário decorativo | Derivado, só no cliente | RAM e placa de vídeo | Enquanto visível | `versaoCenario` | Nunca | Regenerar |
 | Alterações do mundo | Servidor | Banco relacional | Permanente | `versaoMundo` | Diferença | Reaplicar sobre o gerado |
 | Jornada | Jogador; servidor se for em grupo | Progresso salvo | Enquanto o jogador quiser | `versaoGerador` | Seed e escolhas | Regenerar |
-| Progresso solo | Aparelho do jogador | [IndexedDB](10-progressao-e-economia.md#progresso-salvo) | Até apagar | própria | Nunca é tratado como oficial | Exportar e importar |
+| Progresso solo | Aparelho do jogador | [IndexedDB](10-progressao-e-economia.md#progresso-salvo) | Até apagar | própria | Nunca é tratado como oficial | Cópia anterior |
 | Marca oficial | Servidor | Banco relacional | Permanente | as três de simulação | Consulta | Não é reconstruída |
 | Fantasma e comandos | Servidor; local para os próprios | Armazenamento de objetos; IndexedDB | Campeões: permanente | as três de simulação | Sob demanda | Poses recriáveis pelos comandos |
 | Carros e posições ao vivo | Servidor da sala | RAM | Sessão | `versaoFisica` | Contínua | Perdidos sem dano |

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import "./garage.css";
 
@@ -6,14 +6,18 @@ import type { GarageView } from "../../camera/GarageCamera";
 import type GarageStore from "../../app/GarageStore";
 import { VEHICLE_DEFINITIONS } from "../../data/vehicles";
 import { TRACKS } from "../../data/world/tracks";
+import { CRUISE_PAY } from "../../game/economy/CruisePay";
+import { buyCar, carCost, ownsCar, resaleOf, sellCar } from "../../game/economy/dealership";
 import { performanceIndex } from "../../game/garage/performance";
-import { buildOf, carOf } from "../../game/progress/progress";
+import { buildOf, carOf, Progress } from "../../game/progress/progress";
 import type ProgressStore from "../../persistence/ProgressStore";
 import type SettingsStore from "../../settings/SettingsStore";
 import { decimal, formatQuantity, UnitSettings } from "../../settings/units";
 import type { PadInput } from "../../input/InputManager";
 import ClassBadge from "../ClassBadge";
-import { SkewButton } from "../menu/controls";
+import { ConfirmButton, SkewButton } from "../menu/controls";
+import { pressShortcut } from "../menu/focusNavigation";
+import { price } from "../menu/garage/labels";
 import { CarBuild, useFigures } from "../menu/garage/useFigures";
 import type MenuStore from "../menu/MenuStore";
 import type { MenuActions } from "../menu/mountMenu";
@@ -46,24 +50,53 @@ interface GarageScreenProps {
 /** Deslize que troca de vaga (px) */
 const SWIPE = 50;
 
-/** Tela da garagem: o carro em foco, para onde ir e as teclas. Sem fundo, por cima da imagem */
-export default function GarageScreen({ store, settings, progress, actions, garage, input }: GarageScreenProps) {
-	const isTouch = usePrompts().device === "touch";
+/** O que a garagem mostra: nada com o menu aberto, a tunagem ou a escolha do carro */
+export default function GarageScreen(props: GarageScreenProps) {
+	const { store, settings, progress, actions, garage } = props;
 	const { open } = useSyncExternalStore(store.subscribe, store.getState);
 	const { phase, bays, focus } = useSyncExternalStore(garage.store.subscribe, garage.store.getState);
-	const { game, units } = useSyncExternalStore(settings.subscribe, settings.getState);
-	const { progress: saved } = useSyncExternalStore(progress.subscribe, progress.getState);
+	const { units } = useSyncExternalStore(settings.subscribe, settings.getState);
 	const id = bays[focus];
 	if (open || phase === "away" || phase === "leaving") return null;
 	if (phase === "tuning" && id)
 		return <TuningScreen vehicleId={id} garage={garage} progress={progress} actions={actions} units={units} />;
-	const touring = phase === "details";
+	return <ChoosingScreen {...props} touring={phase === "details"} />;
+}
+
+/** O carro em foco, o que fazer com ele, para onde ir e as teclas. Sem fundo, por cima da imagem */
+function ChoosingScreen({
+	settings,
+	progress,
+	actions,
+	garage,
+	input,
+	touring,
+}: GarageScreenProps & { touring: boolean }) {
+	const isTouch = usePrompts().device === "touch";
+	const rootRef = useRef<HTMLElement>(null);
+	const { bays, focus } = useSyncExternalStore(garage.store.subscribe, garage.store.getState);
+	const { game, units } = useSyncExternalStore(settings.subscribe, settings.getState);
+	const { progress: saved, status } = useSyncExternalStore(progress.subscribe, progress.getState);
+	/** Muda quando o jogador desiste. Como trocar de carro ou de destino, desfaz o pedido de confirmação */
+	const [attempt, setAttempt] = useState(0);
+	const id = bays[focus];
+	const offer = id && offerText(saved, id);
+	useEffect(() => {
+		garage.store.onCommand = (command) => {
+			if (command === "back") setAttempt((now) => now + 1);
+			else pressShortcut(rootRef.current!, command);
+		};
+		return () => {
+			garage.store.onCommand = null;
+		};
+	}, [garage]);
 	return (
 		<>
 			{isTouch && <SwipeArea onSwipe={(step) => bays[focus + step] !== undefined && garage.look(focus + step)} />}
 			{/* no passeio ela já fica desenhada, invisível: a primeira pintura travaria a troca de vaga */}
 			<section
 				className="garage"
+				ref={rootRef}
 				aria-label="Garagem"
 				inert={touring}
 				// o clique não leva o foco: Enter continua sendo "Dirigir"
@@ -74,6 +107,7 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 						<>
 							<h1>{VEHICLE_DEFINITIONS[id].name}</h1>
 							<Strengths actions={actions} units={units} vehicleId={id} {...buildOf(carOf(saved, id))} />
+							{offer && <p>{offer}</p>}
 						</>
 					) : (
 						<>
@@ -111,17 +145,19 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 					</div>
 				)}
 				<div className="garage-actions">
-					<SkewButton className="garage-drive" shortcut="confirm" onClick={garage.drive}>
-						{id ? "Dirigir" : "Ver carros à venda"}
-					</SkewButton>
 					{id && (
-						<SkewButton shortcut="action" onClick={garage.tune}>
-							Tunagem
-						</SkewButton>
+						<CarActions
+							key={`${id} ${game.trackId} ${attempt}`}
+							vehicleId={id}
+							progress={saved}
+							garage={garage}
+							trade={(change) => void actions.trade(change)}
+						/>
 					)}
 					{/* nos outros dispositivos há um botão para isso */}
 					{isTouch && <SkewButton onClick={() => input.emit("togglePause")}>Menu</SkewButton>}
 				</div>
+				{status === "falhou" && <p role="status">Não foi possível salvar. Tente novamente.</p>}
 				<Legend>
 					<Hint of="horizontal">Carro</Hint>
 					{id && <Hint of="vertical">Destino</Hint>}
@@ -130,6 +166,67 @@ export default function GarageScreen({ store, settings, progress, actions, garag
 			</section>
 			{touring && <TourCover onSkip={garage.choose} />}
 		</>
+	);
+}
+
+/** Situação do carro em foco; vazio quando é do jogador */
+function offerText(progress: Progress, vehicleId: string): string {
+	if (ownsCar(progress, vehicleId)) return "";
+	if (progress.garage.length === 0) return "O primeiro carro é grátis. Experimente antes de escolher";
+	const missing = carCost(progress, vehicleId) - progress.credits;
+	if (missing <= 0) return `À venda · você tem ${price(progress.credits)} créditos`;
+	return `À venda por ${price(carCost(progress, vehicleId))} · faltam ${price(missing)} créditos. Dirigir rende ${CRUISE_PAY} por minuto`;
+}
+
+interface CarActionsProps {
+	vehicleId: string;
+	progress: Progress;
+	garage: GarageControls;
+	trade(change: (progress: Progress) => Progress): void;
+}
+
+/** Dirigir, melhorar, comprar ou vender o carro em foco */
+function CarActions({ vehicleId, progress, garage, trade }: CarActionsProps): ReactNode {
+	const cost = carCost(progress, vehicleId);
+	const buy = () => trade((now) => buyCar(now, vehicleId, cost));
+	const drive = (
+		<SkewButton className="garage-drive" shortcut="confirm" onClick={garage.drive}>
+			Dirigir
+		</SkewButton>
+	);
+	if (ownsCar(progress, vehicleId)) {
+		const resale = resaleOf(progress, vehicleId);
+		return (
+			<>
+				{drive}
+				<SkewButton shortcut="action" onClick={garage.tune}>
+					Tunagem
+				</SkewButton>
+				{resale !== null && (
+					<ConfirmButton
+						shortcut="extra"
+						confirm="Confirmar venda"
+						onClick={() => trade((now) => sellCar(now, vehicleId))}
+					>{`Vender por ${price(resale)}`}</ConfirmButton>
+				)}
+			</>
+		);
+	}
+	if (progress.garage.length === 0) {
+		return (
+			<>
+				{drive}
+				<ConfirmButton shortcut="action" confirm="Confirmar escolha" onClick={buy}>
+					Ficar com este carro
+				</ConfirmButton>
+			</>
+		);
+	}
+	if (cost > progress.credits) return null;
+	return (
+		<ConfirmButton className="garage-drive" shortcut="confirm" confirm="Confirmar compra" onClick={buy}>
+			{`Comprar por ${price(cost)}`}
+		</ConfirmButton>
 	);
 }
 

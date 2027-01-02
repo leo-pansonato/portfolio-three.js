@@ -1,17 +1,7 @@
 import { GARAGE, PlaceId } from "../../data/world/tracks";
 import type { MenuCommand } from "../../input/GamepadMenuReader";
 
-export const MENU_TABS = [
-	"Jogo",
-	"Garagem",
-	"Direção",
-	"Câmera",
-	"Interface",
-	"Vídeo",
-	"Som",
-	"Controles",
-	"Testes",
-] as const;
+export const MENU_TABS = ["Jogo", "Direção", "Câmera", "Interface", "Vídeo", "Som", "Controles"] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
 
 export interface MenuState {
@@ -19,8 +9,6 @@ export interface MenuState {
 	readonly tab: MenuTab;
 	/** Veículo em uso, no catálogo */
 	readonly vehicleId: string;
-	/** Carro aberto na aba Garagem; null = o que está em uso */
-	readonly viewedId: string | null;
 	/** Lugar em que o jogador está */
 	readonly place: PlaceId;
 }
@@ -36,7 +24,7 @@ export default class MenuStore {
 	private listeners: (() => void)[] = [];
 
 	constructor(vehicleId: string) {
-		this.state = { open: false, tab: "Jogo", vehicleId, viewedId: null, place: GARAGE };
+		this.state = { open: false, tab: "Jogo", vehicleId, place: GARAGE };
 	}
 
 	readonly getState = (): MenuState => this.state;

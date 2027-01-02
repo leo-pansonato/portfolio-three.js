@@ -3,8 +3,7 @@ import { BIOMES, LandscapeId } from "../data/biomes/biomes";
 import { SkyId, SKIES } from "../data/biomes/skies";
 import { HIGHWAY } from "../data/world/roads";
 import { GARAGE, PlaceId } from "../data/world/tracks";
-import { PhysicsBody, PhysicsWorld, Vec3Like } from "../physics/PhysicsWorld";
-import { disposeObjects } from "../render/disposeObjects";
+import { PhysicsWorld, Vec3Like } from "../physics/PhysicsWorld";
 import Ground from "../render/Ground";
 import GroundTextures, { TextureDetail } from "../render/GroundTextures";
 import BiomeAssets from "../render/BiomeAssets";
@@ -18,19 +17,15 @@ import { SurfaceProbe } from "../world/SurfaceProbe";
 import GameComponent from "./GameComponent";
 import GarageTrack from "./tracks/GarageTrack";
 import RoadTrack from "./tracks/RoadTrack";
-import TestTrack from "./tracks/TestTrack";
 import { OriginShift, Scenery, Track, TrackContext } from "./tracks/Track";
-import YardTrack from "./tracks/YardTrack";
 
 const TRACK_TYPES: Readonly<Record<PlaceId, (context: TrackContext) => Track>> = {
 	garagem: (context) => new GarageTrack(context),
-	patio: (context) => new YardTrack(context),
 	estrada: (context) => new RoadTrack(context),
 	rodovia: (context) => new RoadTrack(context, HIGHWAY),
-	prova: (context) => new TestTrack(context),
 };
 
-/** Pista e, nas estradas sem fim, qual delas e por onde passa */
+/** Lugar e, nas pistas, qual delas e por onde passa */
 export interface Place {
 	readonly trackId: PlaceId;
 	readonly roadSeed: number;
@@ -65,24 +60,17 @@ export interface Sun {
 /** Compara opções gráficas pelo valor */
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const HOME_SKY: SkyId = "amanhecer";
 /** Parte da luz do sol que fumaça e poeira devolvem */
 const SCATTERED_SUN = 0.26;
 
-/** Barreira de testes: metades do comprimento, da altura e da espessura (m); entra no piso para servir em relevo */
-const BARRIER = { x: 30, y: 2, z: 0.3 };
-/** Quanto da barreira fica acima do ponto em que é posta (m) */
-const BARRIER_HEIGHT = 1.1;
-
 /**
- * Ambiente de jogo: dono do céu, do piso visual, da pista em uso e da barreira de testes
+ * Ambiente de jogo: dono do céu, do piso visual e da pista em uso
  */
 export default class Environment extends GameComponent {
 	private readonly scene: THREE.Scene;
 	private readonly physicsWorld: PhysicsWorld;
 	private readonly ground = new Ground();
 	private track: Track;
-	private barrier: { mesh: THREE.Mesh; body: PhysicsBody } | null = null;
 	/** Piso que as rodas consultam, o da pista em uso: a referência continua valendo quando ela muda */
 	readonly surface: SurfaceProbe = {
 		sample: (x, z, maxY, out) => this.track.surface.sample(x, z, maxY, out),
@@ -90,13 +78,13 @@ export default class Environment extends GameComponent {
 	};
 	/** O objeto é sempre o mesmo: quem ilumina a cena pode guardá-lo */
 	readonly sun: Sun = {
-		color: new THREE.Color(...SKIES[HOME_SKY].sun.color),
-		intensity: SKIES[HOME_SKY].sun.intensity,
+		color: new THREE.Color(...SKIES[GARAGE].sun.color),
+		intensity: SKIES[GARAGE].sun.intensity,
 		direction: sunDirection,
 	};
 	private sky: Sky | null;
 	/** Céus em volta do carro, já pedidos */
-	private skies: readonly [SkyId, SkyId] = [HOME_SKY, HOME_SKY];
+	private skies: readonly [SkyId, SkyId] = [GARAGE, GARAGE];
 	private skyReady: Promise<unknown> = Promise.resolve();
 	/** Texturas do piso de fora; null enquanto ninguém saiu da garagem */
 	private groundReady: Promise<boolean> | null = null;
@@ -118,7 +106,7 @@ export default class Environment extends GameComponent {
 		physicsWorld: PhysicsWorld,
 		private readonly drawing: EnvironmentRenderer | null = null,
 		private readonly night: NightStage | null = null,
-		private place: Place = { trackId: "patio", roadSeed: 1, landscape: "campo" },
+		private place: Place = { trackId: GARAGE, roadSeed: 1, landscape: "campo" },
 	) {
 		super();
 		this.scene = scene;
@@ -155,7 +143,6 @@ export default class Environment extends GameComponent {
 		if (place.trackId === trackId && place.roadSeed === roadSeed && place.landscape === landscape) return;
 		this.place = place;
 		this.track.dispose();
-		this.removeBarrier();
 		this.track = this.createTrack();
 		this.requestSkies(0);
 		if (place.trackId !== GARAGE) void this.prepareOutside();
@@ -173,7 +160,7 @@ export default class Environment extends GameComponent {
 		return this.groundReady;
 	}
 
-	/** Via da pista em uso, nas estradas sem fim */
+	/** Via da pista em uso; null na garagem */
 	get road(): RoadWorld | null {
 		return this.track.world ?? null;
 	}
@@ -197,10 +184,6 @@ export default class Environment extends GameComponent {
 		this.showSky(position.x - (shift?.x ?? 0));
 		if (!shift) return null;
 		this.night?.shiftOrigin(shift.x, shift.z);
-		if (this.barrier) {
-			this.barrier.mesh.position.x -= shift.x;
-			this.barrier.mesh.position.z -= shift.z;
-		}
 		return shift;
 	}
 
@@ -270,13 +253,10 @@ export default class Environment extends GameComponent {
 		if (this.groundReady && !isSame(detail.textures, this.groundDetail)) await this.loadGround();
 	}
 
-	/** Céus do lugar: o da paisagem de trás e o da frente da transição mais próxima; fora das estradas, o do lugar */
+	/** Céus do lugar: o da paisagem de trás e o da frente da transição mais próxima; na garagem, o dela */
 	private skiesAt(x: number): readonly [SkyId, SkyId] {
 		const { world } = this.track;
-		if (!world) {
-			const sky = this.place.trackId === GARAGE ? GARAGE : HOME_SKY;
-			return [sky, sky];
-		}
+		if (!world) return [GARAGE, GARAGE];
 		const { from, to } = world.biomes.nearest(x + world.origin.x);
 		return [BIOMES[from].sky, BIOMES[to].sky];
 	}
@@ -330,40 +310,6 @@ export default class Environment extends GameComponent {
 		}
 	}
 
-	/**
-	 * Põe a barreira de testes, um muro reto, ou muda de lugar a que já existe
-	 * @param position centro da barreira no nível do piso (m)
-	 * @param rotation o comprimento segue o eixo X
-	 */
-	placeBarrier(position: Readonly<THREE.Vector3>, rotation: Readonly<THREE.Quaternion>): THREE.Mesh {
-		if (!this.barrier) {
-			const mesh = new THREE.Mesh(
-				new THREE.BoxGeometry(2 * BARRIER.x, 2 * BARRIER.y, 2 * BARRIER.z),
-				new THREE.MeshStandardMaterial({ roughness: 0.8, color: 0x9a9a96 }),
-			);
-			mesh.castShadow = true;
-			mesh.receiveShadow = true;
-			this.scene.add(mesh);
-			const body = this.physicsWorld.createRigidBody({ type: "static", position: { x: 0, y: 0, z: 0 } });
-			this.physicsWorld.createCollider({ shape: "cuboid", halfExtents: BARRIER }, body);
-			this.barrier = { mesh, body };
-		}
-		const { mesh, body } = this.barrier;
-		mesh.position.copy(position);
-		mesh.position.y += BARRIER_HEIGHT - BARRIER.y;
-		mesh.quaternion.copy(rotation);
-		body.setPosition(mesh.position);
-		body.setRotation(mesh.quaternion);
-		return mesh;
-	}
-
-	private removeBarrier(): void {
-		if (!this.barrier) return;
-		disposeObjects([this.barrier.mesh]);
-		this.physicsWorld.removeRigidBody(this.barrier.body);
-		this.barrier = null;
-	}
-
 	/** Remove da cena e do mundo físico o que o ambiente criou e libera geometrias, materiais e o céu */
 	dispose(): void {
 		if (this.disposed) return;
@@ -371,7 +317,6 @@ export default class Environment extends GameComponent {
 
 		this.track.dispose();
 		this.scenery?.assets.dispose();
-		this.removeBarrier();
 		this.ground.dispose();
 
 		this.sky?.dispose();

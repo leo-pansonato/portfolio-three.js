@@ -72,39 +72,17 @@ function speed(kmh: number, units: UnitSettings, withLabel = true): string {
 interface FiguresProps {
 	/** Carro como está; null enquanto é medido */
 	now: VehicleFigures | null;
-	/** Como fica, ou outro carro; ausente quando não há o que comparar */
+	/** Como fica; ausente quando não há o que comparar */
 	next?: VehicleFigures | null;
 	units: UnitSettings;
 	/** Só estes números; todos se ausente */
 	only?: readonly (keyof VehicleFigures)[];
-	/** Nome de cada carro: a tabela fica larga, com a classe de cada um */
-	names?: readonly string[];
 }
 
 /** Números medidos, lado a lado quando há comparação */
-export function Figures({ now, next, units, only, names }: FiguresProps) {
+export function Figures({ now, next, units, only }: FiguresProps) {
 	return (
-		<dl className={`menu-figures ${names ? "menu-figures--wide" : ""}`}>
-			{names && (
-				<>
-					<div>
-						<dt>Carro</dt>
-						<dd>{names[0]}</dd>
-						{next !== undefined && <dd>{names[1]}</dd>}
-					</div>
-					<div>
-						<dt>Classe</dt>
-						<dd>
-							<ClassBadge index={indexOf(now)} />
-						</dd>
-						{next !== undefined && (
-							<dd>
-								<ClassBadge index={indexOf(next)} />
-							</dd>
-						)}
-					</div>
-				</>
-			)}
+		<dl className="menu-figures">
 			{FIGURES.filter(({ name }) => !only || only.includes(name)).map(({ name, label, format, better }) => (
 				<div key={name}>
 					<dt>{label(units)}</dt>

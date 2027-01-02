@@ -132,9 +132,7 @@ export default class UIManager extends GameComponent {
 
 	/** O que ocupa a tela: o menu de pausa, a garagem ou o painel do carro */
 	show(screen: "menu" | "garage" | "hud"): void {
-		const open = screen === "menu";
-		// fechado, o menu esquece o carro que mostrava
-		this.menu?.store.set(open ? { open } : { open, viewedId: null });
+		this.menu?.store.set({ open: screen === "menu" });
 		this.raceHud?.store.setVisible(screen === "hud");
 	}
 

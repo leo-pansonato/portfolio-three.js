@@ -14,10 +14,8 @@ import CameraTab from "./tabs/CameraTab";
 import ControlsTab from "./tabs/ControlsTab";
 import DrivingTab from "./tabs/DrivingTab";
 import GameTab from "./tabs/GameTab";
-import GarageTab from "./tabs/GarageTab";
 import InterfaceTab from "./tabs/InterfaceTab";
 import SoundTab from "./tabs/SoundTab";
-import TestsTab from "./tabs/TestsTab";
 import VideoTab from "./tabs/VideoTab";
 
 interface PauseMenuProps {
@@ -34,7 +32,7 @@ export default function PauseMenu(props: PauseMenuProps) {
 }
 
 function OpenMenu({ store, settings, progress, actions, input }: PauseMenuProps) {
-	const { tab, vehicleId, viewedId, place } = useSyncExternalStore(store.subscribe, store.getState);
+	const { tab, vehicleId, place } = useSyncExternalStore(store.subscribe, store.getState);
 	const state = useSyncExternalStore(settings.subscribe, settings.getState);
 	const rootRef = useRef<HTMLDivElement>(null);
 	/** Onde o foco estava em cada aba */
@@ -69,36 +67,13 @@ function OpenMenu({ store, settings, progress, actions, input }: PauseMenuProps)
 			<div className="menu-frame">
 				<Tabs tab={tab} onSelect={(next) => store.set({ tab: next })} />
 				<section className="menu-panel" key={tab} role="tabpanel" aria-label={tab}>
-					{tab === "Jogo" && (
-						<GameTab
-							{...tabProps}
-							vehicleId={vehicleId}
-							place={place}
-							progress={progress}
-							actions={actions}
-							onViewCar={(id) => {
-								store.set({ tab: "Garagem", viewedId: id });
-								focusPanel(rootRef.current!, '[aria-pressed="true"]');
-							}}
-						/>
-					)}
-					{tab === "Garagem" && (
-						<GarageTab
-							vehicleId={vehicleId}
-							viewedId={viewedId ?? vehicleId}
-							onView={(id) => store.set({ viewedId: id })}
-							units={state.units}
-							progress={progress}
-							actions={actions}
-						/>
-					)}
+					{tab === "Jogo" && <GameTab {...tabProps} place={place} progress={progress} actions={actions} />}
 					{tab === "Direção" && <DrivingTab {...tabProps} vehicleId={vehicleId} vehicle={vehicle} />}
 					{tab === "Câmera" && <CameraTab {...tabProps} />}
 					{tab === "Interface" && <InterfaceTab {...tabProps} vehicle={vehicle} />}
 					{tab === "Vídeo" && <VideoTab {...tabProps} actions={actions} />}
 					{tab === "Som" && <SoundTab {...tabProps} />}
 					{tab === "Controles" && <ControlsTab {...tabProps} store={store} input={input} actions={actions} />}
-					{tab === "Testes" && <TestsTab {...tabProps} progress={progress} actions={actions} />}
 				</section>
 				<footer className="menu-footer">
 					{device === "pad" && padId === null ? (
@@ -146,7 +121,7 @@ function runCommand(
 			const next = MENU_TABS[(index + MENU_TABS.length) % MENU_TABS.length];
 			places.set(tab, focusIndex(root.querySelector(".menu-panel")!));
 			store.set({ tab: next });
-			focusPanel(root, "", places.get(next));
+			focusPanel(root, places.get(next));
 			break;
 		}
 		case "left":
@@ -161,9 +136,9 @@ function runCommand(
 }
 
 /** Leva o foco ao painel recém-aberto, que só entra na tela depois do render */
-function focusPanel(root: HTMLElement, which = "", index = -1): void {
+function focusPanel(root: HTMLElement, index = -1): void {
 	requestAnimationFrame(() => {
-		const items = root.querySelectorAll<HTMLElement>(`.menu-panel [data-nav]${which}`);
+		const items = root.querySelectorAll<HTMLElement>(".menu-panel [data-nav]");
 		// sem lugar lembrado, a opção em uso do primeiro grupo
 		const chosen = items[0]?.parentElement?.querySelector<HTMLElement>('[data-nav][aria-pressed="true"]');
 		const item = items[index] ?? chosen ?? items[0];

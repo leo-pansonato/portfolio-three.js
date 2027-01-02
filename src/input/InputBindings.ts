@@ -15,8 +15,6 @@ export type InputAction =
 	| "nextTelemetryPage"
 	| "cycleCamera"
 	| "resetCamera"
-	| "selectVehicle1"
-	| "selectVehicle2"
 	| "resetVehicle"
 	| "shiftUp"
 	| "shiftDown"
@@ -34,8 +32,6 @@ export const INPUT_ACTIONS: readonly InputAction[] = [
 	"nextTelemetryPage",
 	"cycleCamera",
 	"resetCamera",
-	"selectVehicle1",
-	"selectVehicle2",
 	"resetVehicle",
 	"shiftUp",
 	"shiftDown",
@@ -78,8 +74,6 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 		nextTelemetryPage: ["pagedown"],
 		cycleCamera: ["c", "v"],
 		resetCamera: [],
-		selectVehicle1: ["1"],
-		selectVehicle2: ["2"],
 		resetVehicle: ["r"],
 		shiftUp: ["e"],
 		shiftDown: ["q"],
@@ -108,8 +102,6 @@ export const DEFAULT_INPUT_BINDINGS: InputBindings = {
 		resetVehicle: PAD.select,
 		nextTelemetryPage: PAD.up,
 		toggleTelemetry: PAD.down,
-		selectVehicle1: PAD.left,
-		selectVehicle2: PAD.right,
 	},
 	mouseButtons: {
 		resetCamera: 1, // clique da roda

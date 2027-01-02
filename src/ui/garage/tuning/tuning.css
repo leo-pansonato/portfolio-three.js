@@ -630,15 +630,10 @@
 		overflow-y: auto;
 	}
 
-	/* ficam na aba Garagem do menu */
-	.tuning-stats .menu-figures {
-		display: none;
-	}
-
 	.tuning-stats .tuning-ratings {
 		grid-template-columns: 1fr 1fr;
 		gap: 8px 14px;
-		margin: 10px 0 0;
+		margin: 10px 0 12px;
 	}
 
 	.tuning-ratings > div {

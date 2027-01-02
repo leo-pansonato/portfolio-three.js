@@ -90,7 +90,7 @@ export default class GarageTrack implements Track {
 		} catch (error) {
 			// sem a sala ainda dá para escolher o carro e sair
 			console.error("Erro ao carregar a garagem", error);
-			if (!this.disposed) this.context.ground.showPlane(false);
+			if (!this.disposed) this.context.ground.showPlane();
 		}
 	}
 

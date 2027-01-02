@@ -181,15 +181,7 @@ describe("InputManager — analógico da câmera", () => {
 describe("InputManager — ações discretas", () => {
 	function record(input: InputManager): InputAction[] {
 		const fired: InputAction[] = [];
-		for (const action of [
-			"toggleTelemetry",
-			"cycleCamera",
-			"selectVehicle1",
-			"selectVehicle2",
-			"resetVehicle",
-			"shiftUp",
-			"shiftDown",
-		] as const) {
+		for (const action of ["toggleTelemetry", "cycleCamera", "resetVehicle", "shiftUp", "shiftDown"] as const) {
 			input.on(action, () => fired.push(action));
 		}
 		return fired;
@@ -203,18 +195,9 @@ describe("InputManager — ações discretas", () => {
 		release("c");
 		press("V");
 		press("F2");
-		press("1");
-		press("2");
 		press("r");
 		press("w");
-		expect(fired).toEqual([
-			"cycleCamera",
-			"cycleCamera",
-			"toggleTelemetry",
-			"selectVehicle1",
-			"selectVehicle2",
-			"resetVehicle",
-		]);
+		expect(fired).toEqual(["cycleCamera", "cycleCamera", "toggleTelemetry", "resetVehicle"]);
 	});
 
 	it("botões do gamepad emitem na borda de subida, durante o update", () => {
@@ -228,13 +211,12 @@ describe("InputManager — ações discretas", () => {
 		pad.buttons[3].pressed = false;
 		input.update();
 		pad.buttons[8].pressed = true;
-		pad.buttons[14].pressed = true;
 		input.update();
 		pad.buttons[1].pressed = true;
 		input.update();
 		pad.buttons[2].pressed = true;
 		input.update();
-		expect(fired).toEqual(["cycleCamera", "resetVehicle", "selectVehicle1", "shiftUp", "shiftDown"]);
+		expect(fired).toEqual(["cycleCamera", "resetVehicle", "shiftUp", "shiftDown"]);
 	});
 });
 

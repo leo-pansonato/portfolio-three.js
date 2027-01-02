@@ -3,12 +3,12 @@ import { testTrack } from "../../src/data/world/testTrack";
 import { bmwF82 } from "../../src/data/vehicles/bmwF82";
 import { mercedesG63 } from "../../src/data/vehicles/mercedesG63";
 import FlatSurface from "../../src/world/FlatSurface";
-import { buildRoadCollider, buildRoadMesh } from "../../src/world/road/roadMesh";
+import { buildRoadMesh } from "../../src/world/road/roadMesh";
 import { buildRoadStrip } from "../../src/world/road/RoadStrip";
 import RoadSurface from "../../src/world/road/RoadSurface";
 import { createSurfaceSample } from "../../src/world/SurfaceProbe";
 import { TrackPilot } from "../support/trackPilot";
-import { createTrackRig, placeOnRoad } from "../support/trackRig";
+import { buildRoadCollider, createTrackRig, placeOnRoad } from "../support/trackRig";
 
 describe.each([
 	["bmw_f82", bmwF82],

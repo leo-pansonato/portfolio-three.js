@@ -17,7 +17,7 @@ import {
 	VEGETATION_LEVELS,
 } from "../../../render/graphicsOptions";
 import { BRIGHTNESS_RANGE, FRAME_LIMITS, RESOLUTION_RANGE } from "../../../settings/settings";
-import { Choice, Range, SkewButton, Toggle } from "../controls";
+import { Action, Choice, Range, SkewButton, Toggle } from "../controls";
 import type { MenuActions } from "../mountMenu";
 import { TabProps } from "./TabProps";
 
@@ -192,6 +192,24 @@ export default function VideoTab({ settings, state, actions }: VideoTabProps) {
 							onChange={(value) => settings.set("graphics", { brightness: value / 100 })}
 						/>
 					</div>
+					{actions.developer && (
+						<>
+							<h2>Desenvolvimento</h2>
+							<div className="menu-rows menu-rows--compact">
+								<Action
+									label="Medição de desempenho"
+									hint="Baixa a última medição da telemetria"
+									button="Exportar"
+									onClick={actions.exportPerformance}
+								/>
+								<Toggle
+									label="Linhas de depuração"
+									value={state.tests.debugLines}
+									onChange={(debugLines) => settings.set("tests", { debugLines })}
+								/>
+							</div>
+						</>
+					)}
 				</div>
 				<CostCard
 					name={graphics.quality === "personalizada" ? "Personalizada" : PRESETS[graphics.quality].name}
