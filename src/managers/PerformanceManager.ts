@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import FrameProfiler, { summarize } from "../diagnostics/FrameProfiler";
+import type SlownessProbe from "../diagnostics/SlownessProbe";
 import GpuTimer from "../diagnostics/GpuTimer";
 import type { PerformanceReading } from "../ui/telemetry/TelemetryFeed";
 
@@ -50,6 +51,7 @@ export default class PerformanceManager {
 		private readonly renderer: THREE.WebGLRenderer,
 		private readonly describe: () => Record<string, unknown>,
 		private readonly soundDelay: () => number | null = () => null,
+		private readonly probe: SlownessProbe | null = null,
 	) {
 		this.gpuTimer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext);
 		// um quadro tem vários passes; a contagem é a soma deles
@@ -129,6 +131,8 @@ export default class PerformanceManager {
 		triangles: this.triangles,
 		heapMB: readHeap(),
 		soundDelayMs: this.soundDelay(),
+		probing: this.probe?.progress ?? null,
+		probe: this.probe?.results ?? [],
 		resolution: [this.renderer.domElement.width, this.renderer.domElement.height],
 	});
 

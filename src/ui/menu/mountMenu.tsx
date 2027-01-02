@@ -31,6 +31,8 @@ export interface MenuActions {
 	install(): void;
 	/** Mede o que a imagem atual custa à placa de vídeo */
 	measureImage(): Promise<ImageCost>;
+	/** Dirigindo, desliga uma parte do jogo por vez para achar a que pesa neste aparelho */
+	findSlowness(): void;
 	/** Mostra as ferramentas de desenvolvimento (endereço com `?dev`) */
 	readonly developer: boolean;
 	/** Baixa a última medição da página Desempenho */

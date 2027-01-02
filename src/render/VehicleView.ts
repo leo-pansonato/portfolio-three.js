@@ -335,6 +335,11 @@ export default class VehicleView {
 		);
 	}
 
+	/** Não desenha o modelo carregado */
+	set hidden(hidden: boolean) {
+		for (const object of [this.mesh, ...this.wheelMeshes]) if (object) object.visible = !hidden;
+	}
+
 	/** Aplica a pose interpolada e a telemetria da física às meshes (por quadro; `deltaTime` em s) */
 	update(deltaTime: number): void {
 		this.physicsWorld.getInterpolatedPose(this.physics.chassisBody, this.renderPosition, this.renderQuaternion);

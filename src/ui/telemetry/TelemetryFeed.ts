@@ -1,5 +1,6 @@
 import type { VehicleDefinition } from "../../data/vehicles";
 import type { TimeSummary } from "../../diagnostics/FrameProfiler";
+import type { ProbeResult } from "../../diagnostics/SlownessProbe";
 import type { InputFrame } from "../../input/InputFrame";
 import type { UnitSettings } from "../../settings/units";
 import type DriverAssists from "../../vehicle/assists/DriverAssists";
@@ -16,6 +17,10 @@ export interface PerformanceReading {
 	readonly heapMB: number | null;
 	/** Atraso do som (ms); null fora do Safari e do iPhone */
 	readonly soundDelayMs: number | null;
+	/** Passo do teste de lentidão em curso; null fora dele */
+	readonly probing: string | null;
+	/** Passos prontos do último teste */
+	readonly probe: readonly ProbeResult[];
 	/** Largura e altura da imagem (px) */
 	readonly resolution: readonly [number, number];
 }
