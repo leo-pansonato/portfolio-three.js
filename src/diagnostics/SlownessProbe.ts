@@ -1,7 +1,7 @@
 import { summarize } from "./FrameProfiler";
 
 /** Parte do jogo que o teste desliga por alguns segundos */
-export type ProbeCut = "som" | "painel" | "resolução" | "sombras" | "carro" | "física" | "desenho";
+export type ProbeCut = "bordas" | "acabamento" | "formato" | "chão" | "céu" | "carro" | "materiais" | "resolução";
 
 interface ProbeStep {
 	readonly label: string;
@@ -16,19 +16,22 @@ const MEASURE = 3;
 /** Quanto se dirige antes de procurar: a lentidão só aparece depois de alguns segundos (s) */
 const DRIVE = 12;
 
-/** Depois de parar o desenho, um normal: se ele volta rápido, o que falta é descanso para a placa de vídeo */
+/**
+ * Som, painel, sombras e física já foram inocentados num iPhone 16 Pro Max: o tempo vai embora pintando os pontos da tela.
+ * Estes passos dizem em quê.
+ */
 const STEPS: readonly ProbeStep[] = [
-	{ label: "No começo", cut: null, wait: SETTLE },
 	{ label: "Depois de dirigir", cut: null, wait: DRIVE },
-	{ label: "Sem som", cut: "som", wait: SETTLE },
-	{ label: "Sem painel", cut: "painel", wait: SETTLE },
-	{ label: "Resolução mínima", cut: "resolução", wait: SETTLE },
-	{ label: "Sem sombras", cut: "sombras", wait: SETTLE },
-	{ label: "Sem o seu carro", cut: "carro", wait: SETTLE },
+	{ label: "Sem suavizar bordas", cut: "bordas", wait: SETTLE },
+	{ label: "Sem acabamento", cut: "acabamento", wait: SETTLE },
+	{ label: "Imagem de 8 bits", cut: "formato", wait: SETTLE },
 	{ label: "Tudo normal", cut: null, wait: SETTLE },
-	{ label: "Sem física", cut: "física", wait: SETTLE },
-	{ label: "Sem desenhar", cut: "desenho", wait: SETTLE },
-	{ label: "Logo após descansar", cut: null, wait: SETTLE },
+	{ label: "Sem o chão", cut: "chão", wait: SETTLE },
+	{ label: "Sem céu e serras", cut: "céu", wait: SETTLE },
+	{ label: "Sem o seu carro", cut: "carro", wait: SETTLE },
+	{ label: "Cores lisas", cut: "materiais", wait: SETTLE },
+	{ label: "Resolução mínima", cut: "resolução", wait: SETTLE },
+	{ label: "Tudo normal", cut: null, wait: SETTLE },
 ];
 
 /** O que um passo mediu (ms) */

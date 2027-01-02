@@ -58,6 +58,7 @@ export default class PostProcessing {
 	private readonly motionBlur: MotionBlurPass | null = null;
 	/** Os shaders do desfoque já compilaram */
 	private motionReady = false;
+	private sceneOnly = false;
 
 	constructor(
 		private readonly renderer: THREE.WebGLRenderer,
@@ -160,6 +161,20 @@ export default class PostProcessing {
 		for (const pass of this.passes) pass.setSize(x, y);
 	}
 
+	/** Partes desligadas pelo teste de lentidão: a correção de bordas, tudo depois da cena, ou a cor de 16 bits */
+	testWithout(part: "bordas" | "acabamento" | "formato" | null): void {
+		const last = this.passes.at(-1)!;
+		if (last !== this.output) {
+			last.enabled = part !== "bordas";
+			this.output.renderToScreen = part === "bordas";
+		}
+		this.sceneOnly = part === "acabamento";
+		const type = part === "formato" ? THREE.UnsignedByteType : THREE.HalfFloatType;
+		if (this.sceneTarget.texture.type === type) return;
+		this.sceneTarget.texture.type = type;
+		this.sceneTarget.dispose();
+	}
+
 	/** Renderiza a cena com a cadeia de passes na tela */
 	render(): void {
 		this.syncSize();
@@ -177,6 +192,7 @@ export default class PostProcessing {
 			if (!pass.enabled) continue;
 			pass.render(renderer, ready, source, 0, false);
 			if (pass instanceof RenderPass) discardSamples(renderer, sceneTarget);
+			if (this.sceneOnly) break;
 			if (pass instanceof RenderPass && motionBlur) {
 				motionBlur.render(renderer);
 				if (sharp) {
