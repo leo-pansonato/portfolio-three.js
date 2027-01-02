@@ -111,6 +111,8 @@ export default class VehicleAudio {
 	) {
 		window.addEventListener("keydown", this.startBound);
 		window.addEventListener("pointerdown", this.startBound);
+		// no toque, só ao levantar o dedo o navegador libera o som
+		window.addEventListener("pointerup", this.startBound);
 		document.addEventListener("visibilitychange", this.visibilityBound);
 	}
 
@@ -196,6 +198,7 @@ export default class VehicleAudio {
 		window.clearTimeout(this.suspendTimer);
 		window.removeEventListener("keydown", this.startBound);
 		window.removeEventListener("pointerdown", this.startBound);
+		window.removeEventListener("pointerup", this.startBound);
 		document.removeEventListener("visibilitychange", this.visibilityBound);
 		this.surface?.disconnect();
 		this.surface = null;

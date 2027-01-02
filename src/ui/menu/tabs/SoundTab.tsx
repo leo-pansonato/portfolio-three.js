@@ -1,4 +1,4 @@
-import { keyLabel, resolveKeys } from "../../../settings/keys";
+import { useControlName } from "../../prompts/Prompt";
 import { Range, Toggle } from "../controls";
 import { TabProps } from "./TabProps";
 
@@ -10,13 +10,14 @@ const VOLUMES = [
 
 export default function SoundTab({ settings, state }: TabProps) {
 	const { audio } = state;
+	const shortcut = useControlName()("toggleAudio");
 	return (
 		<>
 			<h2>Som</h2>
 			<div className="menu-rows menu-rows--compact">
 				<Toggle
 					label="Som do jogo"
-					hint={`Tecla ${keyLabel(resolveKeys(state.keys).toggleAudio[0] ?? "—")} durante o jogo`}
+					hint={shortcut ? `${shortcut} durante o jogo` : undefined}
 					value={!audio.muted}
 					onChange={(on) => settings.set("audio", { muted: !on })}
 				/>

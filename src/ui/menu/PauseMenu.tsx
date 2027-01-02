@@ -187,6 +187,8 @@ function Tabs({ tab, onSelect }: { tab: MenuTab; onSelect(tab: MenuTab): void })
 			const selected = list.querySelector<HTMLElement>('[aria-selected="true"]')!;
 			list.style.setProperty("--tab-x", `${selected.offsetLeft}px`);
 			list.style.setProperty("--tab-width", `${selected.offsetWidth}px`);
+			// em telas estreitas a lista rola para o lado
+			list.scrollLeft = selected.offsetLeft - (list.clientWidth - selected.offsetWidth) / 2;
 		};
 		place();
 		const observer = new ResizeObserver(place);

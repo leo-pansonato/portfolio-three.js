@@ -48,7 +48,7 @@ export default function TestsTab({ settings, state, progress, actions }: TestsTa
 				/>
 				<Action
 					label="Capotamento"
-					hint="Joga o carro de lado a 65 km/h. Depois, a tecla R o põe de volta na pista"
+					hint="Joga o carro de lado a 65 km/h. Depois, reposicione-o para voltar à pista"
 					button="Capotar"
 					onClick={() => actions.stunt("roll")}
 				/>

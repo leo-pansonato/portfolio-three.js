@@ -16,12 +16,15 @@ export interface InputFrame {
 	boost: boolean;
 }
 
-/** Olhar livre da câmera (mouse e analógico direito), atualizado uma vez por quadro pelo InputManager */
+/** Olhar livre da câmera (mouse, dedo e analógico direito), atualizado uma vez por quadro pelo InputManager */
 export interface LookInput {
-	/** Movimento do mouse desde o quadro anterior (px) */
+	/** Movimento do mouse ou do dedo desde o quadro anterior (px) */
 	deltaX: number;
 	deltaY: number;
-	pointerLocked: boolean;
+	/** Esse movimento vale para a câmera: ponteiro travado ou dedo na pista */
+	dragging: boolean;
+	/** Sem movimento, a câmera externa também volta para trás do carro: no toque não há um botão para isso */
+	returning: boolean;
 	/** Taxa do analógico, positiva olhando para a direita (rad/s) */
 	yawRate: number;
 	/** Taxa do analógico, positiva olhando para cima (rad/s) */
@@ -37,5 +40,14 @@ export function createInputFrame(): InputFrame {
 }
 
 export function createLookInput(): LookInput {
-	return { deltaX: 0, deltaY: 0, pointerLocked: false, yawRate: 0, pitchRate: 0, zoomSteps: 0, secondsSinceMove: 0 };
+	return {
+		deltaX: 0,
+		deltaY: 0,
+		dragging: false,
+		returning: false,
+		yawRate: 0,
+		pitchRate: 0,
+		zoomSteps: 0,
+		secondsSinceMove: 0,
+	};
 }

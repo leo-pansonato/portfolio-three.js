@@ -43,6 +43,10 @@ export async function shrinkImage(image: ImageBitmap, maxSize: number): Promise<
 	return small;
 }
 
+/** Profundidade de uma imagem vazia: nada na frente. Compartilhada, nunca liberada */
+export const NO_DEPTH = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+NO_DEPTH.needsUpdate = true;
+
 /** Libera a textura na GPU e a memória própria do ImageBitmap */
 export function disposeImageTexture(texture: THREE.Texture): void {
 	texture.dispose();

@@ -8,6 +8,9 @@ const SILENCE = 0.03;
 /** Sem motores nos gatilhos, parte do que eles diriam vai para o corpo do controle */
 const TRIGGER_SHARE = { left: 0.5, right: 0.6 };
 
+/** Pancada que o celular faz sentir: ele só tem um motor, sem força */
+const KNOCK = { level: 0.45, time: 60, rest: 250 };
+
 /** Parte da API que o TypeScript ainda não descreve */
 type Actuator = GamepadHapticActuator & { readonly effects?: readonly string[] };
 
@@ -44,6 +47,13 @@ export default class Rumble {
 			: actuator.playEffect("dual-rumble", effect);
 		// com a página escondida o navegador recusa
 		playing?.catch(() => {});
+	}
+
+	/** Batidas no celular; o iPhone não deixa a página vibrar */
+	knock(feel: Readonly<Feel>, now: number): void {
+		if (feel.strong < KNOCK.level || now < this.nextAt) return;
+		this.nextAt = now + KNOCK.rest;
+		navigator.vibrate?.(Math.round(KNOCK.time * Math.min(1, feel.strong)));
 	}
 
 	stop(): void {

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import "./styles/main.css";
 
 import GarageVisit from "./app/GarageVisit";
+import MobilePlatform, { isHandheld } from "./app/MobilePlatform";
 import { createRest } from "./app/restBetweenSlices";
 import VehicleAudio from "./audio/VehicleAudio";
 import CameraController from "./components/CameraController";
@@ -83,7 +84,7 @@ import ProgressStore from "./persistence/ProgressStore";
 import SettingsStore from "./settings/SettingsStore";
 import { resolveKeys } from "./settings/keys";
 import { resolveButtons } from "./settings/padButtons";
-import { GameSettings, HUD_MODES } from "./settings/settings";
+import { DEFAULT_SETTINGS, GameSettings, HANDHELD_SETTINGS, HUD_MODES } from "./settings/settings";
 import { ROW_STEP } from "./world/road/RoadPath";
 import { createRoadPose, locateOnRoad, placeOnRoad } from "./world/road/roadPlace";
 import type { StructureKind } from "./world/structures/Structures";
@@ -104,6 +105,8 @@ const NIGHT_TIME = 700;
 
 /** Pixels desenhados por ponto da tela, no máximo */
 const MAX_PIXEL_RATIO = 2;
+/** O mesmo sem a opção de alta densidade; a tela do celular fica perto do olho, mas a placa de vídeo dele é fraca */
+const HANDHELD_PIXEL_RATIO = 1.5;
 /** Folga do limite de quadros (ms): os quadros do navegador não chegam em intervalos exatos */
 const FRAME_LIMIT_SLACK = 2;
 /** Rolagem da tela com o analógico direito (px por rad/s da câmera) */
@@ -170,7 +173,9 @@ class Game {
 	/** Preferência do sistema: sem passeio de câmera, onda, varredura nem ponteiro de partida */
 	private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-	private readonly settings = SettingsStore.forBrowser();
+	private readonly handheld = isHandheld();
+	private readonly mobile = new MobilePlatform();
+	private readonly settings = SettingsStore.forBrowser(this.handheld ? HANDHELD_SETTINGS : DEFAULT_SETTINGS);
 	private readonly url = new URLSearchParams(window.location.search);
 	/** Itens gráficos em uso; os da URL valem até o jogador escolher outros */
 	private graphics: GraphicsDetail = this.settings.getState().graphics.detail;
@@ -278,13 +283,20 @@ class Game {
 			track: this.location,
 		}));
 
+		// o sistema tomou a placa de vídeo, o que no celular acontece por falta de memória: só recarregando a imagem volta
+		this.renderer.domElement.addEventListener("webglcontextlost", () => {
+			this.progressStore.save();
+			this.leaveWheel();
+			document.querySelector<HTMLDialogElement>("#image-lost")?.showModal();
+		});
+
 		// linkando o renderizador ao container no HTML
 		const container = document.getElementById("main");
 		if (container) container.appendChild(this.renderer.domElement);
 
 		// criando componentes do jogo
 		this.ui = new UIManager(this.performanceManager.read);
-		this.inputManager = new InputManager();
+		this.inputManager = new InputManager(undefined, this.handheld ? "touch" : "keys");
 		const night = new NightStage(this.scene);
 		this.environment = new Environment(
 			this.scene,
@@ -305,6 +317,7 @@ class Game {
 				this.camera,
 				this.graphics,
 				this.motion,
+				this.lightingManager.sunShadows,
 			);
 		}
 		this.applyShadows();
@@ -364,7 +377,13 @@ class Game {
 			this.physicsManager,
 		);
 		this.cameraController.reducedMotion = this.reducedMotion;
-		this.motionLayer = new MotionLayer(this.motion, this.camera, this.player, this.trafficLayer);
+		this.motionLayer = new MotionLayer(
+			this.motion,
+			this.camera,
+			this.player,
+			this.trafficLayer,
+			this.environment.sun,
+		);
 		this.motionLayer.enabled = this.graphics.motionBlur !== "off";
 		this.opening = new GarageOpening(this.cameraController, this.player, this.dawn);
 		const parked = new ParkedCars(
@@ -380,7 +399,7 @@ class Game {
 		this.audio.prepare();
 		this.player.reducedMotion = this.reducedMotion;
 		this.player.onVehicleReveal = () => this.onVehicleReveal();
-		this.ui.mountRaceHud({ device: this.inputManager.device, settings: this.settings });
+		this.ui.mountRaceHud({ device: this.inputManager.device, settings: this.settings }, this.inputManager);
 		void firstCar.then(() => this.measureCar(this.player.vehicleId));
 		this.progressStore.subscribe(() => {
 			this.showBestRuns();
@@ -418,11 +437,18 @@ class Game {
 		window.addEventListener("resize", () => this.handleResize());
 		// último aviso confiável antes de a página fechar
 		document.addEventListener("visibilitychange", () => {
-			if (document.hidden) this.progressStore.save();
+			if (!document.hidden) return;
+			this.progressStore.save();
+			// no celular, trocar de aplicativo nem sempre tira o foco da janela
+			this.leaveWheel();
 		});
 		// na escolha do carro não há o que pausar
-		window.addEventListener("blur", () => {
-			if (!this.garage.choosing) this.setPaused(true);
+		window.addEventListener("blur", () => this.leaveWheel());
+		this.mobile.onUpright = () => this.leaveWheel();
+		// largou o controle e passou à tela já dirigindo: o sensor só liga ao levantar o dedo
+		window.addEventListener("pointerup", () => {
+			const { scheme } = this.settings.getState().touch;
+			if (this.isTouching && this.isDriving && scheme === "inclinar") this.startTilt();
 		});
 
 		// inicia o loop do jogo
@@ -495,6 +521,7 @@ class Game {
 			if (before && detail !== before.graphics.detail) this.graphicsReady = this.changeGraphics(detail);
 			this.applyPixelRatio();
 		}
+		if (now.touch !== before?.touch) this.applyTouch(now.touch, before !== undefined);
 		if (now.keys !== before?.keys) this.inputManager.setKeys(resolveKeys(now.keys));
 		if (now.pad !== before?.pad) {
 			this.inputManager.setPadButtons(resolveButtons(now.pad.buttons));
@@ -507,6 +534,41 @@ class Game {
 		this.needsRedraw = true;
 	}
 
+	/** @param chosen o jogador acabou de escolher: só num toque dele o navegador libera o sensor */
+	private applyTouch(chosenTouch: GameSettings["touch"], chosen: boolean): void {
+		const { touch, tilt } = this.inputManager;
+		const { scheme, autoThrottle, size, sensitivity, fullscreen } = chosenTouch;
+		touch.reset();
+		Object.assign(touch, { scheme, autoThrottle, size, sensitivity });
+		tilt.sensitivity = sensitivity;
+		this.mobile.fullscreen = fullscreen;
+		if (scheme !== "inclinar") tilt.stop();
+		else if (chosen) this.startTilt();
+	}
+
+	private startTilt(): void {
+		void this.inputManager.tilt.start(() => {
+			this.settings.set("touch", { scheme: "arrastar" });
+			this.ui.notify("Sem acesso ao sensor: direção por deslize");
+		});
+	}
+
+	/** O jogador vai dirigir, e isto roda dentro do toque dele */
+	private takeWheel(): void {
+		if (!this.isTouching) return;
+		void this.mobile.enter();
+		if (this.settings.getState().touch.scheme === "inclinar") this.startTilt();
+	}
+
+	private get isTouching(): boolean {
+		return this.inputManager.device.getState().device === "touch";
+	}
+
+	/** O jogador não está mais olhando: pausa, a não ser na escolha do carro, onde não há o que pausar */
+	private leaveWheel(): void {
+		if (!this.garage.choosing) this.setPaused(true);
+	}
+
 	/** Aplica os itens gráficos sem travar: os passes de imagem novos só entram depois de compilados */
 	private async changeGraphics(graphics: GraphicsDetail): Promise<void> {
 		this.graphics = graphics;
@@ -514,7 +576,8 @@ class Game {
 		if (graphics !== this.graphics) return;
 		const { options } = this.postProcessing ?? {};
 		if (options && POST_OPTIONS.some((key) => options[key] !== graphics[key])) {
-			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics, this.motion);
+			const { sunShadows } = this.lightingManager;
+			const next = new PostProcessing(this.renderer, this.scene, this.camera, graphics, this.motion, sunShadows);
 			await next.compileOutput();
 			await next.compileEffects();
 			if (graphics !== this.graphics) {
@@ -557,7 +620,9 @@ class Game {
 			this.settings,
 			this.progressStore,
 			{
-				resume: () => this.setPaused(false),
+				resume: () => {
+					this.setPaused(false);
+				},
 				resetVehicle: () => {
 					this.resetCar();
 					this.setPaused(false);
@@ -607,6 +672,8 @@ class Game {
 					this.setPaused(false);
 					void this.visit(kind);
 				},
+				installation: () => this.mobile.installation,
+				install: () => this.mobile.install(),
 				testRumble: () =>
 					this.rumble.update(this.inputManager.pad?.source ?? null, TEST_FEEL, performance.now()),
 				measureImage: () => this.measureImage(),
@@ -616,7 +683,10 @@ class Game {
 			{
 				store: this.garage.store,
 				look: this.garage.look,
-				drive: this.garage.drive,
+				drive: () => {
+					this.takeWheel();
+					this.garage.drive();
+				},
 				tune: this.garage.tune,
 				choose: this.garage.choose,
 				show: this.garage.show,
@@ -702,6 +772,11 @@ class Game {
 		inputManager.onMenuCommand = (paused ? this.menuStore?.command : garage.command) ?? null;
 		inputManager.menuOpen = paused || garage.choosing;
 		this.audio.setPaused(paused || garage.choosing);
+		if (this.handheld) this.mobile.stayAwake(this.isDriving);
+	}
+
+	private get isDriving(): boolean {
+		return !this.paused && !this.garage.choosing;
 	}
 
 	/** Muro de testes à direita do carro, paralelo a ele, para ouvir batidas e raspagens */
@@ -724,6 +799,7 @@ class Game {
 		if (paused === this.paused) return;
 		if (paused) this.relockPointer = this.inputManager.isPointerLocked;
 		this.paused = paused;
+		if (!paused) this.takeWheel();
 		this.rumble.stop();
 		this.showScreen();
 		if (paused) this.progressStore.save();
@@ -956,7 +1032,10 @@ class Game {
 			this.cameraController.cycleCameraMode();
 			settings.set("camera", { mode: this.cameraController.mode });
 		});
-		input.on("resetCamera", () => this.cameraController.resetCamera());
+		input.on("resetCamera", () => {
+			this.cameraController.resetCamera();
+			input.tilt.recenter();
+		});
 		input.on("selectVehicle1", () => this.pickVehicle("bmw_f82"));
 		input.on("selectVehicle2", () => this.pickVehicle("mercedes_g63"));
 		input.on("resetVehicle", () => this.resetCar());
@@ -982,7 +1061,8 @@ class Game {
 	}
 
 	private applyPixelRatio(): void {
-		const native = Math.min(window.devicePixelRatio, this.graphics.highDensity ? MAX_PIXEL_RATIO : 1);
+		const plain = this.handheld ? HANDHELD_PIXEL_RATIO : 1;
+		const native = Math.min(window.devicePixelRatio, this.graphics.highDensity ? MAX_PIXEL_RATIO : plain);
 		const { resolutionScale } = this.settings.getState().graphics;
 		this.renderer.setPixelRatio(native * resolutionScale * (this.adaptiveResolution?.scale ?? 1));
 	}
@@ -1069,8 +1149,11 @@ class Game {
 		rumbleSignals.absActive = assists.absActive;
 		rumbleSignals.tractionActive = assists.tractionActive;
 		const feel = this.drivingFeel.update(deltaTime, rumbleSignals);
-		if (this.paused || this.garage.choosing || device.getState().device !== "pad") this.rumble.stop();
-		else this.rumble.update(pad?.source ?? null, feel, this.lastTime);
+		const inHand = this.paused || this.garage.choosing ? "keys" : device.getState().device;
+		if (inHand === "keys") this.rumble.stop();
+		else if (inHand === "touch") {
+			if (this.settings.getState().touch.vibration) this.rumble.knock(feel, this.lastTime);
+		} else this.rumble.update(pad?.source ?? null, feel, this.lastTime);
 	}
 
 	/** Avisa quando um controle chega e para o jogo quando o que está em uso some */

@@ -267,7 +267,7 @@ export default class CameraController extends GameComponent {
 	private updateLook(deltaTime: number, rigid: boolean): void {
 		const look = this.look;
 		const pitchGain = this.invertY ? -this.sensitivity : this.sensitivity;
-		if (look.pointerLocked) {
+		if (look.dragging) {
 			this.lookYaw += look.deltaX * this.MOUSE_SENSITIVITY * this.sensitivity;
 			this.lookPitch -= look.deltaY * this.MOUSE_SENSITIVITY * pitchGain;
 		}
@@ -286,7 +286,7 @@ export default class CameraController extends GameComponent {
 			);
 		}
 
-		if (rigid && look.secondsSinceMove > this.AUTO_CENTER_DELAY) {
+		if ((rigid || look.returning) && look.secondsSinceMove > this.AUTO_CENTER_DELAY) {
 			const keep = Math.exp(-this.AUTO_CENTER_RATE * deltaTime);
 			this.lookYaw *= keep;
 			this.lookPitch *= keep;

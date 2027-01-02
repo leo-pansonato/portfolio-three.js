@@ -15,17 +15,23 @@ export default class SettingsStore {
 	private state: GameSettings;
 	private listeners: SettingsListener[] = [];
 
-	/** @param storage null = sem gravação */
-	constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null) {
+	/**
+	 * @param storage null = sem gravação
+	 * @param defaults escolhas de quem ainda não fez nenhuma; mudam com o aparelho
+	 */
+	constructor(
+		private readonly storage: Pick<Storage, "getItem" | "setItem"> | null,
+		private readonly defaults: GameSettings = DEFAULT_SETTINGS,
+	) {
 		this.state = this.read();
 	}
 
 	/** Armazenamento do navegador; o simples acesso pode falhar com cookies bloqueados */
-	static forBrowser(): SettingsStore {
+	static forBrowser(defaults: GameSettings): SettingsStore {
 		try {
-			return new SettingsStore(window.localStorage);
+			return new SettingsStore(window.localStorage, defaults);
 		} catch {
-			return new SettingsStore(null);
+			return new SettingsStore(null, defaults);
 		}
 	}
 
@@ -57,7 +63,7 @@ export default class SettingsStore {
 	/** Volta seções inteiras ao padrão */
 	restore(...sections: (keyof GameSettings)[]): void {
 		const next = { ...this.state };
-		for (const name of sections) Object.assign(next, { [name]: DEFAULT_SETTINGS[name] });
+		for (const name of sections) Object.assign(next, { [name]: this.defaults[name] });
 		this.replace(next);
 	}
 
@@ -71,11 +77,15 @@ export default class SettingsStore {
 	private read(): GameSettings {
 		try {
 			const text = this.storage?.getItem(STORAGE_KEY);
-			if (!text) return DEFAULT_SETTINGS;
+			if (!text) return this.defaults;
 			const saved = JSON.parse(text) as { version?: unknown; settings?: unknown } | null;
-			return parseSettings(saved?.version === VERSION ? saved.settings : null);
+			if (saved?.version !== VERSION) return this.defaults;
+			const settings = parseSettings(saved.settings);
+			// guardado num celular antes de o jogo ter controles de toque: a qualidade não foi escolhida para ele
+			const isOld = this.defaults !== DEFAULT_SETTINGS && !("touch" in Object(saved.settings));
+			return isOld ? { ...settings, graphics: this.defaults.graphics } : settings;
 		} catch {
-			return DEFAULT_SETTINGS;
+			return this.defaults;
 		}
 	}
 

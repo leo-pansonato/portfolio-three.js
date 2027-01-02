@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import type { InputDevice } from "../../../input/DeviceStore";
 import type { PadControl } from "../../../input/InputBindings";
 import type { PadInput } from "../../../input/InputManager";
 import { PAD_FAMILIES, PadFamily, padName } from "../../../input/padLayout";
@@ -13,6 +14,7 @@ import { focusNext } from "../focusNavigation";
 import type MenuStore from "../MenuStore";
 import type { MenuActions } from "../mountMenu";
 import PadSetup from "./PadSetup";
+import TouchPanel from "./TouchPanel";
 import { TabProps } from "./TabProps";
 
 /** Comandos na ordem em que se aprende a usá-los */
@@ -54,10 +56,10 @@ interface ControlsTabProps extends TabProps {
 	actions: MenuActions;
 }
 
-/** Comandos do teclado ou do controle; abre no que o jogador está usando */
+/** Comandos do teclado, do controle ou da tela; abre no que o jogador está usando */
 export default function ControlsTab(props: ControlsTabProps) {
 	const { device } = usePrompts();
-	const [shown, setShown] = useState<"keys" | "pad">(device === "pad" ? "pad" : "keys");
+	const [shown, setShown] = useState<InputDevice>(device);
 	return (
 		<>
 			<div className="menu-presets menu-presets--slim" role="group" aria-label="Dispositivo">
@@ -67,8 +69,16 @@ export default function ControlsTab(props: ControlsTabProps) {
 				<SkewButton className="menu-preset" pressed={shown === "pad"} onClick={() => setShown("pad")}>
 					Controle
 				</SkewButton>
+				{/* num computador sem tela de toque, a aba só confundiria */}
+				{navigator.maxTouchPoints > 0 && (
+					<SkewButton className="menu-preset" pressed={shown === "touch"} onClick={() => setShown("touch")}>
+						Toque
+					</SkewButton>
+				)}
 			</div>
-			{shown === "keys" ? <Keyboard {...props} /> : <Pad {...props} />}
+			{shown === "keys" && <Keyboard {...props} />}
+			{shown === "pad" && <Pad {...props} />}
+			{shown === "touch" && <TouchPanel {...props} />}
 		</>
 	);
 }

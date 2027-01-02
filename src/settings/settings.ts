@@ -1,3 +1,4 @@
+import { TOUCH_SCHEMES, TouchScheme } from "../input/TouchDriving";
 import { CameraMode, VEHICLE_DEFINITIONS } from "../data/vehicles";
 import { DEFAULT_INPUT_BINDINGS, DrivingControl, INPUT_ACTIONS, InputAction, PadControl } from "../input/InputBindings";
 import { isPadLayout, PAD_FAMILIES, PadFamily, PadLayout } from "../input/padLayout";
@@ -110,6 +111,20 @@ export interface GameSettings {
 		/** Botões ensinados pelo jogador, pelo nome do controle */
 		readonly layouts: Readonly<Record<string, PadLayout>>;
 	};
+	/** Controles na tela do celular */
+	readonly touch: {
+		readonly scheme: TouchScheme;
+		readonly autoThrottle: boolean;
+		/** Pedais à esquerda e direção à direita */
+		readonly mirrored: boolean;
+		/** Fatores sobre o padrão */
+		readonly size: number;
+		readonly sensitivity: number;
+		/** Opacidade dos botões (0–1) */
+		readonly opacity: number;
+		readonly vibration: boolean;
+		readonly fullscreen: boolean;
+	};
 	/** Eletrônica e câmbio de cada carro do catálogo, por id */
 	readonly vehicles: Readonly<Record<string, Readonly<VehicleSettings>>>;
 }
@@ -119,6 +134,7 @@ export const BRIGHTNESS_RANGE = [0.7, 1.3] as const;
 export const FRAME_LIMITS = [0, 30, 60, 120] as const;
 export const SENSITIVITY_RANGE = [0.3, 2] as const;
 export const STEERING_RANGES = { speed: [0.5, 2], stickCurve: [1, 3], deadzone: [0, 0.3] } as const;
+export const TOUCH_RANGES = { size: [0.8, 1.4], sensitivity: [0.5, 2], opacity: [0.2, 1] } as const;
 export const COUNTER_STEER_RANGES = { strength: [0.3, 1], speed: [0.5, 2], authority: [0.3, 1.5] } as const;
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -155,7 +171,23 @@ export const DEFAULT_SETTINGS: GameSettings = {
 	audio: { muted: false, master: 1, engine: 1, surface: 1 },
 	keys: {},
 	pad: { buttons: {}, symbols: "auto", rumble: 0.7, layouts: {} },
+	touch: {
+		scheme: "arrastar",
+		autoThrottle: false,
+		mirrored: false,
+		size: 1,
+		sensitivity: 1,
+		opacity: 0.75,
+		vibration: true,
+		fullscreen: true,
+	},
 	vehicles: perVehicle(createVehicleSettings),
+};
+
+/** Ponto de partida no celular: imagem mais leve e, para não esquentar, 60 quadros também nas telas de 120 Hz */
+export const HANDHELD_SETTINGS: GameSettings = {
+	...DEFAULT_SETTINGS,
+	graphics: { ...DEFAULT_SETTINGS.graphics, quality: "baixa", detail: GRAPHICS_PRESETS.baixa, frameLimit: 60 },
 };
 
 type Raw = Record<string, unknown>;
@@ -176,6 +208,7 @@ export function parseSettings(value: unknown): GameSettings {
 	const graphics = section(raw.graphics);
 	const audio = section(raw.audio);
 	const pad = section(raw.pad);
+	const touch = section(raw.touch);
 	const vehicles = section(raw.vehicles);
 	const base = DEFAULT_SETTINGS;
 	return {
@@ -238,6 +271,16 @@ export function parseSettings(value: unknown): GameSettings {
 			symbols: oneOf(pad.symbols, ["auto", ...PAD_FAMILIES], base.pad.symbols),
 			rumble: ranged(pad.rumble, 0, 1, base.pad.rumble),
 			layouts: Object.fromEntries(Object.entries(section(pad.layouts)).filter(isLayoutEntry)),
+		},
+		touch: {
+			scheme: oneOf(touch.scheme, TOUCH_SCHEMES, base.touch.scheme),
+			autoThrottle: flag(touch.autoThrottle, base.touch.autoThrottle),
+			mirrored: flag(touch.mirrored, base.touch.mirrored),
+			size: ranged(touch.size, ...TOUCH_RANGES.size, base.touch.size),
+			sensitivity: ranged(touch.sensitivity, ...TOUCH_RANGES.sensitivity, base.touch.sensitivity),
+			opacity: ranged(touch.opacity, ...TOUCH_RANGES.opacity, base.touch.opacity),
+			vibration: flag(touch.vibration, base.touch.vibration),
+			fullscreen: flag(touch.fullscreen, base.touch.fullscreen),
 		},
 		vehicles: Object.fromEntries(
 			Object.entries(base.vehicles).map(([id, fallback]) => {
