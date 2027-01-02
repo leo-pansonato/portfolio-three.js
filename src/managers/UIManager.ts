@@ -2,7 +2,7 @@ import GameComponent from "../components/GameComponent";
 import Player from "../components/Player";
 import type ScoreKeeper from "../components/ScoreKeeper";
 import type { Progress } from "../game/progress/progress";
-import type { RunSummary } from "../ui/score/scoreView";
+import type { CarRecords, RunSummary } from "../ui/score/scoreView";
 import { VehicleDefinition } from "../data/vehicles";
 import { metersPerSecondToKmh } from "../ui/format";
 import { createHudVehicleSpec } from "../ui/gauge";
@@ -78,10 +78,10 @@ export default class UIManager extends GameComponent {
 	}
 
 	/** Placar da corrida de pontos (por quadro, antes de `updatePlayerInfo`) */
-	updateScore(deltaTime: number, { run, interior, manual }: ScoreKeeper): void {
+	updateScore(deltaTime: number, { run }: ScoreKeeper): void {
 		const store = this.raceHud?.store;
 		if (!store) return;
-		store.setScore(run, interior, manual);
+		store.setScore(run);
 		if (this.summaryTime > 0 && (this.summaryTime -= deltaTime) <= 0) store.setSummary(null);
 	}
 
@@ -91,9 +91,12 @@ export default class UIManager extends GameComponent {
 		this.raceHud?.store.setSummary(summary);
 	}
 
-	/** @param index do carro na pista; null enquanto é medido */
-	setBestRuns(runs: Progress["runs"], index: number | null): void {
-		this.raceHud?.store.setBestRuns(runs, index);
+	/**
+	 * @param records maior pontuação do carro em cada modo
+	 * @param index do carro na pista; null enquanto é medido
+	 */
+	setBestRuns(runs: Progress["runs"], records: CarRecords, index: number | null): void {
+		this.raceHud?.store.setBestRuns(runs, records, index);
 	}
 
 	/** Abre uma página de telemetria no lugar do conta-giros; null fecha */

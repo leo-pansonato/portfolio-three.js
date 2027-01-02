@@ -134,15 +134,10 @@
 }
 
 .score-bar i {
-	width: calc(var(--hud-u) * 26);
-}
-
-.score-bar .score-bonus--interior {
-	background: #f2b92b;
-}
-
-.score-bar .score-bonus--manual {
-	background: #b012f0;
+	width: 100%;
+	background: linear-gradient(90deg, #b45cf5, #c98bff);
+	transform: scaleX(0);
+	transform-origin: left;
 }
 
 .score-bar strong {

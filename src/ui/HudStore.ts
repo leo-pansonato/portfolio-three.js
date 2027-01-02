@@ -1,6 +1,6 @@
 import { EMPTY_PROGRESS, Progress } from "../game/progress/progress";
 import type ScoreRun from "../game/scoring/ScoreRun";
-import { RunSummary, ScoreView, viewScore } from "./score/scoreView";
+import { CarRecords, NO_RECORDS, RunSummary, ScoreView, viewScore } from "./score/scoreView";
 import { VehicleAssistsConfig } from "../data/vehicles/types";
 import { HudVehicleSpec } from "./gauge";
 import { LAMPS_IDLE, LampStates } from "./telltales";
@@ -42,6 +42,8 @@ export interface HudState {
 	readonly summary: RunSummary | null;
 	/** Melhores corridas na classe do carro na pista */
 	readonly bestRuns: Progress["runs"];
+	/** Maior pontuação do carro na pista, em cada modo */
+	readonly carRecords: CarRecords;
 	/** Índice do carro na pista; null enquanto é medido */
 	readonly carIndex: number | null;
 	/** Dica curta no rodapé; null = nenhuma */
@@ -80,6 +82,7 @@ export default class HudStore {
 			score: null,
 			summary: null,
 			bestRuns: EMPTY_PROGRESS.runs,
+			carRecords: NO_RECORDS,
 			carIndex: null,
 			hint: null,
 			gear: 1,
@@ -134,10 +137,10 @@ export default class HudStore {
 		this.update({ ...this.state, telemetryPage });
 	}
 
-	setScore(run: ScoreRun, interior: boolean, manual: boolean): void {
+	setScore(run: ScoreRun): void {
 		this.run = run;
 		const { score: now, bestRuns, summary } = this.state;
-		const score = viewScore(now, run, bestRuns[run.mode], interior, manual);
+		const score = viewScore(now, run, bestRuns[run.mode]);
 		if (score === now) return;
 		this.update({ ...this.state, score, summary: score ? null : summary });
 	}
@@ -147,8 +150,8 @@ export default class HudStore {
 		this.update({ ...this.state, score: null, summary });
 	}
 
-	setBestRuns(bestRuns: Progress["runs"], carIndex: number | null): void {
-		this.update({ ...this.state, bestRuns, carIndex });
+	setBestRuns(bestRuns: Progress["runs"], carRecords: CarRecords, carIndex: number | null): void {
+		this.update({ ...this.state, bestRuns, carRecords, carIndex });
 	}
 
 	setHint(hint: string | null): void {

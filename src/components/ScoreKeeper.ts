@@ -33,7 +33,7 @@ export default class ScoreKeeper extends GameComponent {
 		physicsWorld.addPreStepCallback((dt) => this.step(dt));
 	}
 
-	get manual(): boolean {
+	private get manual(): boolean {
 		return this.player.settings.transmission === "manual";
 	}
 

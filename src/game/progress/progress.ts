@@ -85,12 +85,18 @@ export function classPrize({ runs }: Progress, index: number | null): number {
 	return RUN_MODE_IDS.some((mode) => runsOfClass(runs[mode], name).length > 0) ? 0 : CLASS_PRIZE;
 }
 
-/** Guarda a corrida, se estiver entre as melhores do modo na classe dela, e paga os créditos dela */
+/** Maior pontuação de um carro num modo, em qualquer classe; 0 sem corrida guardada */
+export function carRecord(runs: readonly RunRecord[], vehicleId: string): number {
+	return Math.max(0, ...runs.filter((run) => run.vehicleId === vehicleId).map(({ points }) => points));
+}
+
+/** Guarda a corrida, se for das melhores do modo na classe dela ou a melhor do carro, e paga os créditos dela */
 export function finishRun(progress: Progress, mode: RunMode, run: RunRecord): Progress {
 	const name = run.index === null ? null : classOf(run.index);
 	const ranked = [...progress.runs[mode], run].sort((a, b) => b.points - a.points);
 	const dropped = runsOfClass(ranked, name).slice(BEST_RUNS);
-	const best = ranked.filter((other) => !dropped.includes(other));
+	const isCarBest = (other: RunRecord) => other === ranked.find(({ vehicleId }) => vehicleId === other.vehicleId);
+	const best = ranked.filter((other) => !dropped.includes(other) || isCarBest(other));
 	const credits = creditsFor(run.points) + classPrize(progress, run.index);
 	return { ...earn(progress, credits), runs: { ...progress.runs, [mode]: best } };
 }
