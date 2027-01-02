@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { BIOMES } from "../data/biomes/biomes";
+import { createBiomeBlend, stage } from "../world/biomes/BiomeMap";
 import type RoadWorld from "../world/RoadWorld";
 
 /** Distância entre pontos da malha e metade do lado dela (m) */
@@ -27,8 +29,12 @@ export default class MountainRange {
 	private readonly known = new Int32Array(2 * LINE * LINE).fill(0x7fffffff);
 	private readonly heights = new Float32Array(LINE * LINE);
 	private readonly rises = new Float32Array(LINE * LINE);
+	private readonly blend = createBiomeBlend();
+	private readonly slopeColor = [0, 0, 0];
+	private readonly rockColor = [0, 0, 0];
 
-	/** @param material de quem pediu, com o atributo `rise`: altura da serra sobre o relevo (m) */
+	/** @param material de quem pediu, com os atributos `rise` (altura da serra sobre o relevo, m), `slopeColor`
+	 * e `rockColor` */
 	constructor(
 		private readonly world: RoadWorld,
 		material: THREE.Material,
@@ -39,6 +45,8 @@ export default class MountainRange {
 			["position", 3],
 			["normal", 3],
 			["rise", 1],
+			["slopeColor", 3],
+			["rockColor", 3],
 		] as const)
 			geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(points * size), size));
 		const indices: number[] = [];
@@ -96,15 +104,19 @@ export default class MountainRange {
 
 	private shape(): void {
 		const { heights, rises, mesh, centerI, centerJ } = this;
-		const { position, normal, rise } = mesh.geometry.attributes;
+		const { attributes } = mesh.geometry;
+		const { position, normal, rise, slopeColor, rockColor } = attributes;
 		const firstI = centerI - HALF / STEP;
 		const firstJ = centerJ - HALF / STEP;
 		for (let i = firstI; i < firstI + LINE; i++) {
+			this.colorAt(i * STEP);
 			for (let j = firstJ; j < firstJ + LINE; j++) {
 				const at = wrap(i) * LINE + wrap(j);
 				const point = (i - firstI) * LINE + j - firstJ;
 				position.setXYZ(point, (i - centerI) * STEP, heights[at], (j - centerJ) * STEP);
 				rise.setX(point, rises[at]);
+				slopeColor.setXYZ(point, this.slopeColor[0], this.slopeColor[1], this.slopeColor[2]);
+				rockColor.setXYZ(point, this.rockColor[0], this.rockColor[1], this.rockColor[2]);
 			}
 		}
 		for (let i = 0, point = 0; i < LINE; i++) {
@@ -121,7 +133,18 @@ export default class MountainRange {
 				normal.setXYZ(point, -slopeX * scale, scale, -slopeZ * scale);
 			}
 		}
-		for (const attribute of [position, normal, rise]) attribute.needsUpdate = true;
+		for (const name in attributes) attributes[name].needsUpdate = true;
+	}
+
+	/** Cores da paisagem em `x` (m): por ponto, porque a vista das serras alcança mais de uma transição */
+	private colorAt(x: number): void {
+		const { from, to, t } = this.world.biomes.at(x, this.blend);
+		const [before, after] = [BIOMES[from].soil, BIOMES[to].soil];
+		const turned = stage(t, 0, 1);
+		for (let i = 0; i < 3; i++) {
+			this.slopeColor[i] = before.slopes[i] + turned * (after.slopes[i] - before.slopes[i]);
+			this.rockColor[i] = 0.9 * (before.bare[i] + turned * (after.bare[i] - before.bare[i]));
+		}
 	}
 
 	dispose(): void {

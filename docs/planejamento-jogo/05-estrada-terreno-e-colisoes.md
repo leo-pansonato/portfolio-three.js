@@ -123,6 +123,13 @@ Ordem de prioridade quando há mais de um piso no mesmo ponto: nó, via, terreno
 
 ## Andamento
 
+**Relevo mais forte, 2027-01-02**, nas duas estradas sem fim: ladeiras, vales, dunas e serras no horizonte. Código em `src/world/road/Hills.ts`, `src/world/terrain/Dunes.ts`, `src/world/terrain/Mountains.ts` e `src/render/MountainRange.ts`.
+
+- **Ladeiras:** uma a cada 3 a 5 km, de 11 a 26 m de altura, nunca nos primeiros 2 km nem junto de ponte ou túnel. Limites totais: rampa de 13% e raio de 600 m na estrada; 10% e 700 m na rodovia (no resto da via, 7% e 1400 m; 4,5% e 5000 m).
+- **Sem decolar:** os dois carros com todas as peças de corrida, de 144 a 320 km/h, não tiraram roda do chão em nenhuma crista. Na rodovia do deserto, a carga mínima nos pneus ficou entre 52% e 92% do peso.
+- **Dunas:** transversais, com vento fixo, barlavento longo e face de avalanche de até ~35°, no máximo 21 m. Cobrem cerca de metade do deserto.
+- **Serras:** uma chamada de desenho, ~13 mil triângulos, ~0,05 ms de placa de vídeo em EQ-A (Ultra, ligando e desligando na mesma cena).
+
 **T05.6 implementada sem bifurcações, 2027-01-01**, nas duas estradas sem fim. Código em `src/world/structures`, `src/render/structureMaterial.ts` e `src/render/tunnelLight.ts`.
 
 - **Colisão:** a via das estruturas, as muretas, as paredes, os pilares e os guarda-corpos são caixas de 8 m; as rodas seguem na consulta analítica. Trocar a malha da via por caixas baixou o passo da física no túnel de 1,2 para 1,0 ms (mediana).

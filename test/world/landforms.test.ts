@@ -18,7 +18,7 @@ function create(seed: number, landscape: LandscapeId, shape = COUNTRY_ROAD) {
 	const path = new RoadPath(seed, relief, shape);
 	path.extendRows(SLOTS * SLOT_ROWS);
 	const hills = Array.from({ length: SLOTS }, (_, i) => path.hills.slot(i));
-	return { biomes, path, hills, structures: new Structures(seed, path, relief, shape.halfWidth) };
+	return { biomes, relief, path, hills, structures: new Structures(seed, path, relief, shape.halfWidth) };
 }
 
 describe("ladeiras e dunas no caminho", () => {
@@ -44,6 +44,35 @@ describe("ladeiras e dunas no caminho", () => {
 		}
 		expect(found / (3 * (SLOTS - 1))).toBeGreaterThan(0.25);
 		expect(found / (3 * (SLOTS - 1))).toBeLessThan(0.8);
+	});
+
+	it("o chão em volta sobe e desce junto com a via", () => {
+		const { relief, path, hills, structures } = create(1, "campo");
+		let checked = 0;
+		for (const hill of hills) {
+			if (!hill) continue;
+			checked++;
+			for (let row = hill.from; row <= hill.to; row += 10) {
+				const [x, z] = path.axis.subarray(4 * row, 4 * row + 2);
+				const raised = structures.height(x, z, structures.near(x, x)) - relief.height(x, z);
+				expect(Math.abs(raised - path.hills.height(row))).toBeLessThan(6);
+			}
+			const [x, z, rightX, rightZ] = path.axis.subarray(4 * hill.crest, 4 * hill.crest + 4);
+			const aside = structures.near(x, x);
+			expect(structures.height(x + 100 * rightX, z + 100 * rightZ, aside)).toBeCloseTo(
+				relief.height(x + 100 * rightX, z + 100 * rightZ) + hill.height,
+				1,
+			);
+		}
+		expect(checked).toBeGreaterThan(5);
+	});
+
+	it.each([
+		{ name: "estrada", shape: COUNTRY_ROAD, kmh: 250 },
+		{ name: "rodovia", shape: HIGHWAY, kmh: 280 },
+	])("$name: a $kmh km/h, a crista mais fechada não tira todo o peso do carro", ({ shape, kmh }) => {
+		const speed = kmh / 3.6;
+		expect((speed * speed) / shape.steep.minVerticalRadius).toBeLessThan(0.9 * 9.81);
 	});
 
 	it("no deserto, toda ladeira é uma duna que sobe", () => {

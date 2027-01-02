@@ -140,14 +140,14 @@ export default class RoadTrack implements Track, WorldSink {
 
 		const end = performance.now() + (this.setReady ? FILL_BUDGET : BUILD_BUDGET);
 		while (surface.build() && performance.now() < end);
-		if (this.setReady && surface.pending === 0) {
-			this.setReady();
-			this.setReady = null;
-		}
 		this.car.y = y;
 		this.car.x = x - shift.x + surface.origin.x;
 		this.car.z = z - shift.z + surface.origin.z;
 		this.mountains.follow(this.car.x, this.car.z);
+		if (this.setReady && surface.pending === 0 && this.mountains.mesh.visible) {
+			this.setReady();
+			this.setReady = null;
+		}
 		this.placeSolids();
 		return shifted ? shift : null;
 	}

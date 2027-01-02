@@ -43,8 +43,6 @@ export interface Soil {
 	readonly set: AsphaltSet | null;
 	readonly tint: readonly [number, number, number];
 	readonly bare: readonly [number, number, number];
-	/** Encostas das serras ao longe */
-	readonly slopes: readonly [number, number, number];
 	/** Fator sobre a cor do acostamento */
 	readonly verge: readonly [number, number, number];
 }
@@ -338,8 +336,6 @@ export default class Ground {
 		nextSoilBare: { value: new THREE.Vector3() },
 		concreteColor: { value: null as THREE.Texture | null },
 		concreteSurface: { value: null as THREE.Texture | null },
-		slopeTint: { value: new THREE.Vector3() },
-		nextSlopeTint: { value: new THREE.Vector3() },
 		soilRamp: { value: new THREE.Vector2() },
 		vergeTint: { value: new THREE.Vector3(1, 1, 1) },
 		nextVergeTint: { value: new THREE.Vector3(1, 1, 1) },
@@ -375,7 +371,7 @@ export default class Ground {
 			shader.fragmentShader = withRoughReflection(shader.fragmentShader);
 		};
 		this.structureMaterial = createStructureMaterial(this.uniforms);
-		this.mountainMaterial = createMountainMaterial(this.uniforms);
+		this.mountainMaterial = createMountainMaterial(this.uniforms.macroMap);
 		for (const material of [
 			this.roadMaterial,
 			this.terrainMaterial,
@@ -526,8 +522,6 @@ export default class Ground {
 		uniforms.nextVergeTint.value.fromArray(next.verge);
 		uniforms.soilTint.value.fromArray(soil.tint);
 		uniforms.soilBare.value.fromArray(soil.bare);
-		uniforms.slopeTint.value.fromArray(soil.slopes);
-		uniforms.nextSlopeTint.value.fromArray(next.slopes);
 		uniforms.nextSoilTint.value.fromArray(next.tint);
 		uniforms.nextSoilBare.value.fromArray(next.bare);
 	}

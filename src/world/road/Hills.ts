@@ -79,8 +79,7 @@ export default class Hills {
 		const draw = (n: number) => random(this.seed, HILL_SYSTEM, index, 0, n);
 		const first = index * SLOT_ROWS;
 		path.extendProfile(first + SLOT_ROWS);
-		const { from, to, t } = this.biomes.at(path.axis[4 * (first + ZONE[0])], this.blend);
-		const dune = BIOMES[t < 0.5 ? from : to].dunes > 0;
+		const dune = ZONE.every((row) => this.sandy(path.axis[4 * (first + row)]));
 		if (draw(0) >= (dune ? DUNE_CHANCE : CHANCE)) return null;
 
 		// meia onda de cosseno: a inclinação e o raio máximos decidem o comprimento e a altura
@@ -108,6 +107,12 @@ export default class Hills {
 				best = { ...place, height };
 		}
 		return best;
+	}
+
+	/** Se em `x` (m) predomina uma paisagem com dunas */
+	private sandy(x: number): boolean {
+		const { from, to, t } = this.biomes.at(x, this.blend);
+		return BIOMES[t < 0.5 ? from : to].dunes > 0;
 	}
 
 	/** A maior altura, até a pedida, que respeita os limites da via neste lugar (m) */
