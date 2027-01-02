@@ -15,17 +15,24 @@ const CUT = { distance: 6, angle: 0.5 };
 /** Um carro que anda mais que isto num quadro mudou de lugar (m) */
 const TELEPORT = 6;
 
-export const MAX_BOXES = 24;
+export const MAX_BOXES = 60;
 export const MAX_WHEELS = 36;
-/** Números por caixa: da caixa à tela, da tela à caixa e da caixa à tela do quadro anterior */
-export const BOX_STRIDE = 48;
+export const MAX_SHADOWS = 8;
+/** Números por caixa: da caixa à tela, da tela à caixa, da caixa à tela do quadro anterior e se ela é um cilindro */
+export const BOX_STRIDE = 49;
 /** Números por roda: da roda à tela e o giro do rastro */
 export const WHEEL_STRIDE = 17;
+/** Números por sombra: do volume dela à tela, da tela à caixa do carro e o rumo do sol nos eixos da caixa */
+export const SHADOW_STRIDE = 35;
+/** Até onde uma sombra comprida, de sol baixo, é seguida (metades da caixa) */
+const SHADOW_REACH = 8;
 
 /** Caixa que contém um corpo rígido, nos eixos dele (m) */
 export interface BoxShape {
 	readonly center: THREE.Vector3;
 	readonly half: THREE.Vector3;
+	/** Só o cilindro dentro dela, de eixo Z */
+	readonly round?: boolean;
 }
 
 /** Roda no mundo: centro, rotação sem o giro e medidas (m) */
@@ -49,6 +56,12 @@ export default class SceneMotion {
 	boxCount = 0;
 	readonly wheels = new Float32Array(MAX_WHEELS * WHEEL_STRIDE);
 	wheelCount = 0;
+	readonly shadows = new Float32Array(MAX_SHADOWS * SHADOW_STRIDE);
+	shadowCount = 0;
+	/** Da tela ao mundo, neste quadro */
+	readonly toWorld = new THREE.Matrix4();
+	/** Brilhos finos, desenhados por cima da imagem já borrada; aceitam a profundidade em `depthMap` */
+	sharp: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
 
 	private readonly view = new THREE.Matrix4();
 	private readonly toClip = new THREE.Matrix4();
@@ -65,6 +78,8 @@ export default class SceneMotion {
 	private readonly placed = new THREE.Matrix4();
 	private readonly box = new THREE.Matrix4();
 	private readonly result = new THREE.Matrix4();
+	private readonly toSun = new THREE.Vector3();
+	private readonly turnBack = new THREE.Quaternion();
 
 	/** Começo do quadro, com a câmera já na pose dele */
 	begin(deltaTime: number, camera: THREE.PerspectiveCamera): void {
@@ -85,7 +100,8 @@ export default class SceneMotion {
 		this.toClip.multiplyMatrices(camera.projectionMatrix, view);
 		view.compose(lastPosition, lastRotation, scale).invert();
 		this.toPreviousClip.multiplyMatrices(lastProjection, view);
-		this.reproject.copy(this.toClip).invert().premultiply(this.toPreviousClip);
+		this.toWorld.copy(this.toClip).invert();
+		this.reproject.multiplyMatrices(this.toPreviousClip, this.toWorld);
 
 		const { smoothstep } = THREE.MathUtils;
 		const travel = this.cut ? 0 : moved / deltaTime;
@@ -93,7 +109,7 @@ export default class SceneMotion {
 		const strength = Math.max(smoothstep(travel, ...START_SPEED), smoothstep(spin, ...START_TURN));
 		this.exposure = this.cut ? 0 : (strength * SHUTTER) / deltaTime;
 		this.active = this.exposure > 0;
-		this.boxCount = this.wheelCount = 0;
+		this.boxCount = this.wheelCount = this.shadowCount = 0;
 
 		lastPosition.copy(cameraPosition);
 		lastRotation.copy(cameraRotation);
@@ -104,7 +120,7 @@ export default class SceneMotion {
 	 * Um corpo que se mexe por conta própria, na pose deste quadro
 	 * @param key o mesmo corpo em todos os quadros
 	 */
-	addBox(key: number, { position, quaternion }: Pose, { center, half }: BoxShape): void {
+	addBox(key: number, { position, quaternion }: Pose, { center, half, round }: BoxShape): void {
 		let last = this.lastPoses.get(key);
 		if (!last) {
 			last = {
@@ -126,9 +142,36 @@ export default class SceneMotion {
 			result.invert().toArray(boxes, at + 16);
 			placed.compose(last.position, last.quaternion, scale).multiply(box);
 			result.multiplyMatrices(this.toPreviousClip, placed).toArray(boxes, at + 32);
+			boxes[at + 48] = round ? 1 : 0;
 		}
 		last.position.copy(position);
 		last.quaternion.copy(quaternion);
+	}
+
+	/**
+	 * Sombra que anda com um corpo: a borda dela não pode borrar com o piso
+	 * @param shape caixa de tudo o que projeta a sombra, até o piso
+	 * @param sun para onde está o sol, no mundo
+	 */
+	addShadow({ position, quaternion }: Pose, { center, half }: BoxShape, sun: Readonly<THREE.Vector3>): void {
+		if (this.exposure === 0 || this.shadowCount >= MAX_SHADOWS) return;
+		const { placed, box, result, shadows, scale, toSun } = this;
+		toSun.copy(sun).applyQuaternion(this.turnBack.copy(quaternion).invert()).divide(half);
+		if (toSun.y <= 0) return;
+		const at = SHADOW_STRIDE * this.shadowCount++;
+		box.makeScale(half.x, half.y, half.z).setPosition(center);
+		placed.compose(position as THREE.Vector3, quaternion as THREE.Quaternion, scale).multiply(box);
+		result
+			.multiplyMatrices(this.toClip, placed)
+			.invert()
+			.toArray(shadows, at + 16);
+		toSun.toArray(shadows, at + 32);
+		// a caixa e a sombra do alto dela, com folga para o piso inclinado
+		const fall = 2.6 / toSun.y;
+		const x = THREE.MathUtils.clamp(-toSun.x * fall, -SHADOW_REACH, SHADOW_REACH);
+		const z = THREE.MathUtils.clamp(-toSun.z * fall, -SHADOW_REACH, SHADOW_REACH);
+		box.makeScale(1 + Math.abs(x) / 2, 1.4, 1 + Math.abs(z) / 2).setPosition(x / 2, -0.4, z / 2);
+		result.multiplyMatrices(this.toClip, placed.multiply(box)).toArray(shadows, at);
 	}
 
 	/**
@@ -165,7 +208,8 @@ export default class SceneMotion {
 	reset(): void {
 		this.active = false;
 		this.started = false;
-		this.exposure = this.boxCount = this.wheelCount = 0;
+		this.exposure = this.boxCount = this.wheelCount = this.shadowCount = 0;
+		this.sharp = null;
 		this.lastPoses.clear();
 	}
 }

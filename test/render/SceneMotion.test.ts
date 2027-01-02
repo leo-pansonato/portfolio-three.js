@@ -67,6 +67,37 @@ describe("movimento da cena para o desfoque", () => {
 		expect(motion.boxes.length % BOX_STRIDE).toBe(0);
 	});
 
+	it("a sombra do carro cabe no volume dela, e o sol abaixo do horizonte não faz nenhuma", () => {
+		const motion = new SceneMotion();
+		const pose = { position: new THREE.Vector3(6, 0.6, 0), quaternion: new THREE.Quaternion() };
+		pose.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7);
+		const sun = new THREE.Vector3(0.5, 0.6, -0.4).normalize();
+		const camera = drive(motion, 40, 60);
+		motion.addShadow(pose, SHAPE, sun.clone().negate());
+		expect(motion.shadowCount).toBe(0);
+		motion.addShadow(pose, SHAPE, sun);
+		expect(motion.shadowCount).toBe(1);
+
+		const clipToVolume = new THREE.Matrix4().fromArray(motion.shadows, 0).invert();
+		for (const [x, z] of [
+			[1, 1],
+			[1, -1],
+			[-1, 1],
+			[-1, -1],
+		]) {
+			// canto do teto, levado até o piso pela luz
+			const top = new THREE.Vector3(x, 1, z)
+				.multiply(SHAPE.half)
+				.applyQuaternion(pose.quaternion)
+				.add(pose.position);
+			const ground = top.addScaledVector(sun, -top.y / sun.y);
+			const place = ground.project(camera).applyMatrix4(clipToVolume);
+			for (const value of place.toArray()) expect(Math.abs(value)).toBeLessThanOrEqual(1);
+		}
+		const toSun = new THREE.Vector3().fromArray(motion.shadows, 32).multiply(SHAPE.half);
+		expect(toSun.applyQuaternion(pose.quaternion).distanceTo(sun)).toBeLessThan(1e-6);
+	});
+
 	it("roda girando com o carro parado também borra, até o limite do arco", () => {
 		const motion = new SceneMotion();
 		const place = [new THREE.Vector3(3, 0.3, 0), new THREE.Quaternion(), { radius: 0.33, width: 0.2 }] as const;

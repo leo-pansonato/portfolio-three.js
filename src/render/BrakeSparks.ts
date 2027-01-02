@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SurfaceSample } from "../world/SurfaceProbe";
+import { NO_DEPTH } from "./imageTexture";
 import { shiftPoints } from "./shiftPoints";
 
 const MAX_SPARKS = 1024;
@@ -46,7 +47,11 @@ export default class BrakeSparks {
 
 		const material = new THREE.ShaderMaterial({
 			name: "BrakeSparks",
-			uniforms: { time: { value: 0 }, carVelocity: { value: this.carVelocity } },
+			uniforms: {
+				time: { value: 0 },
+				carVelocity: { value: this.carVelocity },
+				depthMap: { value: NO_DEPTH },
+			},
 			vertexShader: /* glsl */ `
 				#define GRAVITY 9.8
 				#define DRAG 2.5
@@ -107,8 +112,10 @@ export default class BrakeSparks {
 				varying float vAge;
 				varying float vThin;
 				varying float vStar;
+				uniform sampler2D depthMap; // o que já está na imagem, quando ela não traz a profundidade
 
 				void main() {
+					if (texelFetch(depthMap, ivec2(gl_FragCoord.xy) % textureSize(depthMap, 0), 0).r < gl_FragCoord.z) discard;
 					// aço em brasa: quase branco ao sair do disco, amarelo, laranja e vermelho ao esfriar; a cauda, mais fria
 					float cold = clamp(vAge + 0.35 * vTrail.x, 0.0, 1.0);
 					vec3 color = mix(vec3(46.0, 27.0, 11.0), vec3(26.0, 9.0, 1.2), smoothstep(0.0, 0.35, cold));
